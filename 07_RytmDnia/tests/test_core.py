@@ -191,15 +191,16 @@ class StoreAndTracker(unittest.TestCase):
         self.assertEqual(self.store.last_meal()[1], "Owsianka")
         self.store.add_checkin(n, 4, "ok")
         self.assertEqual(self.store.last_checkin()[1], 4)
-        # suple: wpis bez ml, liczymy porcje; cofanie po rodzaju
-        self.store.add_drink(n + timedelta(minutes=20), "Suple", 0)
-        self.store.add_drink(n + timedelta(minutes=21), "Suple", 0)
+        # suple i sok to też płyn (ml); cofanie po rodzaju
+        self.store.add_drink(n + timedelta(minutes=20), "Suple", 300, "Kreatynka")
+        self.store.add_drink(n + timedelta(minutes=21), "Suple", 300)
         self.store.add_drink(n + timedelta(minutes=22), "Kawa", 300)
         cnt = self.store.drink_counts("2026-11-27")
-        self.assertEqual(cnt["Suple"], (2, 0))
+        self.assertEqual(cnt["Suple"], (2, 600))
         self.assertEqual(cnt["Kawa"], (2, 600))
+        self.assertEqual(self.store.drink_notes("2026-11-27"), {"Kreatynka": 1})
         self.assertEqual(self.store.undo_last_drink("2026-11-27", "Suple")[2], "Suple")
-        self.assertEqual(self.store.drink_counts("2026-11-27")["Suple"], (1, 0))
+        self.assertEqual(self.store.drink_counts("2026-11-27")["Suple"], (1, 300))
         self.assertEqual(self.store.undo_last_drink("2026-11-27", "Herbata"), None)
         self.store.undo_last_drink("2026-11-27", "Suple")
         self.store.undo_last_drink("2026-11-27", "Kawa")
@@ -273,6 +274,127 @@ class Probes(unittest.TestCase):
 
     def test_single_instance_first_call_ok(self):
         self.assertTrue(c.acquire_single_instance())
+
+
+class Hint(unittest.TestCase):
+    def test_constants(self):
+        self.assertEqual(c.DRINK_KINDS, ("Woda", "Kawa", "Herbata", "Sok", "Suple"))
+        self.assertEqual(c.HINT_ML, 1600)
+        self.assertEqual(c.HINT_ITEMS, ("Kreatynka", "DAA"))
+
+    def test_hint_due(self):
+        self.assertFalse(c.hint_due(1599, "", "2026-12-01"))
+        self.assertTrue(c.hint_due(1600, "", "2026-12-01"))
+        self.assertTrue(c.hint_due(2500, "2026-11-30", "2026-12-01"))
+        self.assertFalse(c.hint_due(2500, "2026-12-01", "2026-12-01"))   # już załatwiona dziś
+
+
+class StoreMigration(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = Path(self.tmp.name) / "stara.db"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_old_schema_gets_note_and_suple_ml(self):
+        import sqlite3
+
+        db = sqlite3.connect(self.path)       # baza z v0.02: tabela drink bez kolumny note, Suple bez ml
+        db.executescript("CREATE TABLE drink(id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, kind TEXT, ml INTEGER);"
+                         "INSERT INTO drink(ts,kind,ml) VALUES('2026-12-01 10:00:00','Suple',0),"
+                         "('2026-12-01 11:00:00','Suple',0),('2026-12-01 12:00:00','Woda',300);")
+        db.commit()
+        db.close()
+        st = c.Store(self.path)
+        self.assertEqual(st.migrate_suple(250), 2)
+        self.assertEqual(st.migrate_suple(250), 0)         # jednorazowo
+        self.assertEqual(st.drink_counts("2026-12-01"), {"Suple": (2, 500), "Woda": (1, 300)})
+        st.add_drink(dt("2026-12-01 13:00:00"), "Suple", 250, "DAA")
+        self.assertEqual(st.drink_notes("2026-12-01"), {"DAA": 1})
+        st.close()
+        st = c.Store(self.path)                            # ponowne otwarcie nie psuje schematu
+        self.assertEqual(st.drink_notes("2026-12-01"), {"DAA": 1})
+        st.close()
+
+    def test_export_has_supplement_name(self):
+        st = c.Store(self.path)
+        st.add_drink(dt("2026-12-01 13:00:00"), "Suple", 300, "Kreatynka")
+        st.add_drink(dt("2026-12-01 13:05:00"), "Sok", 300)
+        files = c.export_csv(st, Path(self.tmp.name) / "e", "2026-12-01")
+        txt = files[0].read_text("utf-8-sig")
+        self.assertIn("picie;300;Suple: Kreatynka", txt)
+        self.assertIn("picie;300;Sok", txt)
+        st.close()
+
+
+class Geometry(unittest.TestCase):
+    AREA = (0, 0, 1920, 1040)    # monitor 1920x1080 z paskiem zadań 40 px na dole
+
+    def test_clamp_keeps_widget_above_taskbar(self):
+        self.assertEqual(c.clamp_rect(1500, 1000, 340, 312, self.AREA), (1500, 728))    # pod paskiem -> wyżej
+        self.assertEqual(c.clamp_rect(1700, 100, 340, 312, self.AREA), (1580, 100))     # za prawą krawędzią
+        self.assertEqual(c.clamp_rect(-200, -50, 340, 312, self.AREA), (0, 0))
+        self.assertEqual(c.clamp_rect(500, 300, 340, 312, self.AREA), (500, 300))       # już w środku
+        self.assertEqual(c.clamp_rect(50, 50, 3000, 2000, self.AREA), (0, 0))           # większe niż obszar
+
+    def test_clamp_second_monitor_to_the_left(self):
+        left = (-1920, 0, 0, 1040)
+        self.assertEqual(c.clamp_rect(-2000, 900, 340, 28, left), (-1920, 900))
+
+    def test_snap(self):
+        self.assertEqual(c.snap_rect(1585, 720, 340, 312, self.AREA), (1580, 728))     # prawa i dolna krawędź
+        self.assertEqual(c.snap_rect(8, 10, 340, 312, self.AREA), (0, 0))
+        self.assertEqual(c.snap_rect(500, 300, 340, 312, self.AREA), (500, 300))        # daleko od krawędzi
+
+    def test_work_area_none_outside_windows_or_valid(self):
+        a = c.work_area_for_rect(100, 100, 340, 312)
+        self.assertTrue(a is None or (a[2] > a[0] and a[3] > a[1]))
+
+
+class AutoHideLogic(unittest.TestCase):
+    def test_collapse_after_leaving(self):
+        ah = c.AutoHide(leave_s=1.0, enter_s=0.35)
+        self.assertIsNone(ah.step(0.0, False, False, False))
+        self.assertIsNone(ah.step(0.9, False, False, False))
+        self.assertTrue(ah.step(1.0, False, False, False))
+
+    def test_returning_before_timeout_cancels(self):
+        ah = c.AutoHide(1.0, 0.35)
+        ah.step(0.0, False, False, False)
+        self.assertIsNone(ah.step(0.8, True, False, False))
+        self.assertIsNone(ah.step(1.2, False, False, False))      # odliczanie startuje od nowa
+        self.assertIsNone(ah.step(2.0, False, False, False))
+        self.assertTrue(ah.step(2.2, False, False, False))
+
+    def test_expand_on_hover_after_delay(self):
+        ah = c.AutoHide(1.0, 0.35)
+        self.assertIsNone(ah.step(0.0, True, True, False))
+        self.assertIsNone(ah.step(0.3, True, True, False))
+        self.assertFalse(ah.step(0.4, True, True, False))
+
+    def test_passing_over_bar_quickly_does_not_expand(self):
+        ah = c.AutoHide(1.0, 0.35)
+        ah.step(0.0, True, True, False)
+        ah.step(0.2, False, True, False)                          # mysz uciekła
+        self.assertIsNone(ah.step(0.5, True, True, False))
+        self.assertIsNone(ah.step(0.7, True, True, False))
+
+    def test_manual_collapse_is_not_undone_until_mouse_leaves(self):
+        ah = c.AutoHide(1.0, 0.35)
+        ah.manual(True)
+        self.assertIsNone(ah.step(0.0, True, True, False))
+        self.assertIsNone(ah.step(5.0, True, True, False))        # mysz cały czas nad paskiem
+        ah.step(6.0, False, True, False)                          # wyszła
+        self.assertIsNone(ah.step(7.0, True, True, False))
+        self.assertFalse(ah.step(7.4, True, True, False))         # teraz rozwija
+
+    def test_busy_blocks_and_resets(self):
+        ah = c.AutoHide(1.0, 0.35)
+        ah.step(0.0, False, False, False)
+        self.assertIsNone(ah.step(5.0, False, False, True))       # dialog/menu/przeciąganie
+        self.assertIsNone(ah.step(5.1, False, False, False))      # odliczanie od nowa
+        self.assertTrue(ah.step(6.2, False, False, False))
 
 
 if __name__ == "__main__":

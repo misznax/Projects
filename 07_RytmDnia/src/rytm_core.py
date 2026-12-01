@@ -21,7 +21,7 @@ from typing import Optional
 
 APP_NAME = "Rytm Dnia"
 APP_TECH = "RytmDnia"
-APP_VERSION = "v0.02"
+APP_VERSION = "v0.03"
 APP_AUTHOR = "Michał Rzekiecki"
 APP_CONTACT = "kontakt@smialo.org"
 
@@ -34,7 +34,11 @@ SNOOZE_MIN = 15
 TS_FMT = "%Y-%m-%d %H:%M:%S"
 MAX_ITEMS_PER_DAY = 5000    # bezpiecznik na tytuły zmieniające się co sekundę
 
-DRINK_KINDS = ("Woda", "Kawa", "Herbata", "Suple")   # Suple: wpis bez ml (liczymy porcje)
+DRINK_KINDS = ("Woda", "Kawa", "Herbata", "Sok", "Suple")   # wszystko to płyny: jedno kliknięcie = jedna szklanka (glass_ml)
+HINT_ML = 1600              # po przekroczeniu tej ilości płynów (raz dziennie) widget podpowiada suple
+HINT_ITEMS = ("Kreatynka", "DAA")
+AUTOHIDE_LEAVE_S = 1.0      # tyle sekund po zjechaniu myszką widget się zwija
+AUTOHIDE_ENTER_S = 0.35     # tyle sekund po najechaniu na pasek widget się rozwija
 MOOD_LABELS = {1: "1 – słabo", 2: "2", 3: "3 – ok", 4: "4", 5: "5 – super"}
 
 DEFAULTS = {
@@ -45,9 +49,14 @@ DEFAULTS = {
     "topmost": "1",
     "alpha": "92",           # przezroczystość widgetu w % (efekt szkła)
     "compact": "0",
+    "autohide": "1",         # zwijaj po zjechaniu myszką, rozwijaj po najechaniu
     "autostart": "0",
     "x": "",
-    "y": "",
+    "bottom": "",            # dolna krawędź widgetu (pasek jest na dole, więc to ona stoi w miejscu)
+    "y": "",                 # stary zapis z v0.01/v0.02 (górna krawędź) - tylko do odczytu
+    "hint_day": "",          # dzień, w którym podpowiedź suple została załatwiona
+    "tray_hint": "0",        # czy pokazano już dymek "działam w zasobniku"
+    "mig_suple": "0",
     "last_bed": "23:00",
     "last_wake": "07:00",
     "next_prompt": "",
@@ -245,13 +254,23 @@ class Store:
             CREATE TABLE IF NOT EXISTS sleep(day TEXT PRIMARY KEY, bed TEXT, wake TEXT, status TEXT);
             CREATE TABLE IF NOT EXISTS checkin(id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, mood INTEGER, note TEXT);
             CREATE TABLE IF NOT EXISTS meal(id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, what TEXT);
-            CREATE TABLE IF NOT EXISTS drink(id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, kind TEXT, ml INTEGER);
+            CREATE TABLE IF NOT EXISTS drink(id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, kind TEXT, ml INTEGER, note TEXT DEFAULT '');
             CREATE INDEX IF NOT EXISTS i_checkin ON checkin(ts);
             CREATE INDEX IF NOT EXISTS i_meal ON meal(ts);
             CREATE INDEX IF NOT EXISTS i_drink ON drink(ts);
             """
         )
+        if "note" not in [r[1] for r in self.db.execute("PRAGMA table_info(drink)")]:  # baza z v0.01/v0.02
+            self.db.execute("ALTER TABLE drink ADD COLUMN note TEXT DEFAULT ''")
         self.db.commit()
+
+    def migrate_suple(self, glass_ml: int) -> int:
+        """v0.03: suple to też płyn. Stare wpisy bez ml dostają pojemność szklanki (jednorazowo)."""
+        if self.get("mig_suple") == "1":
+            return 0
+        cur = self.db.execute("UPDATE drink SET ml=? WHERE kind='Suple' AND (ml IS NULL OR ml=0)", (int(glass_ml),))
+        self.set("mig_suple", "1")
+        return cur.rowcount
 
     def close(self):
         try:
@@ -338,9 +357,17 @@ class Store:
         return [r[0] for r in rows]
 
     # płyny
-    def add_drink(self, ts: datetime, kind: str, ml: int):
-        self.db.execute("INSERT INTO drink(ts,kind,ml) VALUES(?,?,?)", (ts.strftime(TS_FMT), kind, int(ml)))
+    def add_drink(self, ts: datetime, kind: str, ml: int, note: str = ""):
+        self.db.execute("INSERT INTO drink(ts,kind,ml,note) VALUES(?,?,?,?)", (ts.strftime(TS_FMT), kind, int(ml), note))
         self.db.commit()
+
+    def drink_notes(self, day: str, kind: str = "Suple") -> dict[str, int]:
+        """{nazwa: ile razy} dla wpisów z dopiskiem (np. Suple: Kreatynka, DAA)."""
+        a, b = day_bounds(day)
+        rows = self.db.execute(
+            "SELECT note, COUNT(*) FROM drink WHERE ts>=? AND ts<? AND kind=? AND COALESCE(note,'')<>'' GROUP BY note ORDER BY MIN(id)",
+            (a, b, kind)).fetchall()
+        return {n: int(c) for n, c in rows}
 
     def drinks(self, day: str):
         a, b = day_bounds(day)
@@ -523,6 +550,7 @@ def day_summary(store: Store, day: str, tracker: Optional[Tracker] = None) -> di
         "checkins": store.checkins(day),
         "drinks": totals,
         "drink_counts": store.drink_counts(day),
+        "suple_names": store.drink_notes(day, "Suple"),
         "total_ml": sum(totals.values()),
     }
 
@@ -543,14 +571,84 @@ def export_csv(store: Store, folder: Path, today: str) -> list[Path]:
             w.writerow([ts[:10], ts[11:16], "posiłek", "", what])
         for ts, mood, note in store.db.execute("SELECT ts, mood, note FROM checkin ORDER BY ts"):
             w.writerow([ts[:10], ts[11:16], "samopoczucie", mood if mood is not None else "", note or ""])
-        for ts, kind, ml in store.db.execute("SELECT ts, kind, ml FROM drink ORDER BY ts"):
-            w.writerow([ts[:10], ts[11:16], "picie", ml, kind])
+        for ts, kind, ml, note in store.db.execute("SELECT ts, kind, ml, COALESCE(note,'') FROM drink ORDER BY ts"):
+            w.writerow([ts[:10], ts[11:16], "picie", ml, f"{kind}: {note}" if note else kind])
     with open(us, "w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f, delimiter=";")
         w.writerow(["dzień", "aplikacja", "karta/tytuł", "przeglądarka", "sekundy", "minuty"])
         for day, app, title, sec, br in store.db.execute("SELECT day, app, title, sec, browser FROM usage ORDER BY day, sec DESC"):
             w.writerow([day, app, title, int(br), int(sec), f"{sec / 60:.1f}".replace(".", ",")])
     return [ev, us]
+
+
+# --------------------------------------------------------------------------- podpowiedź, geometria, auto-zwijanie
+
+def hint_due(total_ml: int, hint_day: str, day: str) -> bool:
+    """Podpowiedź suple: po przekroczeniu HINT_ML, raz dziennie (do kliknięcia wyboru albo „Pomiń")."""
+    return total_ml >= HINT_ML and hint_day != day
+
+
+def clamp_rect(x: int, y: int, w: int, h: int, area: tuple[int, int, int, int]) -> tuple[int, int]:
+    """Przesuwa okno w·h tak, by w całości mieściło się w obszarze roboczym (l, t, r, b) - nie wejdzie pod pasek zadań."""
+    l, t, r, b = area
+    x = max(l, min(x, r - w)) if r - l >= w else l
+    y = max(t, min(y, b - h)) if b - t >= h else t
+    return x, y
+
+
+def snap_rect(x: int, y: int, w: int, h: int, area: tuple[int, int, int, int], dist: int = 14) -> tuple[int, int]:
+    """Przyciąga okno do krawędzi obszaru roboczego, gdy jest bliżej niż dist px (magnes przy pasku zadań)."""
+    l, t, r, b = area
+    if abs(x - l) <= dist:
+        x = l
+    elif abs(x + w - r) <= dist:
+        x = r - w
+    if abs(y - t) <= dist:
+        y = t
+    elif abs(y + h - b) <= dist:
+        y = b - h
+    return x, y
+
+
+class AutoHide:
+    """Decyzja o auto-zwijaniu (czysta logika, bez Tk): zwija po zjechaniu myszką, rozwija po najechaniu.
+
+    step(...) zwraca żądany stan paska (True = zwinięty) albo None, gdy nic się nie zmienia.
+    Po ręcznym „Zwiń" (mysz nadal nad paskiem) widget nie rozwija się sam, dopóki mysz nie opuści okna."""
+
+    def __init__(self, leave_s: float = AUTOHIDE_LEAVE_S, enter_s: float = AUTOHIDE_ENTER_S):
+        self.leave_s, self.enter_s = leave_s, enter_s
+        self.since: Optional[float] = None
+        self.armed = True
+
+    def manual(self, compact: bool):
+        self.since = None
+        if compact:
+            self.armed = False
+
+    def step(self, now: float, inside: bool, compact: bool, busy: bool) -> Optional[bool]:
+        if busy:
+            self.since = None
+            return None
+        if not inside:
+            self.armed = True
+        if compact:
+            if inside and self.armed:
+                self.since = now if self.since is None else self.since
+                if now - self.since >= self.enter_s:
+                    self.since = None
+                    return False
+            else:
+                self.since = None
+            return None
+        if not inside:
+            self.since = now if self.since is None else self.since
+            if now - self.since >= self.leave_s:
+                self.since = None
+                return True
+        else:
+            self.since = None
+        return None
 
 
 # --------------------------------------------------------------------------- Windows (ctypes)
@@ -691,6 +789,59 @@ def enable_dpi_awareness():
             ctypes.windll.user32.SetProcessDPIAware()
         except Exception:
             pass
+
+
+def work_area_for_rect(x: int, y: int, w: int, h: int):
+    """Obszar roboczy monitora (bez paska zadań) najbliższego prostokątowi; None poza Windows."""
+    if os.name != "nt":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    class MONITORINFO(ctypes.Structure):
+        _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT), ("rcWork", wintypes.RECT), ("dwFlags", wintypes.DWORD)]
+
+    try:
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        user32.MonitorFromRect.argtypes = [ctypes.POINTER(wintypes.RECT), wintypes.DWORD]
+        user32.MonitorFromRect.restype = ctypes.c_void_p
+        user32.GetMonitorInfoW.argtypes = [ctypes.c_void_p, ctypes.POINTER(MONITORINFO)]
+        user32.GetMonitorInfoW.restype = wintypes.BOOL
+        rc = wintypes.RECT(int(x), int(y), int(x + w), int(y + h))
+        hmon = user32.MonitorFromRect(ctypes.byref(rc), 2)  # MONITOR_DEFAULTTONEAREST
+        mi = MONITORINFO()
+        mi.cbSize = ctypes.sizeof(MONITORINFO)
+        if hmon and user32.GetMonitorInfoW(hmon, ctypes.byref(mi)):
+            r = mi.rcWork
+            return (r.left, r.top, r.right, r.bottom)
+    except Exception:
+        log.exception("work_area")
+    return None
+
+
+def primary_work_area():
+    """Obszar roboczy głównego monitora (SPI_GETWORKAREA); None poza Windows."""
+    if os.name != "nt":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    try:
+        rc = wintypes.RECT()
+        if ctypes.WinDLL("user32").SystemParametersInfoW(0x0030, 0, ctypes.byref(rc), 0):
+            return (rc.left, rc.top, rc.right, rc.bottom)
+    except Exception:
+        log.exception("primary_work_area")
+    return None
+
+
+def left_button_down():
+    """Windows: czy lewy przycisk myszy jest wciśnięty (samonaprawa przeciągania); None poza Windows."""
+    if os.name != "nt":
+        return None
+    import ctypes
+
+    return bool(ctypes.WinDLL("user32").GetAsyncKeyState(0x01) & 0x8000)
 
 
 def set_autostart(enable: bool) -> None:

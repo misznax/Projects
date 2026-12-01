@@ -2,7 +2,7 @@
 """Rytm Dnia - ekonomiczny widget na pulpit (tkinter + SQLite, zero zależności).
 
 Mierzy czas przy komputerze, w przeglądarce i na aktywnej karcie; pyta o sen, samopoczucie
-i posiłki; zlicza płyny (woda / kawa / herbata / inne).
+i posiłki; zlicza płyny (woda / kawa / herbata / sok / suple).
 Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org
 """
 from __future__ import annotations
@@ -21,6 +21,7 @@ from tkinter import font as tkfont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rytm_core as core  # noqa: E402
+import rytm_tray  # noqa: E402
 from rytm_core import APP_AUTHOR, APP_CONTACT, APP_NAME, APP_VERSION  # noqa: E402
 
 # --------------------------------------------------------------------------- motyw "Morze i limonka"
@@ -354,13 +355,15 @@ class SettingsDialog(Dlg):
                  command=lambda v: self.app.set_alpha(int(float(v)))).grid(row=5, column=1, columnspan=2, sticky="w", padx=8)
         self.top = tk.IntVar(value=st.get_int("topmost"))
         self.auto = tk.IntVar(value=st.get_int("autostart"))
-        for i, (txt, var) in enumerate((("6. Widget zawsze na wierzchu", self.top), ("7. Uruchamiaj razem z Windows", self.auto))):
+        self.ah = tk.IntVar(value=st.get_int("autohide"))
+        for i, (txt, var) in enumerate((("6. Widget zawsze na wierzchu", self.top), ("7. Uruchamiaj razem z Windows", self.auto),
+                                        ("8. Auto-zwijanie: zwija się po zjechaniu myszką, rozwija po najechaniu", self.ah))):
             tk.Checkbutton(self, text=txt, variable=var, bg=BG, fg=FG, selectcolor=PANEL2, activebackground=BG,
                            activeforeground=FG, font=FONT, bd=0, highlightthickness=0).grid(row=6 + i, column=0, columnspan=3, sticky="w")
         self.msg = RichLine(self, width=52, fg=WARN, lines=2)
-        self.msg.grid(row=8, column=0, columnspan=3, sticky="w", pady=6)
+        self.msg.grid(row=9, column=0, columnspan=3, sticky="w", pady=6)
         bf = tk.Frame(self, bg=BG)
-        bf.grid(row=9, column=0, columnspan=3, sticky="e")
+        bf.grid(row=10, column=0, columnspan=3, sticky="e")
         mk_button(bf, "Anuluj", self.close).pack(side="right")
         mk_button(bf, "Zapisz ustawienia", self.save, accent=True).pack(side="right", padx=8)
         self.present()
@@ -381,6 +384,7 @@ class SettingsDialog(Dlg):
         st.set("goal_ml", goal)
         st.set("idle_min", idle)
         st.set("topmost", self.top.get())
+        st.set("autohide", self.ah.get())
         st.set("alpha", self.alpha.get())
         try:
             core.set_autostart(bool(self.auto.get()))
@@ -482,10 +486,12 @@ class SummaryDialog(Dlg):
         goal = app.cfg["goal_ml"]
         dc = s["drink_counts"]
         lines = []
+        names = s.get("suple_names") or {}
         for k in list(core.DRINK_KINDS) + [k for k in dc if k not in core.DRINK_KINDS]:
             if k in dc:
                 n, ml = dc[k]
-                lines.append(f"{k}: {n}×" + (f" ({ml} ml)" if ml else ""))
+                extra = " – " + ", ".join(f"{nm}" + (f" ×{c}" if c > 1 else "") for nm, c in names.items()) if k == "Suple" and names else ""
+                lines.append(f"{k}: {n}× ({ml} ml){extra}")
         lines.append(f"Razem płyny: {s['total_ml']} ml (cel {goal} ml)")
         rows(lines if len(lines) > 1 else ["(nic nie zapisano)", lines[0]])
         t.config(state="disabled")
@@ -546,11 +552,11 @@ class SuggestDialog(Dlg):
 # --------------------------------------------------------------------------- szklany widget (Canvas)
 
 KEY = "#010203"                       # kolor przezroczysty: tylko rogi okna (zaokrąglenie)
-W_U, BAR_U, BODY_U, R_U = 300, 28, 284, 12   # wymiary logiczne (mnożone przez skalę DPI)
+W_U, BAR_U, BODY_U, R_U = 340, 28, 284, 12   # wymiary logiczne (mnożone przez skalę DPI)
 GLASS_TOP, GLASS_MID, GLASS_BOT = "#2b5866", "#173843", "#0d1f27"
 BAR_TOP, BAR_BOT = "#10252d", "#091419"
 EDGE = "#6a9aa8"
-DRINK_COLORS = {"Woda": "#4cc3ff", "Kawa": "#d89a5a", "Herbata": "#7fd68a", "Suple": "#c39bff"}
+DRINK_COLORS = {"Woda": "#4cc3ff", "Kawa": "#d89a5a", "Herbata": "#7fd68a", "Sok": "#ff8a5c", "Suple": "#c39bff"}
 
 
 def _rgb(c: str):
@@ -650,7 +656,7 @@ class Txt:
 
 
 class GlassWidget:
-    """Widget rysowany na Canvas: szklana karta, kafelki, 4 przyciski płynów, pasek NA DOLE."""
+    """Widget rysowany na Canvas: szklana karta, kafelki, 5 przycisków płynów, pasek NA DOLE."""
 
     def __init__(self, app: "RytmApp"):
         self.app = app
@@ -663,6 +669,7 @@ class GlassWidget:
             "n": tkfont.Font(family=fam, size=9),
             "b": tkfont.Font(family=fam, size=9, weight="bold"),
             "s": tkfont.Font(family=fam, size=8),
+            "sb": tkfont.Font(family=fam, size=8, weight="bold"),
             "big": tkfont.Font(family=fam, size=18, weight="bold"),
         }
         self.imgs: dict[bool, tk.PhotoImage] = {}
@@ -700,25 +707,28 @@ class GlassWidget:
         self._draw_bar(w, h, bar)
         for name in list(self.vals):
             self._apply(name)
+        self._draw_hint()                     # na końcu: panel podpowiedzi ma leżeć nad wierszami „Posiłek/Samopoczucie"
 
     def _draw_body(self, w: int, body: int):
         cv, u, f = self.cv, self.u, self.f
         base = glass_at(u(40), body)
         tile_fill, tile_edge = mix(base, "#ffffff", 0.07), mix(base, "#ffffff", 0.18)
-        for x1, x2, key, col, cap in ((12, 146, "pc", LIME, "czas przy PC"), (154, 288, "web", SEA, "w przeglądarce")):
+        inner = W_U - 28                                   # szerokość treści (marginesy po 14)
+        half = W_U / 2
+        for x1, x2, key, col, cap in ((12, half - 4, "pc", LIME, "czas przy PC"), (half + 4, W_U - 12, "web", SEA, "w przeglądarce")):
             rrect(cv, u(x1), u(12), u(x2), u(72), u(10), fill=tile_fill, outline=tile_edge, tags=("ui",))
             self.ids[key] = cv.create_text(u(x1 + 12), u(15), text="0:00", anchor="nw", fill=col, font=f["big"], tags=("ui",))
             cv.create_text(u(x1 + 12), u(48), text=cap, anchor="nw", fill=MUTED, font=f["s"], tags=("ui",))
-        self.txt["app"] = Txt(cv, f["b"], u(16), u(82), FG, u(268))
-        self.txt["tab"] = Txt(cv, f["n"], u(16), u(100), FG, u(268))
-        self.txt["meta"] = Txt(cv, f["s"], u(16), u(118), MUTED, u(268))
+        self.txt["app"] = Txt(cv, f["b"], u(16), u(82), FG, u(inner - 4))
+        self.txt["tab"] = Txt(cv, f["n"], u(16), u(100), FG, u(inner - 4))
+        self.txt["meta"] = Txt(cv, f["s"], u(16), u(118), MUTED, u(inner - 4))
         line = mix(glass_at(u(140), body), "#ffffff", 0.13)
-        cv.create_line(u(14), u(138), u(286), u(138), fill=line, tags=("ui",))
+        cv.create_line(u(14), u(138), u(W_U - 14), u(138), fill=line, tags=("ui",))
         cv.create_text(u(16), u(146), text="Płyny dziś", anchor="nw", fill=MUTED, font=f["s"], tags=("ui",))
-        self.txt["hydr"] = Txt(cv, f["b"], u(284), u(144), FG, u(170), right=True)
-        rrect(cv, u(14), u(164), u(286), u(170), u(3), fill=mix(glass_at(u(167), body), "#000000", 0.4), outline="", tags=("ui",))
+        self.txt["hydr"] = Txt(cv, f["b"], u(W_U - 16), u(144), FG, u(170), right=True)
+        rrect(cv, u(14), u(164), u(W_U - 14), u(170), u(3), fill=mix(glass_at(u(167), body), "#000000", 0.4), outline="", tags=("ui",))
         gap, n = 6, len(core.DRINK_KINDS)
-        bw = (272 - gap * (n - 1)) / n
+        bw = (inner - gap * (n - 1)) / n
         for i, kind in enumerate(core.DRINK_KINDS):
             tag = f"btn_{kind}"
             x1, x2 = 14 + i * (bw + gap), 14 + i * (bw + gap) + bw
@@ -735,23 +745,65 @@ class GlassWidget:
             cv.tag_bind(tag, "<Button-3>", lambda e, k=kind: self.app.drink_menu(e, k))
             cv.tag_bind(tag, "<Enter>", lambda e, k=kind: cv.itemconfig(f"btn_{k}_bg", fill=mix(self.btn_fill[k], "#ffffff", 0.10)))
             cv.tag_bind(tag, "<Leave>", lambda e, k=kind: cv.itemconfig(f"btn_{k}_bg", fill=self.btn_fill[k]))
-        cv.create_line(u(14), u(234), u(286), u(234), fill=line, tags=("ui",))
-        self.txt["meal"] = Txt(cv, f["s"], u(16), u(242), MUTED, u(268))
-        self.txt["mood"] = Txt(cv, f["s"], u(16), u(260), MUTED, u(268))
+        cv.create_line(u(14), u(234), u(W_U - 14), u(234), fill=line, tags=("ui",))
+        self.txt["meal"] = Txt(cv, f["s"], u(16), u(242), MUTED, u(inner - 4))
+        self.txt["mood"] = Txt(cv, f["s"], u(16), u(260), MUTED, u(inner - 4))
+
+    # -- podpowiedź suple (panel nad wierszami „Posiłek/Samopoczucie", znika po wyborze albo „Pomiń")
+    def _draw_hint(self):
+        cv, u, f = self.cv, self.u, self.f
+        cv.delete("hint")
+        if not self.vals.get("hint") or self.compact:
+            return
+        w = u(W_U)
+        body = u(BODY_U)
+        fill = mix(glass_at(u(260), body), "#ffffff", 0.07)
+        rrect(cv, u(14), u(237), u(W_U - 14), u(281), u(9), fill=fill, outline=mix(fill, "#ffffff", 0.2), tags=("hint", "ui"))
+        t = Txt(cv, f["s"], u(22), u(243), FG, w - u(44), tags=("hint", "ui"))
+        t.set(f"Minęło ({core.HINT_ML} ml) – dorzucić suple?")
+        x = u(22)
+        for name in core.HINT_ITEMS:
+            tag = "hint_" + name
+            cw = f["sb"].measure(name + "?") + u(18)
+            rrect(cv, x, u(259), x + cw, u(277), u(8), fill=mix(fill, DRINK_COLORS["Suple"], 0.30),
+                  outline=mix(fill, DRINK_COLORS["Suple"], 0.7), tags=("hint", tag, tag + "_bg"))
+            cv.create_text(x + cw // 2, u(268), text=name + "?", anchor="center", fill=FG, font=f["sb"], tags=("hint", tag))
+            cv.tag_bind(tag, "<Button-1>", lambda e, n=name: self.app.hint_pick(n))
+            cv.tag_bind(tag, "<Enter>", lambda e, tg=tag: cv.itemconfig(tg + "_bg", fill=mix(fill, DRINK_COLORS["Suple"], 0.5)))
+            cv.tag_bind(tag, "<Leave>", lambda e, tg=tag: cv.itemconfig(tg + "_bg", fill=mix(fill, DRINK_COLORS["Suple"], 0.30)))
+            x += cw + u(8)
+        skip = cv.create_text(u(W_U - 22), u(268), text="Pomiń", anchor="e", fill=MUTED, font=f["s"], tags=("hint",))
+        cv.tag_bind(skip, "<Button-1>", lambda e: self.app.hint_skip())
+        cv.tag_bind(skip, "<Enter>", lambda e: cv.itemconfig(skip, fill=LIME))
+        cv.tag_bind(skip, "<Leave>", lambda e: cv.itemconfig(skip, fill=MUTED))
 
     def _draw_bar(self, w: int, h: int, bar: int):
         cv, u, f = self.cv, self.u, self.f
         mid = h - bar // 2
         x = w - u(12)
-        for text, cmd in (("✕", self.app.quit), ("Menu", self.app.show_menu_btn),
-                          ("Rozwiń" if self.compact else "Zwiń", self.app.toggle_compact)):
+        ctl = [("✕", self.app.quit, "Zakończ Rytm Dnia"), ("Menu", self.app.show_menu_btn, "Menu: podsumowanie, ustawienia…")]
+        if self.app.tray is not None:
+            ctl.append(("–", self.app.hide_to_tray, "Minimalizuj do zasobnika"))
+        ctl.append(("Rozwiń" if self.compact else "Zwiń", self.app.toggle_compact, "Rozwiń widget" if self.compact else "Zwiń widget do paska"))
+        for text, cmd, tip in ctl:
             it = cv.create_text(x, mid, text=text, anchor="e", fill=MUTED, font=f["s"], tags=("ctl",))
             cv.tag_bind(it, "<Button-1>", lambda e, c=cmd: c())
-            cv.tag_bind(it, "<Enter>", lambda e, i=it: cv.itemconfig(i, fill=LIME))
-            cv.tag_bind(it, "<Leave>", lambda e, i=it: cv.itemconfig(i, fill=MUTED))
-            x -= f["s"].measure(text) + u(14)
+            cv.tag_bind(it, "<Enter>", lambda e, i=it, t=tip: (cv.itemconfig(i, fill=LIME), self._tip(t)))
+            cv.tag_bind(it, "<Leave>", lambda e, i=it: (cv.itemconfig(i, fill=MUTED), self._tip(None)))
+            x -= f["s"].measure(text) + u(16)
         font = f["s"] if self.compact else f["b"]
         self.txt["title"] = Txt(cv, font, u(14), mid, LIME, max(u(40), x - u(14)), vcenter=True)
+
+    def _tip(self, text):
+        """Opis funkcji klikanego elementu pojawia się w tytule paska (zamiast osobnego okienka)."""
+        t = self.txt.get("title")
+        if t is None:
+            return
+        if text:
+            t.set(text, fg=FG)
+        elif self.vals.get("title") is not None:
+            t.cur = None
+            self._apply("title")
 
     # -- wartości
     def set(self, name: str, value):
@@ -772,13 +824,14 @@ class GlassWidget:
             t = self.txt.get(name)
             if t:
                 t.set(v)
+                if name in ("meal", "mood"):
+                    self.cv.tag_raise("hint")     # odświeżony tekst powstaje nad panelem podpowiedzi - panel ma zostać na wierzchu
         elif name == "hydr" and "hydr" in self.txt:
             counts, total, goal = v
             u, cv = self.u, self.cv
             for kind in core.DRINK_KINDS:
                 n, ml = counts.get(kind, (0, 0))
-                text = (f"×{n}" if kind == "Suple" else f"{ml} ml") if n else "0"
-                cv.itemconfig(self.ids["cnt_" + kind], text=text, fill=FG if n else MUTED)
+                cv.itemconfig(self.ids["cnt_" + kind], text=f"{ml} ml" if n else "0", fill=FG if n else MUTED)
             old = self.ids.pop("fillbar", None)
             if old:
                 cv.delete(old)
@@ -788,6 +841,8 @@ class GlassWidget:
                 bar = rrect(cv, u(14), u(164), u(14) + wpx, u(170), u(3), fill=LIME if total >= goal else SEA, outline="", tags=("ui",))
                 self.ids["fillbar"] = bar
             self.txt["hydr"].set(f"{total} / {goal} ml")
+        elif name == "hint":
+            self._draw_hint()
 
     def flash(self, kind: str):
         if self.compact or kind not in self.btn_fill:
@@ -808,6 +863,14 @@ class RytmApp:
         self.sleep_done: str | None = None
         self.last_idle = 0.0
         self.total_ml = 0
+        self.hidden = False            # widget schowany do zasobnika
+        self.hint_on = False           # podpowiedź suple (po 1600 ml)
+        self._dragging = False
+        self._menu_open = False
+        self._tick_n = 0
+        self._now = time.monotonic
+        self._grace_until = self._now() + 4.0   # chwila na obejrzenie widgetu po starcie / pokazaniu
+        self.ah = core.AutoHide()
         self.store = core.Store(core.data_dir() / "rytmdnia.db")
         self.probe = core.make_probe()
         now = datetime.now()
@@ -817,6 +880,13 @@ class RytmApp:
         except Exception:
             core.log.exception("backup")
         self.load_cfg()
+        self.autohide = bool(self.store.get_int("autohide"))
+        try:
+            n = self.store.migrate_suple(self.cfg["glass_ml"])
+            if n:
+                core.log.info("migracja v0.03: %s wpisów Suple dostało %s ml", n, self.cfg["glass_ml"])
+        except Exception:
+            core.log.exception("migrate_suple")
         self.next_prompt = core.normalize_next_prompt(now, self.store.get("next_prompt"), self.cfg["interval_min"])
         self.store.set("next_prompt", self.next_prompt)
 
@@ -838,6 +908,7 @@ class RytmApp:
             self.root.attributes("-transparentcolor", KEY)
         except tk.TclError:
             pass
+        self.tray = self._make_tray()
         self.gw = GlassWidget(self)
         self.apply_compact(initial=True)
         self.apply_settings()
@@ -846,6 +917,8 @@ class RytmApp:
         self.root.after(400, self.tick)
         if smoke:
             self.root.after(200, self.run_smoke)
+        else:
+            self.root.after(500, self._hover_poll)
 
     # -- konfiguracja
     def load_cfg(self):
@@ -864,6 +937,7 @@ class RytmApp:
             pass
 
     def apply_settings(self):
+        self.autohide = bool(self.store.get_int("autohide"))
         self.root.attributes("-topmost", bool(self.store.get_int("topmost")))
         self.set_alpha(self.store.get_int("alpha") or 92)
         self.refresh_hydration()
@@ -890,40 +964,182 @@ class RytmApp:
         r.option_add("*TCombobox*Listbox.foreground", FG)
         r.option_add("*TCombobox*Listbox.selectBackground", SEA_D)
 
-    # -- okno: przeciąganie, zwijanie DO DOŁU (pasek jest na dole, dolna krawędź stoi w miejscu)
+    # -- okno: przeciąganie (z pilnowaniem paska zadań), zwijanie DO DOŁU (dolna krawędź stoi w miejscu)
+    def _screen_area(self):
+        return (0, 0, self.root.winfo_screenwidth(), self.root.winfo_screenheight())
+
+    def _save_pos(self):
+        r = self.root
+        r.update_idletasks()
+        self.store.set("x", r.winfo_x())
+        self.store.set("bottom", r.winfo_y() + r.winfo_height())
+
     def _drag_start(self, e):
         self._dx, self._dy = e.x_root - self.root.winfo_x(), e.y_root - self.root.winfo_y()
+        self._dragging = True
 
     def _drag_move(self, e):
-        self.root.geometry(f"+{e.x_root - self._dx}+{e.y_root - self._dy}")
+        r = self.root
+        w, h = r.winfo_width(), r.winfo_height()
+        x, y = e.x_root - self._dx, e.y_root - self._dy
+        area = core.work_area_for_rect(e.x_root, e.y_root, 1, 1) or self._screen_area()   # monitor pod kursorem
+        x, y = core.clamp_rect(x, y, w, h, area)                                          # nie wjedzie pod pasek zadań
+        r.geometry(f"+{x}+{y}")
 
     def _drag_end(self, e):
-        self.store.set("x", self.root.winfo_x())
-        self.store.set("y", self.root.winfo_y())
+        self._dragging = False
+        r = self.root
+        r.update_idletasks()
+        w, h = r.winfo_width(), r.winfo_height()
+        area = core.work_area_for_rect(e.x_root, e.y_root, 1, 1) or self._screen_area()
+        x, y = core.snap_rect(r.winfo_x(), r.winfo_y(), w, h, area)   # magnes przy krawędziach i pasku zadań
+        x, y = core.clamp_rect(x, y, w, h, area)
+        r.geometry(f"+{x}+{y}")
+        self._save_pos()
+
+    def keep_visible(self):
+        """Gdy widget wylądował pod paskiem zadań albo poza ekranem (zmiana rozdzielczości, odłączony monitor) - wciąga go z powrotem."""
+        if self.hidden or self._dragging:
+            return
+        r = self.root
+        x, y, w, h = r.winfo_x(), r.winfo_y(), r.winfo_width(), r.winfo_height()
+        area = core.work_area_for_rect(x, y, w, h) or self._screen_area()
+        nx, ny = core.clamp_rect(x, y, w, h, area)
+        if (nx, ny) != (x, y):
+            r.geometry(f"+{nx}+{ny}")
+            self._save_pos()
+
+    def reset_position(self):
+        """Prawy dolny róg obszaru roboczego głównego monitora (nad paskiem zadań)."""
+        w, h = self.gw.size_px(self.gw.compact)
+        a = core.primary_work_area() or self._screen_area()
+        self.root.geometry(f"+{a[2] - w - 24}+{a[3] - h - 24}")
+        self._save_pos()
+        if self.hidden:
+            self.show_widget()
 
     def toggle_compact(self):
-        self.store.set("compact", 0 if self.store.get_int("compact") else 1)
-        self.apply_compact()
+        """Ręczne Zwiń/Rozwiń (zapamiętywane); auto-zwijanie nie zmienia zapamiętanego stanu."""
+        new = not self.gw.compact
+        self.store.set("compact", 1 if new else 0)
+        self.ah.manual(new)
+        self.apply_compact(compact=new)
 
-    def apply_compact(self, initial: bool = False):
+    def _load_pos(self, h: int):
+        st = self.store
+        try:
+            x = int(st.get("x"))
+            bottom = int(st.get("bottom")) if st.get("bottom") else int(st.get("y")) + h   # v0.02 zapisywała górną krawędź
+        except ValueError:
+            return None
+        return x, bottom - h
+
+    def apply_compact(self, initial: bool = False, compact: bool | None = None):
         r = self.root
-        compact = bool(self.store.get_int("compact"))
+        if compact is None:
+            compact = bool(self.store.get_int("compact"))
         w, h = self.gw.size_px(compact)
-        sw, sh = r.winfo_screenwidth(), r.winfo_screenheight()
         if initial:
-            try:
-                x, y = int(self.store.get("x")), int(self.store.get("y"))
-            except ValueError:
-                x, y = sw - w - 24, sh - h - 80
+            pos = self._load_pos(h)
+            if pos is None:
+                a = core.primary_work_area() or self._screen_area()
+                pos = (a[2] - w - 24, a[3] - h - 24)
+            x, y = pos
         else:
+            r.update_idletasks()
             x, y = r.winfo_x(), r.winfo_y() + r.winfo_height() - h   # dolna krawędź zostaje
-        x = min(max(0, x), max(0, sw - 60))
-        y = min(max(0, y), max(0, sh - 40))
+        area = core.work_area_for_rect(x, y, w, h) or self._screen_area()
+        x, y = core.clamp_rect(x, y, w, h, area)
         self.gw.build(compact)
         r.geometry(f"{w}x{h}+{x}+{y}")
-        if not initial:
-            self.store.set("x", x)
-            self.store.set("y", y)
+        self.store.set("x", x)
+        self.store.set("bottom", y + h)
+
+    # -- auto-zwijanie po zjechaniu myszką (odpytywanie kursora 4x/s, tylko gdy włączone)
+    def _hover_poll(self):
+        delay = 250
+        try:
+            if self.autohide and not self.hidden:
+                self._hover_step()
+            else:
+                delay = 1000
+        except Exception:
+            core.log.exception("hover")
+        finally:
+            self.root.after(delay, self._hover_poll)
+
+    def _hover_busy(self, now: float) -> bool:
+        if self._dragging:
+            if core.left_button_down() is False:   # puszczono przycisk poza oknem - zdarzenie mogło nie dotrzeć
+                self._dragging = False
+            else:
+                return True
+        return self._menu_open or self.prompt is not None or bool(self.dialogs) or now < self._grace_until
+
+    def _hover_step(self, now: float | None = None, ptr: tuple[int, int] | None = None):
+        r = self.root
+        now = self._now() if now is None else now
+        px, py = ptr if ptr is not None else r.winfo_pointerxy()
+        x, y, w, h = r.winfo_x(), r.winfo_y(), r.winfo_width(), r.winfo_height()
+        inside = x <= px < x + w and y <= py < y + h
+        want = self.ah.step(now, inside, self.gw.compact, self._hover_busy(now))
+        if want is not None and want != self.gw.compact:
+            self.apply_compact(compact=want)
+        return want
+
+    # -- zasobnik systemowy (ikona przy zegarze): schowaj / pokaż
+    TRAY_TOGGLE, TRAY_RESET, TRAY_SUMMARY, TRAY_SETTINGS, TRAY_QUIT = 1, 2, 3, 4, 5
+
+    def _make_tray(self):
+        base = getattr(sys, "_MEIPASS", os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+        after = self.root.after
+        return rytm_tray.TrayIcon.create(
+            APP_NAME, rytm_tray.find_icon(base), self._tray_items,
+            on_left=lambda: after(0, self.toggle_tray),
+            on_command=lambda cid: after(0, self._tray_command, cid),
+            on_show=lambda: after(0, self.show_widget))
+
+    def _tray_items(self):
+        return [(self.TRAY_TOGGLE, "Pokaż widget" if self.hidden else "Schowaj widget do zasobnika"),
+                (self.TRAY_RESET, "Przywróć na miejsce (nad paskiem zadań)"), None,
+                (self.TRAY_SUMMARY, "Podsumowanie dnia…"), (self.TRAY_SETTINGS, "Ustawienia…"), None,
+                (self.TRAY_QUIT, "Zakończ Rytm Dnia")]
+
+    def _tray_command(self, cid: int):
+        if cid == self.TRAY_TOGGLE:
+            self.toggle_tray()
+        elif cid == self.TRAY_RESET:
+            self.reset_position()
+        elif cid == self.TRAY_SUMMARY:
+            self.open_dialog("summary", SummaryDialog)
+        elif cid == self.TRAY_SETTINGS:
+            self.open_dialog("settings", SettingsDialog)
+        elif cid == self.TRAY_QUIT:
+            self.quit()
+
+    def toggle_tray(self):
+        if self.hidden:
+            self.show_widget()
+        else:
+            self.hide_to_tray()
+
+    def hide_to_tray(self):
+        if self.tray is None or self.hidden:
+            return
+        self.root.withdraw()
+        self.hidden = True
+        if self.store.get("tray_hint") != "1" and self.tray.added:   # raz: gdzie podział się widget
+            self.tray.balloon(APP_NAME, "Działam w zasobniku (ikona przy zegarze). Kliknij ją, aby pokazać widget.")
+            self.store.set("tray_hint", "1")
+
+    def show_widget(self):
+        r = self.root
+        r.deiconify()
+        self.hidden = False
+        r.attributes("-topmost", bool(self.store.get_int("topmost")))
+        r.lift()
+        self._grace_until = self._now() + 4.0
+        self.keep_visible()
 
     # -- menu
     def _menu(self) -> tk.Menu:
@@ -948,10 +1164,12 @@ class RytmApp:
         return m
 
     def _popup(self, menu: tk.Menu, x: int, y: int):
+        self._menu_open = True          # w tym czasie auto-zwijanie czeka
         try:
             menu.tk_popup(x, y)
         finally:
             menu.grab_release()
+            self._menu_open = False
 
     def show_menu_btn(self):
         r = self.root
@@ -962,11 +1180,10 @@ class RytmApp:
 
     def drink_menu(self, e, kind: str):
         m = tk.Menu(self.root, tearoff=0, bg=PANEL, fg=FG, activebackground=SEA, activeforeground=BG, bd=0, font=FONT)
-        if kind != "Suple":
-            for ml in (150, 500):
-                m.add_command(label=f"Dodaj {ml} ml ({kind})", command=lambda v=ml: self.add_drink(kind, v))
-            m.add_command(label="Dodaj własną ilość…", command=lambda: self.open_dialog("askml", lambda app: AskMl(app, kind)))
-            m.add_separator()
+        for ml in (150, 500):
+            m.add_command(label=f"Dodaj {ml} ml ({kind})", command=lambda v=ml: self.add_drink(kind, v))
+        m.add_command(label="Dodaj własną ilość…", command=lambda: self.open_dialog("askml", lambda app: AskMl(app, kind)))
+        m.add_separator()
         m.add_command(label=f"Cofnij ostatni wpis ({kind})", command=lambda: self.undo_drink(kind))
         self._popup(m, e.x_root, e.y_root)
 
@@ -981,11 +1198,20 @@ class RytmApp:
         return cls(self)
 
     # -- płyny i suple: jedno kliknięcie = jeden wpis
-    def add_drink(self, kind: str, ml: int | None = None):
+    def add_drink(self, kind: str, ml: int | None = None, note: str = ""):
         if ml is None:
-            ml = 0 if kind == "Suple" else self.cfg["glass_ml"]
-        self.store.add_drink(datetime.now(), kind, int(ml))
+            ml = self.cfg["glass_ml"]          # wszystko (z suplami) to szklanka płynu
+        self.store.add_drink(datetime.now(), kind, int(ml), note)
         self.gw.flash(kind)
+        self.refresh_hydration()
+
+    def hint_pick(self, name: str):
+        """Klik w podpowiedź (Kreatynka? / DAA?): wpis Suple z nazwą, podpowiedź na dziś załatwiona."""
+        self.store.set("hint_day", self.tracker.day)
+        self.add_drink("Suple", note=name)
+
+    def hint_skip(self):
+        self.store.set("hint_day", self.tracker.day)
         self.refresh_hydration()
 
     def undo_drink(self, kind: str | None = None):
@@ -996,6 +1222,8 @@ class RytmApp:
         counts = self.store.drink_counts(self.tracker.day)
         self.total_ml = sum(ml for _, ml in counts.values())
         self.gw.set("hydr", (counts, self.total_ml, self.cfg["goal_ml"]))
+        self.hint_on = core.hint_due(self.total_ml, self.store.get("hint_day"), self.tracker.day)
+        self.gw.set("hint", self.hint_on)
 
     def refresh_last(self):
         now = datetime.now()
@@ -1027,6 +1255,11 @@ class RytmApp:
             self.refresh_hydration()
             self.refresh_last()
         self.update_stats()
+        self._tick_n += 1
+        if self._tick_n % 10 == 0:
+            self.keep_visible()
+        if self.tray is not None and self._tick_n % 15 == 0:
+            self.tray.set_tip(f"{APP_NAME}: PC {core.fmt_hm(self.tracker.pc)}, przeglądarka {core.fmt_hm(self.tracker.web)}, płyny {self.total_ml} ml")
         if not self.smoke:
             self.check_prompts(now, idle)
 
@@ -1035,7 +1268,7 @@ class RytmApp:
         gw = self.gw
         pc, web = core.fmt_hm(tr.pc), core.fmt_hm(tr.web)
         if gw.compact:
-            gw.set("title", f"PC {pc} · Web {web} · {self.total_ml} ml")
+            gw.set("title", f"PC {pc} · {self.total_ml} ml · „suple?”" if self.hint_on else f"PC {pc} · Web {web} · {self.total_ml} ml")
             return
         gw.set("title", APP_NAME)
         gw.set("pc", pc)
@@ -1101,6 +1334,8 @@ class RytmApp:
 
     def quit(self):
         try:
+            if self.tray is not None:
+                self.tray.remove()
             self.tracker.flush()
             self.store.close()
         finally:
@@ -1130,18 +1365,38 @@ class RytmApp:
             print("sonda:", type(real).__name__, "okno:", real.foreground(), "bezczynność:", round(real.idle_seconds(), 1))
             self.probe = real
             self.tick_once()
-            # płyny: jedno kliknięcie = jeden wpis
+            # płyny: jedno kliknięcie = jeden wpis; Suple i Sok to też płyn (ml)
+            assert core.DRINK_KINDS == ("Woda", "Kawa", "Herbata", "Sok", "Suple"), core.DRINK_KINDS
             self.add_drink("Woda")
             self.add_drink("Kawa", 150)
             self.add_drink("Herbata")
+            self.add_drink("Sok")
             self.add_drink("Suple")
             self.add_drink("Suple")
             g = self.cfg["glass_ml"]
-            assert self.total_ml == g + 150 + g, self.total_ml
+            assert self.total_ml == 5 * g + 150, self.total_ml
             counts = self.store.drink_counts(self.tracker.day)
-            assert counts["Suple"] == (2, 0) and counts["Woda"][0] == 1, counts
+            assert counts["Suple"] == (2, 2 * g) and counts["Sok"] == (1, g) and counts["Woda"][0] == 1, counts
             self.undo_drink("Suple")
-            assert self.store.drink_counts(self.tracker.day)["Suple"] == (1, 0)
+            assert self.store.drink_counts(self.tracker.day)["Suple"] == (1, g)
+            # podpowiedź po przekroczeniu 1600 ml: raz dziennie, klik = wpis Suple z nazwą
+            self.store.set("hint_day", "")
+            self.refresh_hydration()
+            assert not self.hint_on and not self.gw.cv.find_withtag("hint"), "podpowiedź za wcześnie"
+            self.add_drink("Woda", 1000)
+            self.root.update()
+            assert self.total_ml >= core.HINT_ML and self.hint_on and self.gw.cv.find_withtag("hint"), "brak podpowiedzi"
+            self.hint_pick("Kreatynka")
+            self.root.update()
+            assert not self.hint_on and not self.gw.cv.find_withtag("hint"), "podpowiedź nie znikła"
+            assert self.store.drink_notes(self.tracker.day) == {"Kreatynka": 1}, self.store.drink_notes(self.tracker.day)
+            self.add_drink("Woda")
+            assert not self.hint_on, "podpowiedź wróciła tego samego dnia"
+            self.store.set("hint_day", "")
+            self.refresh_hydration()
+            assert self.hint_on
+            self.hint_skip()
+            assert not self.hint_on
             self.store.add_meal(datetime.now(), "Jajka")
             self.store.add_checkin(datetime.now(), 4, "ok")
             self.refresh_last()
@@ -1157,6 +1412,81 @@ class RytmApp:
             self.toggle_compact()
             self.root.update()
             assert not self.gw.compact and abs(self.root.winfo_y() + self.root.winfo_height() - bottom) <= 2
+            # auto-zwijanie: zjechanie myszką zwija (dolna krawędź stoi), najechanie rozwija, ręczne „Zwiń" nie rozwija się samo
+            self.autohide, self._grace_until = True, 0
+            self.root.update()
+            bottom = self.root.winfo_y() + self.root.winfo_height()
+
+            def inside_pt():
+                return (self.root.winfo_x() + 5, self.root.winfo_y() + self.root.winfo_height() - 5)
+
+            far, t0 = (10 ** 6, 10 ** 6), 1000.0
+            assert self._hover_step(t0, far) is None
+            assert self._hover_step(t0 + core.AUTOHIDE_LEAVE_S + 0.1, far) is True
+            self.root.update()
+            assert self.gw.compact and abs(self.root.winfo_y() + self.root.winfo_height() - bottom) <= 2, "auto-zwijanie"
+            assert self._hover_step(t0 + 5, inside_pt()) is None
+            assert self._hover_step(t0 + 5 + core.AUTOHIDE_ENTER_S + 0.1, inside_pt()) is False
+            self.root.update()
+            assert not self.gw.compact and abs(self.root.winfo_y() + self.root.winfo_height() - bottom) <= 2, "auto-rozwijanie"
+            self.toggle_compact()                      # ręcznie zwiń, mysz nadal nad paskiem
+            self.root.update()
+            assert self.gw.compact
+            assert self._hover_step(t0 + 10, inside_pt()) is None and self._hover_step(t0 + 11, inside_pt()) is None
+            assert self.gw.compact, "ręczne zwinięcie rozwinęło się samo"
+            self._dragging = True                      # przeciąganie blokuje auto-zwijanie
+            assert self._hover_busy(t0 + 20) is True or core.left_button_down() is False
+            self._dragging = False
+            self.toggle_compact()                      # z powrotem rozwiń
+            self.root.update()
+            self.autohide = False
+            assert not self.gw.compact
+
+            # pasek zadań: widget wepchnięty pod pasek wraca do obszaru roboczego
+            area = core.work_area_for_rect(self.root.winfo_x(), self.root.winfo_y(), self.root.winfo_width(), self.root.winfo_height())
+            print("obszar roboczy:", area)
+            if os.name == "nt":
+                assert area and area[2] > area[0] and area[3] > area[1], area
+            area = area or self._screen_area()
+            self.root.geometry(f"+{area[0] + 10}+{area[3] - 20}")       # prawie cały widget pod dolną krawędzią
+            self.root.update()
+            self.keep_visible()
+            self.root.update()
+            assert self.root.winfo_y() + self.root.winfo_height() <= area[3], "widget został pod paskiem zadań"
+            self.root.geometry(f"+{area[2] + 500}+{area[1] - 500}")     # poza ekranem (odłączony monitor)
+            self.root.update()
+            self.keep_visible()
+            self.root.update()
+            assert area[0] <= self.root.winfo_x() <= area[2] - self.root.winfo_width(), "widget poza ekranem"
+            self.reset_position()
+            self.root.update()
+            assert self.root.winfo_y() + self.root.winfo_height() <= area[3]
+
+            # zasobnik systemowy (Windows): ikona, schowaj / pokaż, dialog przy schowanym widgecie, drugie uruchomienie
+            if os.name == "nt":
+                assert self.tray is not None, "brak ikony zasobnika"
+                print("zasobnik: ikona dodana =", self.tray.added)
+                u32, hwnd = self.tray.api["u32"], self.tray.hwnd
+                self.hide_to_tray()
+                self.root.update()
+                assert self.hidden and self.root.state() == "withdrawn", self.root.state()
+                d = self.open_dialog("about", AboutDialog)
+                self.root.update()
+                assert d.winfo_viewable(), "dialog nie pokazał się przy schowanym widgecie"
+                d.close()
+                u32.SendMessageW(hwnd, rytm_tray.WM_TRAY, 0, rytm_tray.WM_LBUTTONUP)   # klik w ikonę (WndProc wywołany synchronicznie)
+                self.root.update()
+                assert not self.hidden and self.root.state() == "normal" and self.root.winfo_viewable(), "klik w ikonę nie pokazał widgetu"
+                u32.SendMessageW(hwnd, rytm_tray.WM_TRAY, 0, rytm_tray.WM_LBUTTONUP)
+                self.root.update()
+                assert self.hidden, "drugi klik w ikonę nie schował widgetu"
+                assert rytm_tray.TrayIcon.signal_existing(), "FindWindow nie znalazł okna zasobnika"
+                u32.SendMessageW(hwnd, rytm_tray.WM_SHOW_REQUEST, 0, 0)               # drugie uruchomienie prosi o pokazanie
+                self.root.update()
+                assert not self.hidden and self.root.winfo_viewable(), "prośba o pokazanie nie zadziałała"
+                items = self._tray_items()
+                assert len(items) == 7 and items[0][1].startswith("Schowaj"), items
+                print("zasobnik OK")
             for key, cls in (("summary", SummaryDialog), ("settings", SettingsDialog), ("about", AboutDialog),
                              ("suggest", SuggestDialog), ("askml", lambda a: AskMl(a, "Woda"))):
                 d = self.open_dialog(key, cls)
@@ -1188,9 +1518,11 @@ def main(argv=None) -> int:
     log_path = core.setup_logging()
     core.enable_dpi_awareness()
     if not smoke and not core.acquire_single_instance():
+        if rytm_tray.TrayIcon.signal_existing():   # działająca instancja sama pokaże widget (także gdy jest w zasobniku)
+            return 0
         r = tk.Tk()
         r.withdraw()
-        messagebox.showinfo(APP_NAME, "Rytm Dnia już działa – widget jest na pulpicie.")
+        messagebox.showinfo(APP_NAME, "Rytm Dnia już działa – widget jest na pulpicie albo w zasobniku (ikona przy zegarze).")
         r.destroy()
         return 0
     try:
