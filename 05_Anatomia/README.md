@@ -1,10 +1,23 @@
-# 05 Anatomia — v0.14
+# 05 Anatomia — v0.17
 
 Interaktywny model 3D **kończyny górnej, głowy i szyi, tułowia, miednicy, uda oraz podudzia i stopy** (prawa / lewa = lustro / obie): 32 kości, 67 siatek mięśniowych (51 mięśni), 109 punktów kostnych, **22 stawy** (typ, osie, powierzchnie, antagoniści, torebki) oraz czaszka i kręgi szyjne (wczytywane na żądanie). Nazwy polskie (duże) i łacińskie (pod spodem, w nawiasie), wyszukiwarka po wszystkich nazwach (PL/łac./ang.), regiony (bark · ramię · przedramię · dłoń), obrót modelu, początki (niebieski) i przyczepy końcowe (pomarańczowy) mięśni na kościach.
 
 - Adres: https://anatomia.smialo.org/ (domena Workera podpięta 2026-11-16, tymczasowo do 2026-12-31) oraz https://projects.michus.workers.dev/05/ (stały). Żaden z nich nie jest za Cloudflare Access.
 - Technologia: three.js (WebGL) + three-mesh-bvh; jeden `index.html` + pliki GLB i dane pozy (`public/`).
 - Dane: `data/data.json` (nazwy, opisy, przyczepy, pozycje punktów).
+
+## v0.17
+- **Testy e2e** (`tools/e2e/e2e.mjs`, Playwright): ok. 490 kontroli — każdy przycisk (czy nie jest zasłonięty), joystick (każda strzałka, klik i przytrzymanie, mysz i dotyk), kamera nie rusza się po żadnej akcji, zaznaczanie i wiele mięśni, ukrywanie/Cofnij/Ponów, układy, regiony (także doczytywane), strony ciała, Poza (16 póz + wszystkie suwaki), Ruchy (każdy ruch ▶ i 🔁), Testy, Analiza (12 okolic), „Cały człowiek”, menu, telefon. Uruchamiane na buildzie 1:1 jak w CI. Wynik = jedna linia.
+- **Joystick**: powtarzanie kroków liczone od czasu zdarzeń (nie z zegara) — wolne klatki nie gubią ani nie dodają kroków; długie przytrzymanie nie odwraca kierunku.
+- **Kamera na telefonie**: otwarcie panelu / wybór mięśnia nie oddala ani nie przesuwa już modelu (robi to tylko opcja ☰ „Kamera sama dopasowuje”).
+- **Przybliż** w Analizie to jawne polecenie — teraz zawsze przybliża (wcześniej nic nie robiło przy wyłączonym auto-kadrowaniu).
+- **Ruchy**: wyprost łokcia/kolana pokazuje ruch (najpierw zgina, potem prostuje); przywodzenie barku (przed tułowiem) i zgięcie biodra (z ugiętym kolanem) dochodzą do celu; zakresy dla przywodzenia kciuka/palców, palców stopy i zamykania żuchwy.
+- **Esc** zamyka okna (Cały człowiek, Analiza, Menu).
+- **Okna można powiększać**: panel „Ruchy” (i pozostałe) ma domyślnie większy rozmiar, przycisk **⤢** (maksymalizacja / przywrócenie), uchwyt na dolnej krawędzi (wysokość) i na bocznej krawędzi strefy (szerokość); rozmiary są zapamiętywane, dwuklik na uchwycie = reset. Maksymalizacja jednego okna nie zasłania przycisków sąsiedniego.
+- **Menu kontekstowe (PPM) → „Tło”** nie usuwa już mięśnia z widoku, tylko odsuwa go do tła.
+- **Kliknięcie nagłówka stawu** w „Ruchach” przewija listę tak, by nagłówek był u góry (widać całą listę ruchów stawu).
+- **Wygląd mięśni**: dwie siatki z niespawanymi wierzchołkami (m. skośny zewnętrzny brzucha, m. wielodzielny) miały normalne ścian → wyglądały na poszarpane fasety; normalne są teraz uśrednione (liczba wierzchołków i indeksy bez zmian, poza i skinning działają jak wcześniej). Pozostałe postrzępienia to kształt źródłowych siatek (rozdzielone pęczki i zakończenia mięśni), nie błąd renderu.
+- **Skrajne pozy sprawdzone wizualnie** (ramię 180° zgięcie/odwodzenie, wyprost −60°, rotacja ±90° z łokciem 90°, łokieć 140–150°, nadgarstek ±70–80°, biodro 130° / −30° / odwodzenie 50° / rotacje ±50–60°, przysiad, kolano 150°, kostka −55°/+30°): mięśnie podążają za kośćmi, bez rozerwań. Ograniczenia bez zmian: brak kolizji mięsień–mięsień, zgięcie łokcia >130° marszczy mięśnie, palce/szyja/kręgosłup nie są animowane.
 
 ## v0.16
 - **Kamera rusza się tylko na Twoje polecenie**: wybór regionu, mięśnia, kości, struktury, wielu mięśni i analiza objawów nie zmieniają już widoku (także po doczytaniu danych regionu). Widok zmieniają wyłącznie: joystick, 🎯 „Dopasuj widok do zaznaczenia” (zachowuje kąt), ↺ reset, dwuklik na modelu i ręczne obracanie. Opcjonalnie: ☰ → „Kamera sama dopasowuje się do wyboru” (domyślnie wyłączone, zapamiętywane). Model nie przesuwa się też po otwarciu paneli (na komputerze).

@@ -162,6 +162,23 @@ function updateMarkers() {
 const loadEl = $('#loading'); const loadTxt = $('#loadtxt'); const loadBar = $('#loadbar');
 const progress = { a: 0, b: 0, c: 0 };
 const setProg = () => { const p = (progress.a + progress.b + progress.c) / 3; loadBar.style.width = (p * 100).toFixed(0) + '%'; };
+// Dwie siatki (T006 skośny zewn., T025 wielodzielny) mają niespawane wierzchołki z normalnymi ścian → wyglądały jak postrzępione fasety.
+// Uśredniamy normalne po pozycji, NIE zmieniając liczby wierzchołków ani indeksów (poza/skinning liczą po indeksach).
+function smoothSplitNormals(g) {
+  const pos = g.attributes.position, nrm = g.attributes.normal, ix = g.index, n = pos.count, t = ix ? ix.count / 3 : n / 3;
+  if (!nrm || n / t < 1.4) return; // siatka spawana — normalne już gładkie
+  const key = new Array(n), acc = new Map();
+  for (let i = 0; i < n; i++) { const k = pos.getX(i) + ',' + pos.getY(i) + ',' + pos.getZ(i); key[i] = k; if (!acc.has(k)) acc.set(k, [0, 0, 0]); }
+  const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), F = new THREE.Vector3();
+  for (let f = 0; f < t; f++) {
+    const a = ix ? ix.getX(f * 3) : f * 3, b = ix ? ix.getX(f * 3 + 1) : f * 3 + 1, c = ix ? ix.getX(f * 3 + 2) : f * 3 + 2;
+    A.fromBufferAttribute(pos, a); B.fromBufferAttribute(pos, b); C.fromBufferAttribute(pos, c);
+    F.crossVectors(B.sub(A), C.sub(A)); // długość = 2×pole → ważenie powierzchnią
+    for (const v of [a, b, c]) { const s = acc.get(key[v]); s[0] += F.x; s[1] += F.y; s[2] += F.z; }
+  }
+  for (let i = 0; i < n; i++) { const s = acc.get(key[i]), l = Math.hypot(s[0], s[1], s[2]) || 1; nrm.setXYZ(i, s[0] / l, s[1] / l, s[2] / l); }
+  nrm.needsUpdate = true;
+}
 function loadGLB(url, k) {
   return new Promise((res, rej) => new GLTFLoader().load(url, (g) => res(g.scene), (e) => { if (e.total && k in progress) { progress[k] = e.loaded / e.total; setProg(); } }, rej));
 }
@@ -173,7 +190,7 @@ const ready = Promise.all([loadGLB('muscles.glb', 'a'), loadGLB('bones.glb', 'b'
     if (!o.isMesh) return;
     const m = MUS.get(o.name); if (!m) return;
     o.userData = { kind: 'mus', id: m.id, grp: m.grp, side: 'r' };
-    o.material = grpMat[m.grp]; o.geometry.computeBoundsTree(); if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+    o.material = grpMat[m.grp]; o.geometry.computeBoundsTree(); if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); smoothSplitNormals(o.geometry);
     objs.mus.set(m.id, o); box.expandByObject(o);
   });
   bones.traverse((o) => {
@@ -436,8 +453,8 @@ function flyTo(target, dist, dir, ms = 700) {
 const _sph = new THREE.Spherical(), _off = new THREE.Vector3();
 function orbitBy(dth, dph, ms = 320, lin = false) { // obrót kamery wokół celu (sferycznie); kolejne kroki sumują się niezależnie od liczby klatek
   _off.copy(camera.position).sub(controls.target); _sph.setFromVector3(_off);
-  const o = anim && anim.orb ? anim : null, th1 = (o ? o.th1 : _sph.theta) + dth, ph1 = THREE.MathUtils.clamp((o ? o.ph1 : _sph.phi) + dph, 0.05, Math.PI - 0.05);
-  const th0 = _sph.theta + 2 * Math.PI * Math.round((th1 - _sph.theta) / (2 * Math.PI)); // ta sama gałąź kąta co cel
+  const o = anim && anim.orb ? anim : null, th0 = o ? (o.cur ?? o.th0) : _sph.theta; // kąt startowy w tej samej gałęzi co cel (bez zawijania — długie przytrzymanie nie odwraca kierunku)
+  const th1 = (o ? o.th1 : th0) + dth, ph1 = THREE.MathUtils.clamp((o ? o.ph1 : _sph.phi) + dph, 0.05, Math.PI - 0.05);
   anim = { orb: true, tgt: controls.target.clone(), r: _sph.radius, th0, ph0: _sph.phi, th1, ph1, t0: performance.now(), ms, lin };
   dirty();
 }
@@ -445,7 +462,7 @@ function stepAnim(now) {
   if (!anim) return;
   if (anim.orb) {
     const a = anim, k = Math.max(0, Math.min(1, (now - a.t0) / a.ms)), e = a.lin ? k : 1 - Math.pow(1 - k, 3);
-    _sph.set(a.r, a.ph0 + (a.ph1 - a.ph0) * e, a.th0 + (a.th1 - a.th0) * e); camera.position.copy(a.tgt).add(_off.setFromSpherical(_sph));
+    a.cur = a.th0 + (a.th1 - a.th0) * e; _sph.set(a.r, a.ph0 + (a.ph1 - a.ph0) * e, a.cur); camera.position.copy(a.tgt).add(_off.setFromSpherical(_sph));
     if (k >= 1) anim = null; dirty(); return;
   }
   let k = Math.min(1, (now - anim.t0) / anim.ms); const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
@@ -587,11 +604,11 @@ function visRestore(s) {
   for (const [k, id] of Object.entries(LAYER_IDS)) if (!!S.layers[k] !== !!s.lay[k]) { const el = $('#' + id); el.checked = !!s.lay[k]; el.dispatchEvent(new Event('change')); }
 }
 function pushUndo(label) { S.undo.push({ snap: visSnap(), label }); S.redo.length = 0; if (S.undo.length > 60) S.undo.shift(); } // wołać PRZED zmianą
-function dropFromSel(k) {
+function dropFromSel(k, keepVis = false) {
   let ch = false;
   if (S.sel && (S.sel.t === 'grp' || S.sel.t === 'part') && grpOf(S.sel) === k) { S.sel = null; ch = true; }
   if (S.multi.has(k)) { S.multi.delete(k); ch = true; }
-  S.focused.delete(k); S.ghosted.delete(k); return ch;
+  if (!keepVis) { S.focused.delete(k); S.ghosted.delete(k); } return ch;
 }
 function hideMuscle(k) {
   if (!G[k] || S.hidden.has(k)) return;
@@ -658,7 +675,7 @@ ctxEl.addEventListener('click', (e) => {
   if (kind === 'b') { if (a === 'sel') select({ t: 'bone', id: k }); else if (a === 'hideb') hideBone(k); return; }
   if (a === 'sel') select({ t: 'grp', id: k });
   else if (a === 'hide') hideMuscle(k);
-  else if (a === 'ghost') { setVis(k, 'g'); dropFromSel(k) && (apply(), renderInfo()); }
+  else if (a === 'ghost') { setVis(k, 'g'); dropFromSel(k, true) && (apply(), renderInfo()); }
   else if (a === 'focus') setVis(k, 'f');
   else if (a === 'only') { pushUndo(`tylko: ${G[k].pl}`); clearVis(true); for (const x of Object.keys(G)) if (x !== k) S.hidden.add(x); afterVisChange(); }
   else if (a === 'multi') toggleMulti(k);
@@ -669,7 +686,7 @@ window.addEventListener('keydown', (e) => {
   if (/input|textarea|select/i.test(document.activeElement.tagName)) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redoVis(); else undoVis(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redoVis(); return; }
-  if (e.key === 'Escape') { closeCtx(); return; }
+  if (e.key === 'Escape') { closeCtx(); const md = document.getElementById('modal'); if (md && md.classList.contains('show')) md.classList.remove('show'); return; }
   if ((e.key === 'h' || e.key === 'H' || e.key === 'Delete') && !e.ctrlKey && !e.metaKey) {
     if (e.shiftKey && e.key.toLowerCase() === 'h') { showAllHidden(); return; }
     const s = S.sel; if (s && (s.t === 'grp' || s.t === 'part')) hideMuscle(grpOf(s)); else if (s && s.t === 'bone') hideBone(s.id);
@@ -849,12 +866,13 @@ const PDEF = [
 const PD = Object.fromEntries(PDEF.map((d) => [d.id, d]));
 const PS = {}; let mobActive = null;
 { let sv = {}; try { sv = JSON.parse(localStorage.getItem('anatomia.panels2') || '{}'); } catch (e) {}
-  for (const d of PDEF) { const o = sv[d.id] || {}; PS[d.id] = { on: typeof o.on === 'boolean' ? o.on : d.on, min: !!o.min, zone: o.zone === 'l' || o.zone === 'r' ? o.zone : d.zone, html: null }; } }
+  for (const d of PDEF) { const o = sv[d.id] || {}; PS[d.id] = { on: typeof o.on === 'boolean' ? o.on : d.on, min: !!o.min, zone: o.zone === 'l' || o.zone === 'r' ? o.zone : d.zone, h: +o.h > 0 ? +o.h : 0, max: !!o.max, html: null }; } }
+let ZW = { l: 0, r: 0 }; try { const z = JSON.parse(localStorage.getItem('anatomia.zw') || '{}'); ZW = { l: +z.l > 0 ? +z.l : 0, r: +z.r > 0 ? +z.r : 0 }; } catch (e) {} // szerokość stref paneli (0 = domyślna)
 const infoEl = $('#panels'), dockEl = $('#dock'); const zoneEl = { l: $('#zoneL'), r: $('#zoneR') };
 const isMobile = () => window.innerWidth < 820;
-const savePanels = () => { try { localStorage.setItem('anatomia.panels2', JSON.stringify(Object.fromEntries(PDEF.map((d) => [d.id, { on: PS[d.id].on, min: PS[d.id].min, zone: PS[d.id].zone }])))); } catch (e) {} };
+const savePanels = () => { try { localStorage.setItem('anatomia.panels2', JSON.stringify(Object.fromEntries(PDEF.map((d) => [d.id, { on: PS[d.id].on, min: PS[d.id].min, zone: PS[d.id].zone, h: PS[d.id].h, max: PS[d.id].max }])))); localStorage.setItem('anatomia.zw', JSON.stringify(ZW)); } catch (e) {} };
 const pEl = {};
-for (const d of PDEF) { const e = document.createElement('section'); e.className = 'pnl'; e.dataset.p = d.id; e.hidden = true; e.innerHTML = `<div class="ph" title="Kliknij, aby zwinąć / rozwinąć"><b class="pt">${d.ico} ${d.t}</b><span class="pbs"><button data-pa="min" title="Zwiń / rozwiń" aria-label="Zwiń">–</button><button data-pa="zone" title="Przenieś na drugą stronę ekranu" aria-label="Przenieś">⇆</button><button data-pa="off" title="Wyłącz panel (włączysz go ponownie na dolnym pasku)" aria-label="Zamknij panel">×</button></span></div><div class="pb"></div>`; pEl[d.id] = e; }
+for (const d of PDEF) { const e = document.createElement('section'); e.className = 'pnl'; e.dataset.p = d.id; e.hidden = true; e.innerHTML = `<div class="ph" title="Kliknij, aby zwinąć / rozwinąć"><b class="pt">${d.ico} ${d.t}</b><span class="pbs"><button data-pa="min" title="Zwiń / rozwiń" aria-label="Zwiń">–</button><button data-pa="max" title="Powiększ panel: na całą wysokość i szerzej (ponowne kliknięcie = wróć)" aria-label="Powiększ">⤢</button><button data-pa="zone" title="Przenieś na drugą stronę ekranu" aria-label="Przenieś">⇆</button><button data-pa="off" title="Wyłącz panel (włączysz go ponownie na dolnym pasku)" aria-label="Zamknij panel">×</button></span></div><div class="pb"></div><div class="pgrip" title="Przeciągnij, aby zmienić wysokość (dwuklik = automatycznie)"></div><i class="pw" title="Przeciągnij, aby zmienić szerokość (dwuklik = domyślna)"></i>`; pEl[d.id] = e; }
 const PLACEHOLDER = {
   karta: '<p class="small">Zaznacz mięsień, kość lub staw (klik w model albo na liście po lewej) — tu pojawi się jego opis: przyczepy, czynność, unerwienie.</p>',
   pow: '<p class="small">Po zaznaczeniu struktury pojawią się tu antagoniści, części, kości, stawy i więzadła.</p>',
@@ -876,8 +894,23 @@ function layoutPanels() {
   const want = { l: [], r: [] };
   for (const d of PDEF) {
     const e = pEl[d.id], p = PS[d.id], show = panelVisible(d.id) && (!mob || d.id === mobActive);
-    e.hidden = !show; e.classList.toggle('min', p.min);
+    e.hidden = !show; e.classList.toggle('min', p.min); e.dataset.z = mob ? 'r' : p.zone;
     (mob ? want.r : want[p.zone]).push(e);
+  }
+  const zmx = { l: false, r: false };
+  for (const z of ['l', 'r']) { // powiększony panel (⤢) wypełnia strefę, reszta zwija się do nagłówków; własna wysokość/szerokość z przeciągania
+    const mx = want[z].find((e) => !e.hidden && PS[e.dataset.p].max && !PS[e.dataset.p].min);
+    for (const e of want[z]) { const p = PS[e.dataset.p]; e.classList.toggle('mx', e === mx); e.classList.toggle('sq', !!mx && e !== mx);
+      if (!mob && !p.min && e !== mx && p.h > 0) { e.style.height = p.h + 'px'; e.style.flex = 'none'; } else { e.style.height = ''; e.style.flex = ''; } }
+    zoneEl[z].classList.toggle('hasmx', !!mx); zmx[z] = !!mx;
+  }
+  { // szerokości stref: bez nakładania się lewej i prawej (powiększony panel zabiera tylko tyle, ile jest wolne)
+    const cw = infoEl.clientWidth || window.innerWidth, used = (z) => want[z].some((e) => !e.hidden), W = {};
+    for (const z of ['l', 'r']) { const base = ZW[z] || Math.round(Math.min(400, cw * 0.44)); W[z] = zmx[z] ? Math.max(base, Math.min(760, cw * 0.58)) : base; }
+    if (!mob) {
+      const lim = cw - 36; if (used('l') && used('r') && W.l + W.r > lim) { let over = W.l + W.r - lim; for (const z of ['l', 'r'].sort((a, b) => W[b] - W[a])) { const cut = Math.min(over, Math.max(0, W[z] - 300)); W[z] -= cut; over -= cut; } }
+      for (const z of ['l', 'r']) zoneEl[z].style.width = Math.round(Math.max(200, Math.min(W[z], cw - 24))) + 'px';
+    } else for (const z of ['l', 'r']) zoneEl[z].style.width = '';
   }
   for (const z of ['l', 'r']) { const cur = [...zoneEl[z].children]; if (cur.length !== want[z].length || cur.some((c, i) => c !== want[z][i])) { for (const e of want[z]) zoneEl[z].appendChild(e); } }
   // dolny pasek (dock) — aktualizacja w miejscu
@@ -930,9 +963,24 @@ const panelsRoot = infoEl;
 new ResizeObserver(updHintTop).observe($('#views')); new ResizeObserver(updHintTop).observe($('#quick'));
 window.addEventListener('resize', () => layoutPanels());
 infoEl.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-pa]'); if (b) { const id = b.closest('.pnl').dataset.p, a = b.dataset.pa, p = PS[id]; if (a === 'min') p.min = !p.min; else if (a === 'zone') p.zone = p.zone === 'r' ? 'l' : 'r'; else if (a === 'off') { togglePanel(id, false); return; } savePanels(); layoutPanels(); return; }
+  const b = e.target.closest('[data-pa]'); if (b) { const id = b.closest('.pnl').dataset.p, a = b.dataset.pa, p = PS[id]; if (a === 'min') p.min = !p.min; else if (a === 'max') { p.max = !p.max; if (p.max) p.min = false; } else if (a === 'zone') p.zone = p.zone === 'r' ? 'l' : 'r'; else if (a === 'off') { togglePanel(id, false); return; } savePanels(); layoutPanels(); return; }
   const ph = e.target.closest('.ph'); if (ph && !e.target.closest('button')) { const p = PS[ph.parentNode.dataset.p]; p.min = !p.min; savePanels(); layoutPanels(); }
 });
+{ let rz = null; // zmiana rozmiaru paneli: uchwyt na dole (wysokość) i na wewnętrznej krawędzi (szerokość strefy)
+  infoEl.addEventListener('pointerdown', (e) => {
+    const g = e.target.closest('.pgrip, .pw'); if (!g || e.button > 0 || isMobile()) return; const pn = g.closest('.pnl'), id = pn.dataset.p, z = pn.dataset.z; e.preventDefault();
+    try { g.setPointerCapture(e.pointerId); } catch (x) {}
+    rz = g.classList.contains('pw') ? { k: 'w', z, x0: e.clientX, w0: zoneEl[z].offsetWidth } : { k: 'h', id, y0: e.clientY, h0: pn.offsetHeight };
+  });
+  infoEl.addEventListener('pointermove', (e) => {
+    if (!rz) return;
+    if (rz.k === 'w') { const dx = e.clientX - rz.x0; ZW[rz.z] = Math.round(Math.max(260, Math.min((infoEl.clientWidth || window.innerWidth) * 0.7, rz.w0 + (rz.z === 'l' ? dx : -dx)))); layoutPanels(); }
+    else { const p = PS[rz.id]; p.h = Math.round(Math.max(90, Math.min(window.innerHeight, rz.h0 + (e.clientY - rz.y0)))); p.max = false; p.min = false; layoutPanels(); }
+  });
+  const endRz = () => { if (!rz) return; rz = null; savePanels(); layoutPanels(); };
+  infoEl.addEventListener('pointerup', endRz); infoEl.addEventListener('pointercancel', endRz);
+  infoEl.addEventListener('dblclick', (e) => { const g = e.target.closest('.pgrip, .pw'); if (!g) return; const pn = g.closest('.pnl'); if (g.classList.contains('pw')) ZW[pn.dataset.z] = 0; else { PS[pn.dataset.p].h = 0; PS[pn.dataset.p].max = false; } savePanels(); layoutPanels(); });
+}
 dockEl.addEventListener('wheel', (e) => { if (dockEl.scrollWidth > dockEl.clientWidth + 2) { dockEl.scrollLeft += e.deltaY || e.deltaX; e.preventDefault(); } }, { passive: false });
 const dockToggle = (id) => togglePanel(id, panelVisible(id) && (!isMobile() || id === mobActive) ? false : true);
 dockEl.addEventListener('click', (e) => { const b = e.target.closest('[data-dk]'); if (!b) return; if (b.dataset.dk === '_help') { showHelp(); return; } dockToggle(b.dataset.dk); });
@@ -1030,12 +1078,12 @@ infoEl.addEventListener('click', (e) => {
   const ai = t.closest('[data-ai]'); if (ai) { select({ t: 'grp', id: ai.dataset.ai }); return; }
   if (t.closest('#anaClose')) { closeAna(); return; }
   if (t.closest('#anaNew')) { openAna(S.ana ? S.ana.q : ''); return; }
-  if (t.closest('#anaFocus')) { anaFly(); return; }
+  if (t.closest('#anaFocus')) { anaFly(true); return; }
   if (t.closest('#bClear')) { select(null); return; }
   if (t.closest('#bHide')) { const s0 = S.sel; if (s0 && s0.t === 'bone') hideBone(s0.id); else if (s0) hideMuscle(grpOf(s0)); return; }
   const mvl = t.closest('[data-mvl]'); if (mvl) { const [jid, ruch] = mvl.dataset.mvl.split('|'); moveLoop(jid, ruch); return; }
   const mvj = t.closest('[data-mvj]'); if (mvj) { const [jid, ruch, gk] = mvj.dataset.mvj.split('|'); moveShow(jid, ruch, gk); return; }
-  const mjt = t.closest('[data-mjt]'); if (mjt) { const id = mjt.dataset.mjt; if (moveOpen.has(id)) moveOpen.delete(id); else moveOpen.add(id); renderRuchy(); return; }
+  const mjt = t.closest('[data-mjt]'); if (mjt) { const id = mjt.dataset.mjt; const opening = !moveOpen.has(id); if (opening) moveOpen.add(id); else moveOpen.delete(id); renderRuchy(); if (opening) { const h = pEl.ruchy.querySelector(`[data-mjt="${id}"]`), pb = h && h.closest('.pb'); if (pb) pb.scrollTop += h.getBoundingClientRect().top - pb.getBoundingClientRect().top - 6; } return; } // rozwinięty staw ląduje u góry panelu — ruchy od razu widać
   if (t.closest('#bPoseJ')) { if (typeof poseOpenJoint === 'function') poseOpenJoint(t.closest('#bPoseJ').dataset.j); return; }
   if (t.closest('#bFocus')) { const s = S.sel; S.sel = null; select(s); return; }
   if (t.closest('#bIso')) { S.ghostBg = false; S.layers.bones = true; const s = S.sel; $('#ghostBg').checked = false; const gk = grpOf(s); pushUndo('sama kość'); clearVis(true); for (const k of Object.keys(G)) if (k !== gk) S.hidden.add(k); renderList(); apply(); return; }
@@ -1163,12 +1211,12 @@ infoEl.addEventListener('click', (e) => {
 // powiązanie mięśni i stawów z ruchem: nazwa ruchu → docelowe kąty
 function poseMoveFor(j, ruch) {
   const r = norm(ruch), has = (x) => r.includes(x);
-  if (j === 'J_hip') { if (has('zgiecie')) return { hF: 100 }; if (has('wyprost')) return { hF: -20 }; if (has('odwodz')) return { hA: 40 }; if (has('przywodz')) return { hA: -28 }; if (has('zewn')) return { hF: 90, kF: 90, hR: -45 }; if (has('wewn')) return { hF: 90, kF: 90, hR: 40 }; return null; }
+  if (j === 'J_hip') { if (has('zgiecie')) return { hF: 100, kF: 70 }; if (has('wyprost')) return { hF: -20 }; if (has('odwodz')) return { hA: 40 }; if (has('przywodz')) return { hA: -28 }; if (has('zewn')) return { hF: 90, kF: 90, hR: -45 }; if (has('wewn')) return { hF: 90, kF: 90, hR: 40 }; return null; }
   if (j === 'J_knee') { if (has('zgiecie')) return { kF: 130 }; if (has('wyprost')) return { kF: 0 }; return null; }
   if (j === 'J_ankle') { if (has('grzbiet')) return { aF: 22 }; if (has('podeszw')) return { aF: -45 }; return null; }
   if (j === 'J_stj') { if (has('inwersj')) return { aI: 32 }; if (has('ewersj')) return { aI: -16 }; return null; }
   const gh = ['J_ghj'], el = ['J_lok', 'J_hu', 'J_hr'], pr = ['J_pru', 'J_dru', 'J_lok', 'J_hr'], wr = ['J_rcj', 'J_mcj'], gd = ['J_scj', 'J_acj'];
-  if (gh.includes(j)) { if (has('zgiecie')) return { F: 140 }; if (has('wyprost')) return { F: -45 }; if (has('odwodz')) return { A: 120 }; if (has('przywodz')) return { A: -25 }; if (has('zewn')) return { R: -70, E: 90 }; if (has('wewn')) return { R: 55, E: 90 }; }
+  if (gh.includes(j)) { if (has('zgiecie')) return { F: 140 }; if (has('wyprost')) return { F: -45 }; if (has('odwodz')) return { A: 120 }; if (has('przywodz')) return { F: 45, A: -35 }; if (has('zewn')) return { R: -70, E: 90 }; if (has('wewn')) return { R: 55, E: 90 }; }
   if (has('nawroc') || has('pronac')) return pr.includes(j) ? { E: 90, Pr: 55 } : null;
   if (has('odwroc') || has('supinac')) return pr.includes(j) ? { E: 90, Pr: -90 } : null;
   if (el.includes(j)) { if (has('zgiecie')) return { E: 125 }; if (has('wyprost')) return { E: 0 }; }
@@ -1176,13 +1224,22 @@ function poseMoveFor(j, ruch) {
   if (gd.includes(j)) { if (has('unoszen')) return { gElev: 30 }; if (has('opuszcz')) return { gElev: -8 }; if (has('protrak')) return { gProt: 22 }; if (has('retrak')) return { gProt: -16 }; }
   return null;
 }
+/* ruch „na pokaz”: gdy model już stoi w pozycji docelowej (np. wyprost przy ręce wyprostowanej), najpierw cofa do pozycji wyjściowej, żeby ruch było widać */
+function animMove(tg) {
+  stopLoop(); const mk = MV_MAIN.find((x) => x in tg), d = mk && DOF.find((x) => x.k === mk), cur = POSE.st.vals;
+  if (d && Object.keys(tg).every((k) => Math.abs((cur[k] ?? 0) - tg[k]) < 2.5)) {
+    const base = tg[mk] === 0 ? Math.round(d.nmax * 0.7) : 0, from = { ...tg, [mk]: base }; if (mk === 'hF' && 'kF' in tg) from.kF = 0;
+    POSE.animateTo(poseTarget(from), 550, () => POSE.animateTo(poseTarget(tg), 1100)); return;
+  }
+  POSE.animateTo(poseTarget(tg), 900);
+}
 const poseJointInfo = (jid) => (['J_ghj', 'J_lok', 'J_hu', 'J_hr', 'J_pru', 'J_dru', 'J_rcj', 'J_mcj', 'J_scj', 'J_acj', 'J_hip', 'J_knee', 'J_ankle', 'J_stj'].includes(jid) ? true : null);
 function poseDemo(jid, ruch, gk) {
   const tg = poseMoveFor(jid, ruch); if (!tg) { toast('Ten ruch nie ma jeszcze animacji.'); return; }
   const go = () => {
     showPanel('poza'); renderPose();
     if (gk && G[gk]) { S.hidden.delete(gk); if (!S.multiMode && !S.sel) S.sel = { t: 'grp', id: gk }; apply(); renderInfo(); markList(); } // wybrane mięśnie zostają
-    animPose(tg);
+    animMove(tg);
     toast(`${ruch} (${JMAP.get(jid).pl})`);
   };
   if (legPose(tg)) legRegion(go); else go();
@@ -1190,32 +1247,32 @@ function poseDemo(jid, ruch, gk) {
 /* ---------- komplet ruchów (wszystkie stawy) ---------- */
 const moveOpen = new Set(); let ruchyRv = '';
 /* minimalistyczna ilustracja ruchu: kreska przerywana = pozycja wyjściowa, kolorowa = koniec ruchu, łuk = zakres (norma z tabeli DOF) */
-const MV_MAIN = ['Pr', 'hR', 'R', 'gProt', 'gElev', 'wDev', 'wFE', 'aI', 'aF', 'hA', 'A', 'kF', 'hF', 'F', 'E'];
+const MV_MAIN = ['Pr', 'hR', 'R', 'gProt', 'gElev', 'wDev', 'wFE', 'aI', 'aF', 'hA', 'A', 'hF', 'kF', 'F', 'E'];
 /* zakresy ruchu: z tabeli DOF (norma = zielone, do maksimum = bursztynowe) lub orientacyjnie (AAOS / Kapandji) dla stawów bez animacji */
 const ROM_EXTRA = { // [regex po normalizacji nazwy ruchu, norma, maks., jednostka]
-  J_cmc1: [[/przeciwst/, 15, 25], [/odstaw/, 20, 30], [/odwodzenie dloniowe/, 70, 80]],
+  J_cmc1: [[/przywodz/, 0, 0, '°', 'ret'], [/przeciwst/, 15, 25], [/odstaw/, 20, 30], [/odwodzenie dloniowe/, 70, 80]],
   J_mcp1: [[/zgiecie/, 50, 60], [/wyprost/, 0, 10]], J_ip1: [[/zgiecie/, 80, 90], [/wyprost/, 20, 25]],
-  J_mcp2: [[/zgiecie/, 90, 100], [/wyprost/, 45, 45], [/odwodzenie/, 20, 25]],
+  J_mcp2: [[/przywodz/, 0, 0, '°', 'ret'], [/zgiecie/, 90, 100], [/wyprost/, 45, 45], [/odwodzenie/, 20, 25]],
   J_pip: [[/zgiecie/, 100, 110], [/wyprost/, 0, 5]], J_dip: [[/zgiecie/, 80, 90], [/wyprost/, 0, 10]],
   J_aoj: [[/boczny|przechyl/, 5, 8], [/odgiecie|wyprost/, 20, 25], [/sklon|zgiecie/, 10, 15]],
   J_aam: [[/obrot/, 40, 45]], J_aal: [[/obrot/, 40, 45]],
-  J_tmj: [[/opuszcz/, 40, 55, 'mm'], [/wysuni/, 6, 10, 'mm'], [/cofni/, 3, 5, 'mm'], [/boczne/, 8, 12, 'mm']],
+  J_tmj: [[/podnosz|zamykan/, 0, 0, 'mm', 'ret'], [/opuszcz/, 40, 55, 'mm'], [/wysuni/, 6, 10, 'mm'], [/cofni/, 3, 5, 'mm'], [/boczne/, 8, 12, 'mm']],
   J_lum: [[/boczny/, 25, 25], [/rotacja/, 5, 5], [/odgiecie|wyprost/, 25, 25], [/sklon|zgiecie/, 60, 60]],
   J_thor: [[/boczny/, 25, 25], [/rotacja/, 35, 35], [/odgiecie|wyprost/, 25, 25], [/sklon|zgiecie/, 45, 45]],
   J_cerv: [[/boczny/, 45, 45], [/rotacja/, 60, 80], [/odgiecie|wyprost/, 45, 75], [/sklon|zgiecie/, 45, 60]],
-  J_mtp: [[/zgiecie/, 40, 45], [/wyprost/, 40, 70], [/odwodz/, 10, 20]],
+  J_mtp: [[/przywodz/, 0, 0, '°', 'ret'], [/zgiecie/, 40, 45], [/wyprost/, 40, 70], [/odwodz/, 10, 20]],
   J_knee: [[/wewn/, 30, 30], [/zewn/, 40, 40]],
 };
 function romFor(jid, ruch) {
   const tg = poseMoveFor(jid, ruch);
   if (tg) { const k = MV_MAIN.find((x) => x in tg), d = k && DOF.find((x) => x.k === k); if (d) { const v = tg[k]; return v > 0 ? { norm: d.nmax, max: d.max } : v < 0 ? { norm: -d.nmin, max: -d.min } : { norm: 0, max: -d.min }; } }
-  const r = norm(ruch); for (const [re, n, m, u] of ROM_EXTRA[jid] || []) if (re.test(r)) return { norm: n, max: m, unit: u || '°', approx: true };
+  const r = norm(ruch); for (const [re, n, m, u, mode] of ROM_EXTRA[jid] || []) if (re.test(r)) return { norm: n, max: m, unit: u || '°', approx: mode !== 'ret', ret: mode === 'ret' };
   return null;
 }
 function romHTML(jid, ruch) {
   const r = romFor(jid, ruch); if (!r) return '';
-  const u = r.unit || '°', tot = Math.max(r.max, r.norm, 1), gw = r.norm === 0 ? 70 : Math.round(r.norm / tot * 100), aw = 100 - gw;
-  const txt = r.norm === 0 ? `<b class="g">0${u}</b> pełny wyprost${r.max > 0 ? ` · <b class="a">przeprost do ${r.max}${u}</b>` : ''}`
+  const u = r.unit || '°', tot = Math.max(r.max, r.norm, 1), gw = r.ret ? 100 : r.norm === 0 ? 70 : Math.round(r.norm / tot * 100), aw = 100 - gw;
+  const txt = r.ret ? `<b class="g">0${u}</b> powrót do pozycji wyjściowej` : r.norm === 0 ? `<b class="g">0${u}</b> pełny wyprost${r.max > 0 ? ` · <b class="a">przeprost do ${r.max}${u}</b>` : ''}`
     : `<b class="g">${r.norm}${u}</b> norma${r.max > r.norm ? ` · <b class="a">${r.max}${u}</b> maks.` : ''}`;
   return `<div class="rom" title="Zielone = norma (typowy zdrowy dorosły), bursztynowe = do maksymalnego zdrowego zakresu${r.approx ? '. Wartości orientacyjne (AAOS / Kapandji)' : ''}"><span class="rb"><i class="g" style="width:${gw}%"></i><i class="a" style="width:${aw}%"></i></span><span class="rt">${txt}${r.approx ? ' <em>orient.</em>' : ''}</span></div>`;
 }
@@ -1278,7 +1335,7 @@ async function moveShow(jid, ruch, gk, opts = {}) {
   await Promise.all([regs.has('tulow') || regs.has('podudzie') ? ensureTrunk() : null, regs.has('podudzie') ? ensureLeg() : null, regs.has('glowa') ? ensureAxial() : null]);
   const hasSel = !!(dof && ((S.multiMode && S.multi.size) || (S.sel && (S.sel.t === 'grp' || S.sel.t === 'part'))));
   if (ag.length && !hasSel) setMulti(ag.map((k) => [k, 0]), !dof); else if (hasSel) toast(`${ruch} — zaznaczone mięśnie zostają`);
-  if (dof) { showPanel('poza'); renderPose(); if (!opts.noAnim) animPose(dof); apply(); }
+  if (dof) { showPanel('poza'); renderPose(); if (!opts.noAnim) animMove(dof); apply(); }
 }
 /* pętla ruchu: tło ↔ cel, aż do zatrzymania (ponowne kliknięcie, suwak, poza, reset lub inny ruch) */
 let loopId = 0, loopOn = null;
@@ -1296,7 +1353,8 @@ async function moveLoop(jid, ruch) {
   if (id !== loopId) return;
   const mk = MV_MAIN.find((x) => x in tg), d = DOF.find((x) => x.k === mk), end = tg[mk], base = end === 0 ? Math.round(d.nmax * 0.7) : 0;
   toast(`🔁 Pętla: ${ruch} (${JMAP.get(jid).pl})`, { label: 'Stop', fn: stopLoop });
-  const run = (toEnd) => { if (id !== loopId) return; POSE.animateTo(poseTarget(toEnd ? tg : { ...tg, [mk]: base }), toEnd ? 1300 : 1100, () => { if (id === loopId) setTimeout(() => run(!toEnd), 350); }); };
+  const from = { ...tg, [mk]: base }; if (mk === 'hF' && 'kF' in tg) from.kF = 0;
+  const run = (toEnd) => { if (id !== loopId) return; POSE.animateTo(poseTarget(toEnd ? tg : from), toEnd ? 1300 : 1100, () => { if (id === loopId) setTimeout(() => run(!toEnd), 350); }); };
   run(true);
 }
 
@@ -1345,11 +1403,11 @@ function anaItems() { // klucz grupy -> { em: poświata, op: krycie, p: RegExp c
 }
 const anaColors = () => anaItems();
 function anaParts() { const m = new Map(); const it = anaItems(); if (it) for (const [k, v] of it) if (v.p) m.set(k, v.p); return m; }
-function anaFly() {
+function anaFly(force = false) { // force = jawne polecenie użytkownika (przycisk „Przybliż”) — wtedy kamera rusza zawsze
   const ac = anaColors(), ap = anaParts(); if (!ac || !S.ana) return; const list = [];
   for (const SD of activeSides()) for (const k of ac.keys()) { const pr = ap.get(k); for (const i of G[k].ids) { const o = SD.mus.get(i); if (o && (!pr || pr.test(MUS.get(i).en))) list.push(o); } }
   const dir = new THREE.Vector3(...DIRS[{ przod: 'front', tyl: 'back', bok: 'lat' }[S.ana.res.widok] || 'back']); if (S.side === 'l' && dir.x) dir.x *= -1;
-  if (S.autoCam) focusObjects(list, dir, 0.2);
+  if (force || S.autoCam) focusObjects(list, dir, 0.2);
 }
 const LAB = (p) => (p >= 40 ? 'bardzo prawdopodobne' : p >= 22 ? 'prawdopodobne' : 'możliwe');
 function renderAna(keep) {
@@ -1501,13 +1559,14 @@ $('#views').addEventListener('click', (e) => {
 });
 /* ---------- joystick widoku: 4 strzałki (stuknięcie = krok, przytrzymanie = płynny obrót), środek = przód ---------- */
 const JOY = { right: [-1, 0], left: [1, 0], up: [0, 1], down: [0, -1] }; // kierunek ruchu modelu, jak przy przeciąganiu myszą
-const joyEl = $('#joy'); let joyTimer = null;
+const joyEl = $('#joy'); let joyTimer = null, joyHold = null;
 const joyStep = (d, ms = 260, lin = false) => orbitBy(d[0] * Math.PI / 4, d[1] * Math.PI / 6, ms, lin);
-const joyStop = () => { clearTimeout(joyTimer); clearInterval(joyTimer); joyTimer = null; };
+const joyDue = (t = performance.now()) => { const h = joyHold; if (!h) return; const n = Math.min(12, Math.max(0, Math.floor((t - h.t0 - 420) / 240) + 1)); while (h.n < n) { h.n++; joyStep(h.d, 240, true); } }; // kroki liczone od czasu przytrzymania, nie od zegara — działa też przy wolnych klatkach
+const joyStop = (e) => { joyDue(e && e.timeStamp ? e.timeStamp : undefined); clearInterval(joyTimer); joyTimer = null; joyHold = null; }; // czas z zdarzenia (nie z zegara) — wolne klatki nie dodają kroków
 joyEl.addEventListener('pointerdown', (e) => { // każde naciśnięcie = od razu pełny krok; przytrzymanie = powtarzanie kroków
-  const b = e.target.closest('button[data-j]'); if (!b || b.dataset.j === 'front' || e.button > 0) return; e.preventDefault(); joyStop();
+  const b = e.target.closest('button[data-j]'); if (!b || b.dataset.j === 'front' || e.button > 0) return; e.preventDefault(); joyStop(e);
   const d = JOY[b.dataset.j]; try { b.setPointerCapture(e.pointerId); } catch (x) {}
-  joyStep(d); joyTimer = setTimeout(() => { joyTimer = setInterval(() => joyStep(d, 240, true), 240); }, 420);
+  joyHold = { d, t0: e.timeStamp || performance.now(), n: 0 }; joyStep(d); joyTimer = setInterval(() => joyDue(), 60);
 });
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) joyEl.addEventListener(ev, joyStop);
 joyEl.addEventListener('click', (e) => { const b = e.target.closest('button[data-j]'); if (!b) return; if (b.dataset.j === 'front') viewRegion('front'); else if (e.detail === 0) joyStep(JOY[b.dataset.j]); }); // detail 0 = klawiatura
@@ -1640,8 +1699,8 @@ new ResizeObserver(resize).observe(canvas.parentElement); resize();
 let zoomNow = 1;
 function applyShift() {
   const w = canvas.parentElement.clientWidth, h = canvas.parentElement.clientHeight, mobile = window.innerWidth < 820;
-  const tx = mobile || !S.autoCam ? 0 : (panelInset.r - panelInset.l) / 2, ty = mobile ? panelInset.b / 2 : 0;
-  const tz = mobile ? Math.max(0.55, Math.min(1, (h - panelInset.b) / h)) : 1; // na telefonie panel dolny zasłania połowę ekranu: oddal model, by mieścił się w wolnej części
+  const tx = mobile || !S.autoCam ? 0 : (panelInset.r - panelInset.l) / 2, ty = mobile && S.autoCam ? panelInset.b / 2 : 0;
+  const tz = mobile && S.autoCam ? Math.max(0.55, Math.min(1, (h - panelInset.b) / h)) : 1; // widok ruszy sam tylko, gdy użytkownik włączył „Kamera sama dopasowuje” (na telefonie: oddala model od dolnego panelu)
   if (Math.abs(shiftX - tx) < 0.5 && Math.abs(shiftY - ty) < 0.5 && Math.abs(zoomNow - tz) < 0.004) { if (shiftX === tx && shiftY === ty && zoomNow === tz) return; shiftX = tx; shiftY = ty; zoomNow = tz; }
   else { shiftX += (tx - shiftX) * 0.16; shiftY += (ty - shiftY) * 0.16; zoomNow += (tz - zoomNow) * 0.16; }
   camera.zoom = zoomNow;
@@ -1661,7 +1720,7 @@ ready.then(() => {
   apply();
   const b = boxOf(regionBox('all')); const c = b.getCenter(new THREE.Vector3()); const r = b.getSize(new THREE.Vector3()).length() / 2;
   controls.target.copy(c); camera.position.copy(c).add(new THREE.Vector3(0.12, 0.05, 1).normalize().multiplyScalar(fitDist(r) * 1.0)); controls.update(); dirty();
-  window.__anat = { setRegion, setRegions, toggleRegion, setHover, openAna, AF, runAnalysis, ensureLeg, ensureTrunk, MUS, BON, setVis, STR, ensureStruct, S, select, G, DATA, objs, SIDE, camera, controls, apply, viewRegion, setSide, toggleMulti, setMulti, ensureAxial, JMAP, POSE, renderPose };
+  window.__anat = { setRegion, setRegions, toggleRegion, setHover, openAna, AF, runAnalysis, ensureLeg, ensureTrunk, MUS, BON, setVis, STR, ensureStruct, S, select, G, DATA, objs, SIDE, camera, controls, apply, viewRegion, setSide, toggleMulti, setMulti, ensureAxial, JMAP, POSE, renderPose, poseMoveFor, romFor, DOF, REST, PRESETS, TESTS, fitView, orbitBy };
 });
 requestAnimationFrame(frame);
 setRuchy('');
