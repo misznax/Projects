@@ -1,10 +1,19 @@
-# 05 Anatomia — v0.13
+# 05 Anatomia — v0.14
 
 Interaktywny model 3D **kończyny górnej, głowy i szyi, tułowia, miednicy, uda oraz podudzia i stopy** (prawa / lewa = lustro / obie): 32 kości, 67 siatek mięśniowych (51 mięśni), 109 punktów kostnych, **22 stawy** (typ, osie, powierzchnie, antagoniści, torebki) oraz czaszka i kręgi szyjne (wczytywane na żądanie). Nazwy polskie (duże) i łacińskie (pod spodem, w nawiasie), wyszukiwarka po wszystkich nazwach (PL/łac./ang.), regiony (bark · ramię · przedramię · dłoń), obrót modelu, początki (niebieski) i przyczepy końcowe (pomarańczowy) mięśni na kościach.
 
 - Adres: https://anatomia.smialo.org/ (domena Workera podpięta 2026-11-16, tymczasowo do 2026-12-31) oraz https://projects.michus.workers.dev/05/ (stały). Żaden z nich nie jest za Cloudflare Access.
 - Technologia: three.js (WebGL) + three-mesh-bvh; jeden `index.html` + pliki GLB i dane pozy (`public/`).
 - Dane: `data/data.json` (nazwy, opisy, przyczepy, pozycje punktów).
+
+## v0.14
+- **Ruchy i pozy nie ruszają kamery**: ▶ w panelu „Ruchy”, gotowe pozy, suwaki i „Pokaż w pozie” zmieniają tylko pozę modelu. Widok zmieniasz sam (przyciski widoku, mysz).
+- **Regiony wielokrotne**: przyciski regionów i sylwetka dodają/odejmują obszary (np. głowa + bark + tułów). Zmiana regionu nie czyści już zaznaczenia ani ukryć.
+- **🧍 Cały człowiek** (główna ikona na pasku widoku): sylwetka z zaznaczaniem kilku obszarów naraz + przełączniki układów (mięśnie, kości, stawy, więzadła, nerwy, naczynia, żebra i kręgi, czaszka), „Cały człowiek” / „Tylko kończyna górna”.
+- **Obie strony ciała domyślnie** (zapamiętany wybór Prawa/Lewa/Obie, klucz `anatomia.side2`).
+- **Pasek widoku ok. 3× mniejszy**: ikony ◀ ▶ (obrót widoku Przód → Bok → Tył → Bok), ▲ góra, ⟳ obrót, ↺ reset, 🔎 analiza, ☑ wiele mięśni, ☰ warstwy.
+- **Ilustracje ruchów** w panelu „Ruchy”: minimalistyczny rysunek (przerywana = pozycja wyjściowa, kolor = koniec ruchu, wycinek = zakres) i norma w stopniach.
+- **Ukrywanie mięśnia działa także dla zaznaczonego** i dla mięśni w tle (wcześniej zaznaczenie i tło wymuszały widoczność).
 
 ## v0.13
 - **Poza się sumuje**: gotowe pozy, ruchy z panelu „Ruchy” i suwaki zmieniają tylko swoje stawy, reszta pozy zostaje (np. siad + rotacja biodra + wspięcie). Pełny reset: przycisk Reset albo gotowa poza „Pozycja anatomiczna”. Testy (🩺) nadal ustawiają pozę od zera.

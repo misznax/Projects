@@ -14,7 +14,7 @@
   <header>
     <button id="burger" aria-label="Lista struktur">☰</button>
     <div class="brand">Anatomia<small>3D · v/*VER*/</small></div>
-    <div id="sides" role="group" aria-label="Strona ciała"><button data-s="r" class="on">Prawa</button><button data-s="l">Lewa</button><button data-s="b">Obie</button></div>
+    <div id="sides" role="group" aria-label="Strona ciała"><button data-s="r">Prawa</button><button data-s="l">Lewa</button><button data-s="b" class="on">Obie</button></div>
     <div class="grow"></div>
     <nav id="dock" aria-label="Panele"></nav>
     <button id="menuBtn" aria-label="Menu">Menu ▾</button>
@@ -32,8 +32,14 @@
     <div id="loading"><div class="ld"><div id="loadtxt">Ładowanie modelu 3D…</div><div class="bar"><i id="loadbar"></i></div></div></div>
     <div id="pinlabel"></div><div id="tip"></div><div id="toast"></div>
     <div id="views">
-      <button data-v="front">Przód</button><button data-v="back">Tył</button><button data-v="lat">Bok zewn.</button><button data-v="med">Bok wewn.</button><button data-v="top">Góra</button>
-      <span class="sep"></span><button data-v="rot" title="Automatyczny obrót">⟳ Obrót</button><button data-v="reset">Reset</button><span class="sep"></span><button id="bodyBtn" title="Wybierz obszar ciała na sylwetce">🧍 Ciało</button><button id="anaBtn" title="Analiza objawów: opisz ruch lub ból, a zaznaczę mięśnie, ich udział % i co wzmocnić lub rozciągnąć">🔎 Analiza</button><button id="multiBtn" title="Zaznaczanie kilku mięśni naraz: klikaj mięśnie na modelu lub liście (na komputerze także Ctrl + klik)">☑ Wiele mięśni</button><button id="panelBtn">Warstwy ▾</button>
+      <button id="bodyBtn" class="big" title="Cały człowiek: wybierz obszary ciała (kilka naraz) i układy" aria-label="Cały człowiek"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="4.2" r="2.6" fill="currentColor"/><path d="M12 8c-2.6 0-4.5 1-5.3 2.6L5 15.5l1.6.7 1.5-3V22h2.4v-6.5h3V22h2.4v-9.8l1.5 3 1.6-.7-1.7-4.9C16.5 9 14.6 8 12 8z" fill="currentColor"/></svg></button>
+      <span class="sep"></span>
+      <button data-v="prev" title="Obróć widok w lewo: Przód → Bok → Tył → Bok" aria-label="Widok w lewo">◀</button><button data-v="next" title="Obróć widok w prawo" aria-label="Widok w prawo">▶</button><button data-v="top" title="Widok z góry" aria-label="Widok z góry">▲</button>
+      <span id="viewTag" title="Aktualny widok">Przód</span>
+      <span class="sep"></span>
+      <button data-v="rot" title="Automatyczny obrót" aria-label="Automatyczny obrót">⟳</button><button data-v="reset" title="Reset widoku, warstw i zaznaczenia" aria-label="Reset">↺</button>
+      <span class="sep"></span>
+      <button id="anaBtn" title="Analiza objawów: opisz ruch lub ból, a zaznaczę mięśnie, ich udział % i co wzmocnić lub rozciągnąć" aria-label="Analiza objawów">🔎</button><button id="multiBtn" title="Zaznaczanie kilku mięśni naraz: klikaj mięśnie na modelu lub liście (na komputerze także Ctrl + klik)" aria-label="Wiele mięśni">☑</button><button id="panelBtn" title="Warstwy i układy" aria-label="Warstwy">☰</button>
     </div>
     <div id="layers">
       <label><input type="checkbox" id="lMus" checked> Mięśnie</label>

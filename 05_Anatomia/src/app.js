@@ -111,12 +111,15 @@ for (const k of Object.keys(G)) {
 /* ---------- stan ---------- */
 const LAYERS0 = () => ({ bones: true, muscles: true, ctx: false, other: false, att: false, joints: false, cap: false, skull: false, lig: false, nerv: false, vess: false });
 const S = {
-  region: 'all', tab: 'mus', layers: LAYERS0(), side: 'r',
+  regs: new Set(['all']), tab: 'mus', layers: LAYERS0(), side: 'b', vname: 'front',
   hidden: new Set(), ghosted: new Set(), focused: new Set(), hiddenB: new Set(), undo: [], hov: null, sel: null, // {t:'grp'|'part'|'bone'|'lm'|'joint', id, side?}
   multiMode: false, multi: new Map(), // klucz grupy -> indeks koloru
   ghostBg: true, showPins: false, muscleOpacity: 1, axial: false, trunk: false, leg: false, ana: null,
 };
-try { const sv = localStorage.getItem('anatomia.side'); if (sv === 'r' || sv === 'l' || sv === 'b') S.side = sv; } catch (e) {}
+// S.regs = zaznaczone regiony (można kilka naraz; 'all' = cała kończyna górna). S.region = zgodność wstecz (odczyt: główny region, zapis: pojedynczy)
+Object.defineProperty(S, 'region', { get() { const a = [...S.regs]; return a.length === 1 ? a[0] : a.includes('all') ? 'all' : a[a.length - 1]; }, set(v) { S.regs = new Set([v]); } });
+const regIn = (r) => S.regs.has('all') || S.regs.has(r), regEx = (r) => S.regs.has(r);
+try { const sv = localStorage.getItem('anatomia.side2'); if (sv === 'r' || sv === 'l' || sv === 'b') S.side = sv; } catch (e) {} // domyślnie obie strony
 const mkSide = (k) => ({ k, mus: new Map(), bone: new Map(), patch: new Map(), cap: new Map(), mk: new Map(), str: new Map() });
 const SIDE = { r: mkSide('r'), l: mkSide('l') };
 const objs = { mus: SIDE.r.mus, bone: SIDE.r.bone, patch: SIDE.r.patch, str: SIDE.r.str, lm: new Map() };
@@ -280,8 +283,8 @@ function useStructLayer(f, on) { S.layers[f] = on; const el = $('#l' + ({ lig: '
 
 /* ---------- widoczność / materiały ---------- */
 const grpRegion = (k) => G[k].region;
-const regionOk = (r) => S.region === 'all' || S.region === r;
-const jointRegionOk = (j) => regionOk(j.reg) && (j.reg !== 'glowa' || S.layers.skull || S.region === 'glowa') && ((j.reg !== 'tulow' && j.reg !== 'podudzie') || S.region === j.reg);
+const regionOk = (r) => regIn(r);
+const jointRegionOk = (j) => regionOk(j.reg) && (j.reg !== 'glowa' || S.layers.skull || regEx('glowa')) && ((j.reg !== 'tulow' && j.reg !== 'podudzie') || regEx(j.reg));
 function curGroups() { // Map: klucz grupy -> indeks koloru
   const m = new Map(S.multi); const s = S.sel;
   if (s && (s.t === 'grp' || s.t === 'part')) { const k = s.t === 'grp' ? s.id : MUS.get(s.id).grp; if (!m.has(k)) m.set(k, 0); }
@@ -316,7 +319,7 @@ function apply() {
     const on = S.side === 'b' || S.side === SD.k;
     for (const [id, o] of SD.str) {
       const x = STR.get(id), isSel = !!(sel && sel.t === 'str' && sel.id === id);
-      const lay = S.layers[STRK[x.t]], rok = x.reg === 'glowa' ? S.region === 'glowa' : regionOk(x.reg);
+      const lay = S.layers[STRK[x.t]], rok = x.reg === 'glowa' ? regEx('glowa') : regionOk(x.reg);
       o.visible = on && (isSel || (lay && rok)); o.material = isSel ? STRHI[x.t] : STRMAT[x.t];
     }
   }
@@ -326,10 +329,10 @@ function apply() {
       const m = MUS.get(id), g = G[m.grp], k = m.grp;
       let vis = on && S.layers.muscles && !S.hidden.has(k) && (OTHER.has(k) ? S.layers.other : true);
       let ghost = vis && S.ghosted.has(k);
-      if (g.region === 'glowa' || g.region === 'tulow' || g.region === 'podudzie') vis = vis && (S.region === g.region || gs.has(k) || (S.region === 'podudzie' && LEGX.has(k)));
-      else if (!regionOk(g.region)) { if (S.ghostBg && S.layers.muscles && !OTHER.has(k) && on) { vis = true; ghost = true; } else vis = false; }
+      if (g.region === 'glowa' || g.region === 'tulow' || g.region === 'podudzie') vis = vis && (regEx(g.region) || gs.has(k) || (regEx('podudzie') && LEGX.has(k)));
+      else if (!regionOk(g.region)) { if (S.ghostBg && S.layers.muscles && !OTHER.has(k) && on && !S.hidden.has(k)) { vis = true; ghost = true; } else vis = false; }
       if (anaRegs && !gs.has(k)) { vis = on && S.layers.muscles && !S.hidden.has(k) && !OTHER.has(k) && anaRegs.has(g.region); ghost = vis && S.ghosted.has(k); }
-      if (on && gs.has(k)) { vis = true; ghost = false; }
+      if (on && gs.has(k) && !S.hidden.has(k)) { vis = true; ghost = false; } // ukryty mięsień znika także, gdy jest zaznaczony
       o.visible = vis;
       let mat = grpMat[k];
       const isSel = gs.has(k) && !(partSel && MUS.get(partSel).grp === k && partSel !== id && !S.multi.has(k));
@@ -341,10 +344,10 @@ function apply() {
     for (const [id, o] of SD.bone) {
       const b = BON.get(id), mid = MIDB.has(id); if (SD.k === 'l' && mid) continue;
       const sideOn = mid || on, ctxLayer = b.kind === 'ctx', ax = b.kind === 'axial', tr = b.kind === 'trunk', lg = b.kind === 'leg';
-      const legCtx = LEGXB.has(id) && (S.region === 'podudzie' || !!(anaRegs && anaRegs.has('podudzie')));
-      let vis = bonesOn && sideOn && !S.hiddenB.has(id) && (ctxLayer ? (S.layers.ctx || need.has(id)) : ax ? (S.layers.skull || S.region === 'glowa') : tr ? (S.region === 'tulow' || !!(anaRegs && anaRegs.has('tulow')) || legCtx) : lg ? (S.region === 'podudzie' || !!(anaRegs && anaRegs.has('podudzie'))) : true);
+      const legCtx = LEGXB.has(id) && (regEx('podudzie') || !!(anaRegs && anaRegs.has('podudzie')));
+      let vis = bonesOn && sideOn && !S.hiddenB.has(id) && (ctxLayer ? (S.layers.ctx || need.has(id)) : ax ? (S.layers.skull || regEx('glowa')) : tr ? (regEx('tulow') || !!(anaRegs && anaRegs.has('tulow')) || legCtx) : lg ? (regEx('podudzie') || !!(anaRegs && anaRegs.has('podudzie'))) : true);
       let ghost = false;
-      if (!ctxLayer && !ax && !tr && !lg && !regionOk(b.region)) { if (S.ghostBg && bonesOn && sideOn) { vis = true; ghost = true; } else vis = false; }
+      if (!ctxLayer && !ax && !tr && !lg && !regionOk(b.region)) { if (S.ghostBg && bonesOn && sideOn && !S.hiddenB.has(id)) { vis = true; ghost = true; } else vis = false; }
       if ((need.has(id) || selBone === id || jb.has(id)) && sideOn && (!S.hiddenB.has(id) || selBone === id)) { vis = true; ghost = false; }
       o.visible = vis;
       let mat = ctxLayer ? MAT.ctx : MAT.bone;
@@ -456,9 +459,12 @@ function regionBox(region) {
 function viewRegion(dirName, posed) {
   const dir = new THREE.Vector3(...DIRS[dirName || 'front']);
   if (S.side === 'l' && (dirName === 'lat' || dirName === 'med')) dir.x *= -1;
-  focusObjects(regionBox(S.region), dir, 0.12, !!posed); // posed: dokładne granice po deformacji (skinning)
+  S.vname = dirName || 'front'; const vt = $('#viewTag'); if (vt) vt.textContent = VNAME[S.vname] || '';
+  focusObjects(regsBox(), dir, 0.12, !!posed); // posed: dokładne granice po deformacji (skinning)
 }
-const animPose = (tg, dirName, ms = 900) => POSE.animateTo(poseTarget(tg), ms, dirName && S.box ? () => POSE.settled().then(() => viewRegion(dirName, true)) : undefined);
+const VNAME = { front: 'Przód', back: 'Tył', lat: 'Bok zewn.', med: 'Bok wewn.', top: 'Góra' }, VORDER = ['front', 'lat', 'back', 'med'];
+function regsBox() { const set = new Set(); for (const r of S.regs) for (const o of regionBox(r)) set.add(o); return [...set]; }
+const animPose = (tg, ms = 900) => POSE.animateTo(poseTarget(tg), ms); // pozy i ruchy NIE zmieniają widoku kamery
 
 /* ---------- wybór ---------- */
 const selSide = (sel) => (sel && sel.side) || defSide();
@@ -651,7 +657,7 @@ function setVis(k, v) {
 }
 function syncVis() { $$('select.vsel', listEl).forEach((el) => { const v = visOf(el.dataset.vsel); el.value = v; el.dataset.v = v; }); }
 function renderList() {
-  const regs = S.region === 'all' ? REG_ORDER : [S.region];
+  const regs = S.regs.has('all') ? REG_ORDER : REG_ORDER.filter((r) => S.regs.has(r));
   let h = '';
   let tipOff = false; try { tipOff = localStorage.getItem('anatomia.tipMulti') === '1'; } catch (e) {}
   if (S.tab === 'mus' && !tipOff) h += '<div class="tip"><span>💡 <b>Ctrl + klik</b> = dodaj do wyboru wielu mięśni · <b>Shift + klik</b> = ukryj mięsień (odsłania głębsze) · <b>PPM</b> lub długie przytrzymanie = menu · <b>Ctrl+Z</b> cofa.</span><button data-tipx aria-label="Ukryj podpowiedź">×</button></div>';
@@ -702,7 +708,7 @@ function renderList() {
         h += '</div>';
       }
     }
-    if (S.region === 'all' || S.region === 'bark') {
+    if (regIn('bark')) {
       const cs = DATA.bones.filter((b) => b.kind === 'ctx');
       h += `<div class="sec">Kontekst: tułów <i>${cs.length}</i></div>`;
       for (const b of cs) h += `<div class="grp"><div class="row" data-t="bone" data-id="${b.id}">${rowHTML(b.pl, b.la)}</div></div>`;
@@ -995,13 +1001,10 @@ infoEl.addEventListener('change', (e) => { if (e.target.id === 'pinsToggle') { S
 const LEG_KEYS = ['hF', 'hA', 'hR', 'kF', 'aF', 'aI'];
 const legPose = (p) => Object.keys(p).some((k) => LEG_KEYS.includes(k) && p[k] !== 0);
 let legBusy = false;
-function legRegion(after) { // noga jest widoczna w regionie „Podudzie i stopa”; przełączenie NIE czyści zaznaczenia ani ukryć (inaczej niż setRegion)
-  if (S.region === 'podudzie' && S.leg) { if (after) after(); return; }
-  if (legBusy) return; legBusy = true;
-  const was = S.region; if (!S.leg) toast('Wczytywanie nogi…');
-  S.region = 'podudzie'; $$('#regions button').forEach((x) => x.classList.toggle('on', x.dataset.r === 'podudzie'));
-  S.layers.ctx = true; $('#lCtx').checked = true; renderList(); apply();
-  ensureLeg().then(() => { legBusy = false; apply(); if (was !== 'podudzie') viewRegion('front'); if (after) after(); });
+function legRegion(after) { // noga jest widoczna w regionie „Podudzie i stopa”; dodaje region do wybranych (nie czyści zaznaczenia ani ukryć, nie rusza kamery)
+  if (regEx('podudzie') && S.leg) { if (after) after(); return; }
+  if (legBusy) return; legBusy = true; if (!S.leg) toast('Wczytywanie nogi…');
+  S.regs.add('podudzie'); regionsApply(false).then(() => { legBusy = false; if (after) after(); });
 }
 const PRESETS = [
   ['Pozycja anatomiczna', {}],
@@ -1064,11 +1067,11 @@ function syncPoseUI() {
   const rb = $('#pRhythm', root); if (rb) rb.checked = POSE.rhythm;
   layoutPanels();
 }
-infoEl.addEventListener('input', (e) => { const sl = e.target.closest('input.psl'); if (!sl) return; if (LEG_KEYS.includes(sl.dataset.k) && +sl.value !== 0 && !(S.region === 'podudzie' && S.leg)) legRegion(); POSE.set({ [sl.dataset.k]: +sl.value }); const d = DOF.find((x) => x.k === sl.dataset.k); const v = POSE.vals[d.k]; sl.value = v; const pv = $(`#pv-${d.k}`, pEl.poza); if (pv) pv.textContent = fmtDeg(d, v); });
+infoEl.addEventListener('input', (e) => { const sl = e.target.closest('input.psl'); if (!sl) return; if (LEG_KEYS.includes(sl.dataset.k) && +sl.value !== 0 && !(regEx('podudzie') && S.leg)) legRegion(); POSE.set({ [sl.dataset.k]: +sl.value }); const d = DOF.find((x) => x.k === sl.dataset.k); const v = POSE.vals[d.k]; sl.value = v; const pv = $(`#pv-${d.k}`, pEl.poza); if (pv) pv.textContent = fmtDeg(d, v); });
 infoEl.addEventListener('change', (e) => { if (e.target.id === 'pRhythm') POSE.setRhythm(e.target.checked); else if (e.target.id === 'pWrap') POSE.setWrap(e.target.checked); });
 infoEl.addEventListener('click', (e) => {
   const t = e.target; const pr = t.closest('[data-preset]');
-  if (pr) { const p = PRESETS[+pr.dataset.preset]; const lg = legPose(p[1]), go = () => { animPose(p[1], lg ? (p[1].hA ? 'front' : 'lat') : null); toast(p[0]); }; if (lg) legRegion(go); else go(); return; }
+  if (pr) { const p = PRESETS[+pr.dataset.preset]; const lg = legPose(p[1]), go = () => { animPose(p[1]); toast(p[0]); }; if (lg) legRegion(go); else go(); return; }
   if (t.closest('#pReset')) { POSE.animateTo({ ...REST }, 700); return; }
   if (t.closest('#pLat')) { viewRegion('lat'); return; } if (t.closest('#pFront')) { viewRegion('front'); return; }
 });
@@ -1098,7 +1101,7 @@ infoEl.addEventListener('click', (e) => {
   if (z) { testZone = z.dataset.tz; renderTests(); return; }
   const dtl = t.closest('.tcard'); if (dtl) testOpen = dtl.dataset.test;
   const bp = t.closest('[data-tpose]'), bm = t.closest('[data-tmus]');
-  if (bp) { const x = TESTS.find((q) => q.id === bp.dataset.tpose); testMuscles(x, false); POSE.animateTo(poseTarget(x.pose, false), 900); toast(x.n); if (S.box || true) setTimeout(() => viewRegion(x.view || 'front'), 60); return; }
+  if (bp) { const x = TESTS.find((q) => q.id === bp.dataset.tpose); testMuscles(x, false); POSE.animateTo(poseTarget(x.pose, false), 900); toast(x.n); return; }
   if (bm) { testMuscles(TESTS.find((q) => q.id === bm.dataset.tmus), true); return; }
 });
 // powiązanie mięśni i stawów z ruchem: nazwa ruchu → docelowe kąty
@@ -1123,14 +1126,35 @@ function poseDemo(jid, ruch, gk) {
   const go = () => {
     showPanel('poza'); renderPose();
     if (gk && G[gk]) { S.hidden.delete(gk); if (!S.multiMode && !S.sel) S.sel = { t: 'grp', id: gk }; apply(); renderInfo(); markList(); } // wybrane mięśnie zostają
-    const side = /zgiecie|wyprost|protrak|retrak|grzbiet|podeszw/.test(norm(ruch)) ? 'lat' : /odwodz|przywodz|unoszen|opuszcz|inwersj|ewersj/.test(norm(ruch)) ? 'front' : null;
-    if (legPose(tg)) animPose(tg, side); else { POSE.animateTo(poseTarget(tg), 900); if (side && S.box) setTimeout(() => viewRegion(side), 60); }
+    animPose(tg);
     toast(`${ruch} (${JMAP.get(jid).pl})`);
   };
   if (legPose(tg)) legRegion(go); else go();
 }
 /* ---------- komplet ruchów (wszystkie stawy) ---------- */
 const moveOpen = new Set(); let ruchyRv = '';
+/* minimalistyczna ilustracja ruchu: kreska przerywana = pozycja wyjściowa, kolorowa = koniec ruchu, łuk = zakres (norma z tabeli DOF) */
+const MV_MAIN = ['Pr', 'hR', 'R', 'gProt', 'gElev', 'wDev', 'wFE', 'aI', 'aF', 'hA', 'A', 'kF', 'hF', 'F', 'E'];
+function mvIcon(jid, ruch) {
+  const r = norm(ruch), tg = poseMoveFor(jid, ruch);
+  const plane = /rotac|nawroc|odwroc|pronac|supinac|protrak|retrak/.test(r) ? 'tr' : /odwodz|przywodz|promien|lokciow|unoszen|opuszcz|inwersj|ewersj|boczn|opozycj|repozycj/.test(r) ? 'fr' : 'sg';
+  const k = tg && MV_MAIN.find((x) => x in tg), d = k && DOF.find((x) => x.k === k), val = k ? tg[k] : null;
+  const negName = /wyprost|przywodz|opuszcz|ewers|retrak|supin|odwroc|zewn/.test(r);
+  let sgn = d ? (val > 0 ? 1 : val < 0 ? -1 : (negName ? -1 : 1)) : (negName ? -1 : 1);
+  let deg = d ? Math.round(val > 0 ? d.nmax : val < 0 ? -d.nmin : 0) : null;
+  const th = deg === null ? 50 : deg === 0 ? 12 : Math.min(deg, 165), ph = sgn * th * Math.PI / 180, f = (x) => x.toFixed(1);
+  const C = 'var(--acc)', G0 = '#6b7690';
+  let g;
+  if (plane === 'tr') {
+    const cx = 22, cy = 18, L = 12, ex = cx + L * Math.sin(ph), ey = cy - L * Math.cos(ph), ra = 7, ax = cx + ra * Math.sin(ph), ay = cy - ra * Math.cos(ph);
+    g = `<circle cx="${cx}" cy="${cy}" r="14" fill="none" stroke="${G0}" stroke-width="1" opacity=".5"/><line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - L}" stroke="${G0}" stroke-width="1.6" stroke-dasharray="2 2"/><path d="M${cx} ${cy}L${cx} ${cy - ra}A${ra} ${ra} 0 ${th > 180 ? 1 : 0} ${sgn > 0 ? 1 : 0} ${f(ax)} ${f(ay)}Z" fill="${C}" fill-opacity=".22" stroke="${C}" stroke-width="1" stroke-opacity=".7"/><line x1="${cx}" y1="${cy}" x2="${f(ex)}" y2="${f(ey)}" stroke="${C}" stroke-width="2.4" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="2" fill="${C}"/>`;
+  } else {
+    const cx = 22, cy = 17, L = 14, ra = 10, ex = cx + L * Math.sin(ph), ey = cy + L * Math.cos(ph), ax = cx + ra * Math.sin(ph), ay = cy + ra * Math.cos(ph);
+    g = (plane === 'fr' ? `<line x1="${cx}" y1="3" x2="${cx}" y2="${cy}" stroke="${G0}" stroke-width="1.6" stroke-linecap="round"/>` : '') + `<line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy + L}" stroke="${G0}" stroke-width="1.6" stroke-dasharray="2 2"/><path d="M${cx} ${cy}L${cx} ${cy + ra}A${ra} ${ra} 0 ${th > 180 ? 1 : 0} ${sgn > 0 ? 0 : 1} ${f(ax)} ${f(ay)}Z" fill="${C}" fill-opacity=".22" stroke="${C}" stroke-width="1" stroke-opacity=".7"/><line x1="${cx}" y1="${cy}" x2="${f(ex)}" y2="${f(ey)}" stroke="${C}" stroke-width="2.4" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="2" fill="${C}"/>`;
+  }
+  const tip = `${ruch}${deg !== null ? ` — norma do ok. ${deg}°` : ''} (${plane === 'sg' ? 'widok z boku' : plane === 'fr' ? 'widok z przodu' : 'widok z góry'}; przerywana = pozycja wyjściowa)`;
+  return `<span class="mvi" title="${esc(tip)}"><svg viewBox="0 0 44 36" width="56" height="46" role="img" aria-label="${esc(tip)}">${g}</svg>${deg !== null ? `<b>${deg}°</b>` : ''}</span>`;
+}
 const mvChip = (jid, ruch, gk = '') => `<button class="chip mvp" data-mvj="${jid}|${esc(ruch)}|${gk}" title="${poseMoveFor(jid, ruch) ? 'Pokaż ruch na modelu' : 'Pokaż mięśnie wykonujące ruch'}">${poseMoveFor(jid, ruch) ? '▶' : '◎'} ${esc(ruch)} <small>(${esc(JMAP.get(jid).pl)})</small></button>`;
 function movesCatalog() {
   let h = '<div class="subt">Wszystkie ruchy — rozwiń staw, kliknij ruch</div><p class="small">▶ pokazuje ruch na modelu · ◎ pokazuje mięśnie, które go wykonują.</p>';
@@ -1141,7 +1165,7 @@ function movesCatalog() {
       const open = moveOpen.has(j.id);
       h += `<div class="mvj"><button class="mvh${open ? ' open' : ''}" data-mjt="${j.id}">${open ? '▾' : '▸'} ${esc(j.pl)}</button>`;
       if (open) for (const pr of j.pairs) for (const [ruch, mus] of [[pr[0], pr[1]], [pr[2], pr[3]]]) {
-        h += `<div class="mvr"><button class="chip mvp" data-mvj="${j.id}|${esc(ruch)}|">${poseMoveFor(j.id, ruch) ? '▶' : '◎'} ${esc(ruch)}</button><div class="mvm">${mus.map((k) => (isG(k) ? gchip(k) : `<span class="small">${esc(k)}</span>`)).join('')}</div></div>`;
+        h += `<div class="mvr">${mvIcon(j.id, ruch)}<button class="chip mvp" data-mvj="${j.id}|${esc(ruch)}|">${poseMoveFor(j.id, ruch) ? '▶' : '◎'} ${esc(ruch)}</button><div class="mvm">${mus.map((k) => (isG(k) ? gchip(k) : `<span class="small">${esc(k)}</span>`)).join('')}</div></div>`;
       }
       h += '</div>';
     }
@@ -1154,8 +1178,9 @@ async function moveShow(jid, ruch, gk) {
   const j = JMAP.get(jid), pr = j && j.pairs.find((p) => p[0] === ruch || p[2] === ruch); if (!pr) return;
   const first = pr[0] === ruch, ag = (first ? pr[1] : pr[3]).filter(isG), dof = poseMoveFor(jid, ruch);
   if (dof && gk && G[gk]) { poseDemo(jid, ruch, gk); return; }
-  const legMv = !!dof && legPose(dof), rg0 = legMv ? 'podudzie' : 'all';
-  S.region = rg0; $$('#regions button').forEach((x) => x.classList.toggle('on', x.dataset.r === rg0));
+  const legMv = !!dof && legPose(dof);
+  if (legMv) S.regs.add('podudzie'); else if (ag.some((k) => UPPER.includes(G[k].region)) && !S.regs.has('all') && !UPPER.some((u) => S.regs.has(u))) S.regs.add('all'); // pokaż kończynę górną tylko, gdy żadna jej część nie jest wybrana
+  syncRegions();
   S.layers.muscles = true; S.layers.bones = true; $('#lMus').checked = true; $('#lBones').checked = true;
   const regs = new Set(ag.map((k) => G[k].region)); if (legMv) regs.add('podudzie');
   if (regs.has('tulow') || regs.has('bark') || regs.has('podudzie')) { S.layers.ctx = true; $('#lCtx').checked = true; }
@@ -1165,7 +1190,7 @@ async function moveShow(jid, ruch, gk) {
   await Promise.all([regs.has('tulow') || regs.has('podudzie') ? ensureTrunk() : null, regs.has('podudzie') ? ensureLeg() : null, regs.has('glowa') ? ensureAxial() : null]);
   const hasSel = !!(dof && ((S.multiMode && S.multi.size) || (S.sel && (S.sel.t === 'grp' || S.sel.t === 'part'))));
   if (ag.length && !hasSel) setMulti(ag.map((k) => [k, 0]), !dof); else if (hasSel) toast(`${ruch} — zaznaczone mięśnie zostają`);
-  if (dof) { showPanel('poza'); renderPose(); const side = /zgiecie|wyprost|protrak|retrak|grzbiet|podeszw/.test(norm(ruch)) ? 'lat' : /odwodz|przywodz|unoszen|opuszcz|inwersj|ewersj/.test(norm(ruch)) ? 'front' : null; if (legMv) animPose(dof, side); else { POSE.animateTo(poseTarget(dof), 900); if (side && S.box) setTimeout(() => viewRegion(side), 60); } }
+  if (dof) { showPanel('poza'); renderPose(); animPose(dof); apply(); }
 }
 function poseOpenJoint(jid) {
   showPanel('poza'); renderPose();
@@ -1293,7 +1318,7 @@ async function showAna(res, q) {
   exitMulti(true); S.sel = null; clearVis();
   S.ana = { res, q, tab: 'p', cause: null, focus: null };
   S.side = AF.side || 'b'; $$('#sides button').forEach((b) => b.classList.toggle('on', b.dataset.s === S.side));
-  S.region = 'all'; $$('#regions button').forEach((x) => x.classList.toggle('on', x.dataset.r === 'all'));
+  S.regs = new Set(['all']); syncRegions();
   S.layers.muscles = true; S.layers.bones = true; $('#lMus').checked = true; $('#lBones').checked = true;
   const regs = new Set(anaAllKeys(S.ana).map((k) => G[k].region));
   if (regs.has('tulow') || regs.has('bark')) { S.layers.ctx = true; $('#lCtx').checked = true; }
@@ -1315,17 +1340,28 @@ function runAnalysis() {
 /* ---------- sterowanie ---------- */
 const syncTabs = () => $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === S.tab));
 $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.tab = b.dataset.tab; syncTabs(); renderList(); if (S.tab === 'lig' || S.tab === 'nerv' || S.tab === 'vess') { useStructLayer(S.tab, true); apply(); } });
-$('#regions').innerHTML = DATA.regions.map(([k, n]) => `<button data-r="${k}" class="${k === 'all' ? 'on' : ''}">${esc(n)}</button>`).join('');
-const selRegionOk = (s) => s.t === 'grp' ? regionOk(G[s.id].region) : s.t === 'part' ? regionOk(G[MUS.get(s.id).grp].region) : s.t === 'bone' ? (BON.get(s.id).kind === 'ctx' || regionOk(BON.get(s.id).region)) : s.t === 'joint' ? regionOk(JMAP.get(s.id).reg) : s.t === 'str' ? regionOk(STR.get(s.id).reg) : regionOk(BON.get(LMS.get(s.id).bone).region);
-function setRegion(r, after) {
-  S.region = r; $$('#regions button').forEach((x) => x.classList.toggle('on', x.dataset.r === r));
-  clearVis(); if (S.sel && !selRegionOk(S.sel)) { S.sel = null; renderInfo(); }
-  if (r === 'glowa') { S.layers.skull = true; $('#lSkull').checked = true; }
-  if (r === 'tulow' || r === 'podudzie') { S.layers.ctx = true; $('#lCtx').checked = true; }
-  renderList(); apply();
-  (r === 'glowa' ? ensureAxial() : r === 'tulow' ? ensureTrunk() : r === 'podudzie' ? ensureLeg() : Promise.resolve()).then(() => { apply(); viewRegion('front'); if (after) after(); });
+$('#regions').innerHTML = DATA.regions.map(([k, n]) => `<button data-r="${k}" class="${k === 'all' ? 'on' : ''}" title="Kliknij, by dodać lub odjąć obszar (można kilka naraz)">${esc(n)}</button>`).join('');
+const UPPER = ['bark', 'ramie', 'przedramie', 'dlon'], REG_LAZY = { glowa: () => ensureAxial(), tulow: () => ensureTrunk(), podudzie: () => ensureLeg() };
+function syncRegions() { $$('#regions button').forEach((x) => x.classList.toggle('on', S.regs.has(x.dataset.r))); if ($('#bmsvg')) markBodyMap(); }
+function regionsApply(fit) { // po zmianie S.regs: warstwy, wczytanie danych, lista, (opcjonalnie) kadr. NIE czyści zaznaczenia ani ukryć
+  if (!S.regs.size) S.regs.add('all');
+  if (S.regs.has('glowa')) { S.layers.skull = true; $('#lSkull').checked = true; }
+  if (S.regs.has('tulow') || S.regs.has('podudzie')) { S.layers.ctx = true; $('#lCtx').checked = true; }
+  syncRegions(); renderList(); apply();
+  return Promise.all([...S.regs].map((r) => REG_LAZY[r] && REG_LAZY[r]())).then(() => { apply(); if (fit && S.box) viewRegion(S.vname || 'front'); });
 }
-$('#regions').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setRegion(b.dataset.r); });
+function toggleRegion(r) { // kliknięcie regionu dodaje/odejmuje go od wyboru; „Cała kończyna” zawiera bark…dłoń
+  const R = S.regs, had = R.has(r);
+  if (r === 'all') { if (had) R.delete('all'); else { R.add('all'); UPPER.forEach((u) => R.delete(u)); } }
+  else if (UPPER.includes(r)) {
+    if (R.has('all')) { R.delete('all'); R.add(r); } // z widoku całej kończyny zawężamy do klikniętej części
+    else { if (had) R.delete(r); else R.add(r); if (UPPER.every((u) => R.has(u))) { UPPER.forEach((u) => R.delete(u)); R.add('all'); } }
+  } else if (had) R.delete(r); else R.add(r);
+  return regionsApply(S.regs.has(r) || (UPPER.includes(r) && S.regs.has('all')));
+}
+function setRegions(list, fit = true) { S.regs = new Set(list); return regionsApply(fit); }
+const setRegion = (r, after) => { setRegions([r]).then(() => after && after()); }; // zgodność wstecz (jeden region)
+$('#regions').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) toggleRegion(b.dataset.r); });
 const bindChk = (id, fn) => { const el = $('#' + id); el.addEventListener('change', () => { fn(el.checked); apply(); }); };
 bindChk('lBones', (v) => (S.layers.bones = v)); bindChk('lMus', (v) => (S.layers.muscles = v)); bindChk('lCtx', (v) => (S.layers.ctx = v));
 bindChk('lOther', (v) => (S.layers.other = v)); bindChk('lAtt', (v) => (S.layers.att = v)); bindChk('ghostBg', (v) => (S.ghostBg = v));
@@ -1334,23 +1370,25 @@ bindChk('lJoints', (v) => (S.layers.joints = v)); bindChk('lCap', (v) => (S.laye
 $('#lSkull').addEventListener('change', (e) => { S.layers.skull = e.target.checked; if (S.layers.skull) ensureAxial(); apply(); });
 $('#opa').addEventListener('input', (e) => { S.muscleOpacity = +e.target.value; apply(); });
 function setSide(v) {
-  S.side = v; try { localStorage.setItem('anatomia.side', v); } catch (e) {}
+  S.side = v; try { localStorage.setItem('anatomia.side2', v); } catch (e) {}
   $$('#sides button').forEach((b) => b.classList.toggle('on', b.dataset.s === v));
   if (S.sel && S.sel.side) S.sel = { ...S.sel, side: v === 'b' ? S.sel.side : v };
   apply(); renderInfo(); if (S.box) viewRegion('front');
 }
+$$('#sides button').forEach((b) => b.classList.toggle('on', b.dataset.s === S.side));
 $('#sides').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setSide(b.dataset.s); });
 $('#multiBtn').addEventListener('click', () => { if (S.multiMode) exitMulti(); else { enterMulti(); apply(); renderInfo(); markList(); } });
 $('#views').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b || b.id === 'panelBtn' || b.id === 'multiBtn' || b.id === 'anaBtn' || b.id === 'bodyBtn') return;
-  if (b.dataset.v === 'rot') { controls.autoRotate = !controls.autoRotate; b.classList.toggle('on', controls.autoRotate); dirty(); return; }
-  if (b.dataset.v === 'reset') {
-    exitMulti(true); S.ana = null; clearVis(); S.sel = null; S.layers = LAYERS0(); S.muscleOpacity = 1; S.ghostBg = true; S.region = 'all';
-    $$('#regions button').forEach((x) => x.classList.toggle('on', x.dataset.r === 'all'));
-    for (const [i, v] of [['lBones', 1], ['lMus', 1], ['lCtx', 0], ['lOther', 0], ['lAtt', 0], ['lJoints', 0], ['lCap', 0], ['lSkull', 0], ['lLig', 0], ['lNerv', 0], ['lVess', 0]]) $('#' + i).checked = !!v;
+  const v = b.dataset.v;
+  if (v === 'rot') { controls.autoRotate = !controls.autoRotate; b.classList.toggle('on', controls.autoRotate); dirty(); return; }
+  if (v === 'prev' || v === 'next') { const i = Math.max(0, VORDER.indexOf(S.vname)); viewRegion(VORDER[(i + (v === 'next' ? 1 : 3)) % 4]); return; }
+  if (v === 'reset') {
+    exitMulti(true); S.ana = null; clearVis(); S.sel = null; S.layers = LAYERS0(); S.muscleOpacity = 1; S.ghostBg = true; S.regs = new Set(['all']); syncRegions();
+    for (const [i, vv] of [['lBones', 1], ['lMus', 1], ['lCtx', 0], ['lOther', 0], ['lAtt', 0], ['lJoints', 0], ['lCap', 0], ['lSkull', 0], ['lLig', 0], ['lNerv', 0], ['lVess', 0]]) $('#' + i).checked = !!vv;
     $('#ghostBg').checked = true; $('#opa').value = 1; renderList(); apply(); renderInfo(); markList(); viewRegion('front'); return;
   }
-  viewRegion(b.dataset.v);
+  viewRegion(v);
 });
 const drawer = $('#side');
 function openDrawer() { drawer.classList.add('open'); } function closeDrawer() { drawer.classList.remove('open'); }
@@ -1412,28 +1450,36 @@ const BM_ZONES = [ // [region, kształt SVG (dla prawej kończyny osoby = lewa s
   ['tulow', '<path d="M97 248h23l-3 84-3 5h-16q-3-40-1-89z"/>'],
   ['podudzie', '<path d="M100 342h16l-1 62q-1 8 4 20h-24q4-12 3-20z"/>'],
 ];
+const SYS = [['muscles', 'Mięśnie', 'lMus'], ['bones', 'Kości', 'lBones'], ['joints', 'Stawy', 'lJoints'], ['lig', 'Więzadła', 'lLig'], ['nerv', 'Nerwy', 'lNerv'], ['vess', 'Naczynia', 'lVess'], ['ctx', 'Żebra i kręgi', 'lCtx'], ['skull', 'Czaszka', 'lSkull']];
 function bodyMapHTML() {
   const side = (sd, flip) => `<g ${flip ? 'transform="translate(240 0) scale(-1 1)"' : ''} data-side="${sd}">${BM_ZONES.map(([r, shape]) => `<g class="bz" data-r="${r}" data-sd="${sd}" tabindex="0" role="button" aria-label="${esc(REGION_NAME[r])} ${sd === 'r' ? 'prawy' : 'lewy'}">${shape}</g>`).join('')}</g>`;
-  return `<h3>Wybierz obszar ciała</h3><p class="small">Kliknij część sylwetki. Lewa strona rysunku to <b>prawa</b> strona ciała (jak patrzysz na człowieka z przodu).</p>
+  return `<h3>Cały człowiek</h3><p class="small">Klikaj części sylwetki — możesz zaznaczyć <b>kilka naraz</b> (np. głowa + szyja + bark). Poniżej wybierz układy do pokazania. Zmiany działają od razu.</p>
+  <div id="bmsys">${SYS.map(([k, n]) => `<button data-sys="${k}">${n}</button>`).join('')}</div>
   <svg id="bmsvg" viewBox="0 0 240 440" role="img" aria-label="Sylwetka człowieka">
     <g class="bz" data-r="glowa" data-sd="x" tabindex="0" role="button" aria-label="Głowa i szyja"><ellipse cx="120" cy="38" rx="23" ry="29"/><rect x="107" y="62" width="26" height="24" rx="6"/></g>
     <g class="bz" data-r="tulow" data-sd="x" tabindex="0" role="button" aria-label="Tułów i biodro"><path d="M96 92h48q8 6 6 30l-4 112q-2 12-26 12t-26-12l-4-112q-2-24 6-30z"/></g>
     ${side('r', false)}${side('l', true)}
     <text x="120" y="190" class="bmt" text-anchor="middle">tułów</text><text x="120" y="236" class="bmt" text-anchor="middle">biodro</text>
   </svg>
-  <div class="bmleg"><span><i class="bz-d on"></i>wybrany obszar</span><span>udo, kolano → „Tułów i biodro” / „Podudzie i stopa”</span></div>
-  <div class="btns"><button data-bm="all">Wszystko (kończyna górna)</button><button data-bm="both">Obie strony</button></div>`;
+  <div class="btns"><button data-bm="whole">Cały człowiek</button><button data-bm="all">Tylko kończyna górna</button><button data-bm="done" class="pri">Gotowe</button></div>`;
 }
 function markBodyMap() {
-  $$('#bmsvg .bz[data-r]').forEach((z) => { const r = z.dataset.r, sd = z.dataset.sd; z.classList.toggle('on', (S.region === r) && (sd === 'x' || S.side === 'b' || S.side === sd)); });
+  $$('#bmsvg .bz[data-r]').forEach((z) => { const r = z.dataset.r; z.classList.toggle('on', UPPER.includes(r) ? regIn(r) : regEx(r)); });
+  $$('#bmsys button').forEach((b) => b.classList.toggle('on', !!S.layers[b.dataset.sys]));
 }
 $('#bodyBtn').addEventListener('click', () => { showModal(bodyMapHTML()); markBodyMap(); });
 mbody.addEventListener('click', (e) => {
+  const sy = e.target.closest('[data-sys]');
+  if (sy) { const id = SYS.find((x) => x[0] === sy.dataset.sys)[2], el = $('#' + id); el.checked = !el.checked; el.dispatchEvent(new Event('change', { bubbles: true })); markBodyMap(); return; }
   const bt = e.target.closest('[data-bm]');
-  if (bt) { if (bt.dataset.bm === 'both') { setSide('b'); } else { setRegion('all'); } modal.classList.remove('show'); return; }
+  if (bt) {
+    if (bt.dataset.bm === 'done') { modal.classList.remove('show'); return; }
+    if (bt.dataset.bm === 'whole') { for (const [id, k] of [['lMus', 'muscles'], ['lBones', 'bones']]) { $('#' + id).checked = true; S.layers[k] = true; } setRegions(['all', 'glowa', 'tulow', 'podudzie']); }
+    else setRegions(['all']);
+    return;
+  }
   const z = e.target.closest('#bmsvg .bz[data-r]'); if (!z) return;
-  const sd = z.dataset.sd; if (sd === 'r' || sd === 'l') setSide(sd);
-  modal.classList.remove('show'); setRegion(z.dataset.r);
+  toggleRegion(z.dataset.r);
 });
 mbody.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('#bmsvg .bz')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
 
@@ -1480,7 +1526,7 @@ ready.then(() => {
   apply();
   const b = boxOf(regionBox('all')); const c = b.getCenter(new THREE.Vector3()); const r = b.getSize(new THREE.Vector3()).length() / 2;
   controls.target.copy(c); camera.position.copy(c).add(new THREE.Vector3(0.12, 0.05, 1).normalize().multiplyScalar(fitDist(r) * 1.0)); controls.update(); dirty();
-  window.__anat = { setRegion, setHover, openAna, AF, runAnalysis, ensureLeg, ensureTrunk, MUS, BON, setVis, STR, ensureStruct, S, select, G, DATA, objs, SIDE, camera, controls, apply, viewRegion, setSide, toggleMulti, setMulti, ensureAxial, JMAP, POSE, renderPose };
+  window.__anat = { setRegion, setRegions, toggleRegion, setHover, openAna, AF, runAnalysis, ensureLeg, ensureTrunk, MUS, BON, setVis, STR, ensureStruct, S, select, G, DATA, objs, SIDE, camera, controls, apply, viewRegion, setSide, toggleMulti, setMulti, ensureAxial, JMAP, POSE, renderPose };
 });
 requestAnimationFrame(frame);
 setRuchy('');
