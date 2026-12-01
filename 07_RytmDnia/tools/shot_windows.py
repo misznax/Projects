@@ -61,6 +61,15 @@ def grab(name):
     img = ImageGrab.grab(bbox=(380, 40, 760, 460))
     img.save(out / f"{name}.png")
     print("zapisano", name, img.size)
+    if os.environ.get("SHOT_B64"):  # podgląd przez log CI: JPEG w base64, linie po 3000 znaków
+        import base64
+        import io
+
+        buf = io.BytesIO()
+        img.convert("RGB").save(buf, "JPEG", quality=72)
+        b64 = base64.b64encode(buf.getvalue()).decode()
+        for i in range(0, len(b64), 3000):
+            print(f"SHOT:{name}:{i // 3000:03d}:{b64[i:i + 3000]}")
 
 
 grab("a_szklo_alpha")
