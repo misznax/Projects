@@ -343,7 +343,7 @@ const GUP_RE = /^https:\/\/www\.googleapis\.com\/upload\/drive\/v3\/files\?[^#\s
 async function gasCall(request) {
   let b; try { b = await request.json(); } catch { return J({ code: 'bad' }, 400); }
   const u = String(b.url || '').trim(); if (!GAS_RE.test(u)) return J({ code: 'bad_url' }, 400);
-  const p = b.payload && typeof b.payload === 'object' ? b.payload : null; if (!p || !['ping', 'init', 'text'].includes(String(p.action))) return J({ code: 'bad' }, 400);
+  const p = b.payload && typeof b.payload === 'object' ? b.payload : null; if (!p || !['ping', 'init', 'text', 'names', 'move', 'idea'].includes(String(p.action))) return J({ code: 'bad' }, 400);
   const body = JSON.stringify(p); if (body.length > 200000) return J({ code: 'too_big' }, 413);
   let r; try { r = await fetch(u, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body, redirect: 'follow' }); } catch (e) { return J({ code: 'net', msg: String(e.message || e).slice(0, 160) }, 502); }
   const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch { /* HTML zamiast JSON */ }
