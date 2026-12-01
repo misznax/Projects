@@ -23,6 +23,109 @@
  },
  "items": [
   {
+   "id": "t07",
+   "type": "rolka",
+   "title": "Dwa rodzaje perfekcjonizmu",
+   "status": "do akceptacji",
+   "doc": "1m3Lh452Jq35bLLbq-FdFMP1UErtnAQVGOW8Tw8lxDpw",
+   "hook": "Perfekcjonisto, jedna twoja cecha wypala, druga nie",
+   "dur": 33,
+   "spoken": [
+    "Perfekcjonisto, jedna twoja cecha wypala, druga nie",
+    "Od tego zależy, czy dalej będzie ci się chciało",
+    "Pierwsza to wysokie standardy: chcesz być lepszy niż wczoraj",
+    "Druga to lęk przed błędem i oceną innych",
+    "Zebrano 43 badania, prawie dziesięć tysięcy osób, z pracy, sportu i szkoły",
+    "Wysokie standardy miały z wypaleniem słaby związek albo żaden",
+    "Lęk przed błędem miał związek średni do dużego, w stronę wypalenia",
+    "Wypalenie to cynizm i przestanie dbania",
+    "Zapisz to i sprawdź, która twoja cecha wypala"
+   ],
+   "cards": [
+    {
+     "t": 0,
+     "text": "JEDNA CECHA WYPALA, DRUGA NIE"
+    },
+    {
+     "t": 3,
+     "text": "DWA PERFEKCJONIZMY"
+    },
+    {
+     "t": 7,
+     "text": "WYSOKIE STANDARDY"
+    },
+    {
+     "t": 11,
+     "text": "LĘK PRZED BŁĘDEM"
+    },
+    {
+     "t": 15,
+     "text": "43 BADANIA · 9838 OSÓB"
+    },
+    {
+     "t": 19,
+     "text": "STANDARDY: ZWIĄZEK SŁABY LUB ŻADEN"
+    },
+    {
+     "t": 23,
+     "text": "LĘK: ZWIĄZEK ŚREDNI DO DUŻEGO"
+    },
+    {
+     "t": 27,
+     "text": "WYPALENIE = CYNIZM"
+    },
+    {
+     "t": 30,
+     "text": "SPRAWDŹ, KTÓRA WYPALA"
+    }
+   ],
+   "shots": [
+    "0:00-0:07 Ty do kamery, ruch od pierwszej klatki (np. odkładasz hantle)",
+    "0:07-0:15 dwie kolumny na ekranie: wysokie standardy i lęk przed błędem",
+    "0:15-0:27 liczby z metaanalizy na ekranie, Ty komentujesz do kamery",
+    "0:27-0:33 do kamery, ostatnia karta, pętla do słowa „wypala”"
+   ],
+   "facts": [
+    {
+     "label": "Badania w metaanalizie",
+     "value": 43,
+     "max": 50,
+     "txt": "43"
+    },
+    {
+     "label": "Osoby badane",
+     "value": 9838,
+     "max": 10000,
+     "txt": "9838"
+    }
+   ],
+   "src": "Hill i Curran 2016, Personality and Social Psychology Review 20(3), DOI 10.1177/1088868315596286; Stoeber i Otto 2006, DOI 10.1207/s15327957pspr1004_2",
+   "level": "U",
+   "note": "Korelacje z pracy, sportu i edukacji, nie dowód przyczyny. Sprawdzono abstrakty, nie pełne teksty.",
+   "caption": "Dwa perfekcjonizmy, dwa różne związki z wypaleniem 🔥 Wysokie standardy miały z wypaleniem związek słaby albo żaden. Lęk przed błędem i oceną innych miał związek średni do dużego. Zebrano 43 badania (9838 osób) z pracy, sportu i szkoły. To korelacje, nie dowód przyczyny. 💬 Wyślij to komuś, kto zawsze chce być bez skazy.\n\nŹródło: Hill i Curran 2016, Personality and Social Psychology Review 20(3), DOI 10.1177/1088868315596286; Stoeber i Otto 2006, DOI 10.1207/s15327957pspr1004_2. Na podstawie abstraktów.",
+   "hashtags": [
+    "perfekcjonizm",
+    "wypalenie",
+    "motywacja"
+   ],
+   "variants": [
+    {
+     "label": "Hook B",
+     "hook": "Nikt ci nie mówi o dwóch rodzajach perfekcjonizmu",
+     "cards": [
+      "DWA PERFEKCJONIZMY"
+     ]
+    },
+    {
+     "label": "Hook C",
+     "hook": "Perfekcjonizm i wypalenie: 9838 osób, dwa zupełnie różne wyniki",
+     "cards": [
+      "9838 OSÓB, DWA WYNIKI"
+     ]
+    }
+   ]
+  },
+  {
    "id": "rolka-1",
    "type": "rolka",
    "title": "Rozciąganie przed treningiem",

@@ -1,4 +1,4 @@
-# Creative Studio Social · v0.30
+# Creative Studio Social · v0.31
 
 Studio treści na social media w przeglądarce: marka → grafiki (karuzele) → wideo (rolki 9:16) → audio → publikacja na Instagram, YouTube Shorts, TikTok i Facebook Reels.
 Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projects.michus.workers.dev/06/
@@ -44,6 +44,12 @@ Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projec
 
 1. Analiza w przeglądarce (canvas, bez kluczy): poświaty (kolor i pozycja), pasek postępu, stopka, bloki tekstu, zdjęcie, akcenty → „DNA” układu, które steruje wszystkimi szablonami.
 2. Wzorzec domyślny: karuzela „Po kontuzji” (v4). Własny materiał (obrazy lub wideo rolki) nadpisuje DNA w projekcie; rodzaje slajdów są rozpoznawane zgrubnie.
+
+## Zmiany v0.31
+
+1. „✨ Napisz tekst z AI”: przyczyna 2 linijek to błąd Workera (Workers AI oddaje poprawny JSON jako obiekt, Worker zamieniał go na „[object Object]”). Naprawione, sprawdzone na prawdziwej Llamie.
+2. Hook wybiera kod według oceny 0 do 100 (długość, konkret, stawka, front, adres; jak w skillu ig-reel), a nie „wybór” modelu. Minimum 7 zdań lektora. Uwaga o waciе („pamiętaj o tym”, „obserwuj mnie”).
+3. Gotowy tekst R005 (Dwa rodzaje perfekcjonizmu) jest w `public/ideas.json` jako „tekst gotowy” (id `t07`), razem z opisem ze źródłem i hashtagami; `Flow.draft` czyta teraz `caption` i `hashtags` z pomysłu.
 
 ## Zmiany v0.30
 

@@ -24,7 +24,7 @@ const Flow = {
     if (this.drafts[it.id]) return this.drafts[it.id];
     const fl = P.cur && P.cur.flow && P.cur.flow.idea === it.id ? P.cur.flow.text : null; if (fl) return (this.drafts[it.id] = Object.assign({ ai: false, todo: [] }, jclone(fl)));
     const sp = it.spoken || [], cards = it.cards || [], last = cards.length ? cards[cards.length - 1].t : 0, has = cards.length || sp.length;
-    return (this.drafts[it.id] = { hook: it.hook || '', spoken: sp.join('\n'), cards: cards.map((c) => this.t(c.t) + '  ' + c.text).join('\n'), dur: it.dur || (last ? last + 4 : 30), caption: has ? Ideas.caption(it) : '', hashtags: '', src: it.src || '', note: it.note || '', ai: false, todo: [] });
+    return (this.drafts[it.id] = { hook: it.hook || '', spoken: sp.join('\n'), cards: cards.map((c) => this.t(c.t) + '  ' + c.text).join('\n'), dur: it.dur || (last ? last + 4 : 30), caption: it.caption || (has ? Ideas.caption(it) : ''), hashtags: (it.hashtags || []).map((x) => '#' + String(x).replace(/^#/, '')).join(' '), src: it.src || '', note: it.note || '', ai: false, todo: [] });
   },
   parse(d) {
     const x = { hook: String(d.hook || '').trim(), spoken: String(d.spoken || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean), cards: [], dur: clamp(+d.dur || 30, 8, 90), caption: String(d.caption || '').trim(), hashtags: String(d.hashtags || '').split(/[\s,]+/).map((s) => s.replace(/^#/, '')).filter(Boolean), src: String(d.src || '').trim(), note: String(d.note || '').trim(), problems: [] }, bad = [], add = (lv, text) => x.problems.push({ lv, text });
