@@ -75,11 +75,11 @@ const Flow = {
       const r = await Writer.write(it, d, { dur, hint: d.hint, step: (p, txt) => { pr.set(p, txt); Term.info('TEKST', txt); } });
       if (r.spoken.length < 2) throw new Error('Model zwrócił za mało tekstu. Spróbuj jeszcze raz albo włącz Claude (klucz w Workerze).');
       d.hook = r.hook; d.hooks = r.hooks; d.kat = r.kat; d.spoken = r.spoken.join('\n'); d.cards = r.cards.map((c) => this.t(c.t) + '  ' + c.text).join('\n'); d.caption = r.caption; d.hashtags = r.hashtags.map((s) => '#' + s).join(' ');
-      d.todo = r.todo; d.fixes = r.fixes; d.dur = dur; d.ai = true; if (!d.src && r.src) d.src = r.src; if (!d.note && r.note) d.note = r.note;
+      d.todo = r.todo; d.fixes = r.fixes; d.err = ''; d.dur = dur; d.ai = true; if (!d.src && r.src) d.src = r.src; if (!d.note && r.note) d.note = r.note;
       const w = Writer.wc(d.spoken), warn = r.short.length ? 'uwaga: ' + r.short.join('; ') : '';
       run.end(warn ? 'warn' : true, w + ' słów · ' + r.spoken.length + ' zdań · ' + r.cards.length + ' kart' + (r.fixes.length ? ' · poprawki: ' + r.fixes.join(', ') : '') + (warn ? ' · ' + warn : ''));
       pr.close(); toast(r.short.length ? 'Szkic gotowy, ale krótszy niż zakładałem (' + r.short[0] + '). Dopisz brakujące beaty albo kliknij ponownie z wskazówkami.' : 'Szkic gotowy. Przeczytaj go uważnie, wybierz hook i popraw, zanim zatwierdzisz.', r.short.length ? 'warn' : 'ok', 7000);
-    } catch (e) { run.end(false, errText(e)); pr.close(); toast('AI nie napisało tekstu: ' + errText(e), 'bad', 9000); } finally { this.busy = false; this.pullUsage(2500); if (this.rev === it.id) Ideas.render(); }
+    } catch (e) { d.err = errText(e); run.end(false, d.err); pr.close(); toast('AI nie napisało tekstu: ' + d.err, 'bad', 9000); } finally { this.busy = false; this.pullUsage(2500); if (this.rev === it.id) Ideas.render(); }
   },
   pickHook(it, k) { // podmiana hooka: pierwsze zdanie lektora i pierwsza karta
     const d = this.draft(it), old = d.hook, sp = String(d.spoken || '').split(/\r?\n/); if (sp.length && (!sp[0].trim() || sp[0].trim() === old.trim())) sp[0] = k.t; else sp.unshift(k.t);
@@ -135,6 +135,7 @@ const Flow = {
     if (!(it.src || d.src)) M.append(h('div', { class: 'hint', style: { margin: '6px 0' }, html: rich('Ten pomysł nie ma źródła. AI napisze strukturę i mechanizm, a (liczby i badania) wpisz sam z dokumentu źródłowego.') }));
     M.append(h('div', { class: 'row', style: { margin: '10px 0 4px', flexWrap: 'wrap' } }, h('button', { class: 'btn' + (empty ? ' pri' : ''), onclick: () => self.aiDraft(it) }, empty ? '✨ Napisz tekst z AI' : '✨ Przepisz tekst z AI'), h('button', { class: 'btn', onclick: () => self.fromDoc(it) }, '📥 Z dokumentu Agent John'), h('button', { class: 'btn', title: 'Układa karty tekstu na ekranie z mówionych zdań (bez AI)', onclick: () => { const x = self.parse(d); d.cards = self.autoCards(x).map((c) => self.t(c.t) + '  ' + c.text).join('\n'); Ideas.render(); } }, '↻ Ułóż karty z mówionego')),
       h('div', { class: 'fine' }, 'Szkic od AI to 2 do 3 zapytań: ok. 500 do 900 neuronów (5 do 9% dziennego limitu 10 000). Bez klucza Claude pisze Llama: słabsza po polsku, sprawdź każde zdanie. AI zna tylko fakty z tego pomysłu, nie szuka źródeł.'));
+    if (d.err) M.append(h('div', { class: 'warnrow bad' }, 'Ostatnia próba AI nie wyszła: ' + d.err + '. Kliknij „Napisz tekst z AI” jeszcze raz. Jeśli się powtarza: Start → Terminal → „Kopiuj” i wklej mi log.'));
     M.append(field('Wskazówki dla AI (opcjonalnie)', inp('hint', { placeholder: 'np. zacznij od mitu o rozciąganiu; ton: żartobliwy; dodaj scenę z siłowni' }), 'Mają pierwszeństwo przed pomysłami AI, ale nie zwalniają z zasad marki.'));
     if (d.hooks && d.hooks.length > 1) M.append(h('div', { class: 'fld' }, h('label', {}, 'Warianty hooka (kliknij, żeby podmienić)'), h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '6px' } }, ...d.hooks.map((k) => h('button', { class: 'btn' + (k.t === d.hook ? ' pri' : ''), title: (k.f ? 'Formuła: ' + k.f + '. ' : '') + 'Karta na ekran: ' + k.s, onclick: () => self.pickHook(it, k) }, k.t + (k.f ? '  ·  ' + k.f : ''))))));
     if (d.fixes && d.fixes.length) M.append(h('div', { class: 'fine' }, 'Poprawione automatycznie wg zasad marki: ' + d.fixes.join(', ')));

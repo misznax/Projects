@@ -7,14 +7,48 @@ const AI = {
     const txt = await r.text(); let j; try { j = JSON.parse(txt); } catch { j = { raw: txt.slice(0, 200) }; }
     if (!r.ok) throw new Error(({ no_key: 'Brak klucza dostawcy w Workerze (' + url + ')', rate: 'Limit zapytań na godzinę (spróbuj za chwilę)', forbidden: 'Odmowa dostępu (403)', ai_error: 'Błąd modelu: ' + (j.msg || '') }[j.code]) || ('HTTP ' + r.status + ' ' + (j.msg || j.raw || j.code || ''))); if (/api\/(n\/claude|n\/stt|s\/img)/.test(url)) { try { Flow.pullUsage(2500); } catch (e) { /* licznik jest dodatkiem */ } } return j;
   },
+  // Worker ucina pole system do 2000 znaków (reszta zasad i polecenie JSON by przepadły), więc długie zasady idą na początek wiadomości użytkownika (limit 60 000)
+  pack(system, user) {
+    if (system.length <= 1800) return { system, user };
+    return { system: 'Jesteś redaktorem treści trenera personalnego. Zasady, dane i zadanie są w wiadomości użytkownika: przeczytaj je całe i stosuj każdą zasadę.', user: '=== ZASADY (obowiązują bezwzględnie) ===\n' + system + '\n\n=== ZADANIE I DANE ===\n' + user };
+  },
   async text(system, user, max = 2200, model) { // zwraca tekst; model: 'claude-haiku-5-5' (domyślnie) | 'claude-sonnet-5-5'
-    const j = await this.post('api/n/claude', { model: model || 'claude-sonnet-5-5', max_tokens: max, system, messages: [{ role: 'user', content: user }] });
+    const p = this.pack(system, user);
+    const j = await this.post('api/n/claude', { model: model || 'claude-sonnet-5-5', max_tokens: max, system: p.system, messages: [{ role: 'user', content: p.user }] });
     return ((j.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('\n') || '').trim();
   },
+  // Naprawa typowych usterek JSON od Llama: nieuciekane cudzysłowy i nowe linie w tekstach, przecinki na końcu, ogrodzenie ```
+  fixJson(t) {
+    let s = String(t).replace(/```(?:json)?/gi, ''); const i = s.search(/[\[{]/); if (i < 0) return s; s = s.slice(i);
+    const close = s.lastIndexOf(s[0] === '{' ? '}' : ']'); if (close > 0) s = s.slice(0, close + 1);
+    let o = '', ins = false, key = false; const st = [];
+    for (let k = 0; k < s.length; k++) {
+      const c = s[k];
+      if (!ins) {
+        if (c === '"') { const pv = o.replace(/\s+$/, '').slice(-1); key = st[st.length - 1] === 'o' && (pv === '{' || pv === ','); ins = true; }
+        else if (c === '{') st.push('o'); else if (c === '[') st.push('a'); else if (c === '}' || c === ']') st.pop();
+        o += c; continue;
+      }
+      if (c === '\\') { o += c + (s[k + 1] || ''); k++; continue; }
+      if (c === '"') { const rest = s.slice(k + 1), top = st[st.length - 1]; const end = !rest.trim() || (key ? /^\s*:/.test(rest) : top === 'o' ? /^\s*(\}|,\s*(\}|"[^"\n]{1,40}"\s*:))/.test(rest) : /^\s*(\]|,\s*["{\[\]])/.test(rest)); if (end) { ins = false; o += c; } else o += '\\"'; continue; }
+      if (c === '\n') { o += '\\n'; continue; } if (c === '\r') continue; if (c === '\t') { o += ' '; continue; }
+      o += c;
+    }
+    return o.replace(/,\s*([}\]])/g, '$1');
+  },
+  parseJson(t) {
+    const m = String(t).match(/[\[{][\s\S]*[\]}]/); if (!m) throw new Error('Model nie zwrócił JSON: ' + String(t).slice(0, 140).replace(/\s+/g, ' '));
+    try { return JSON.parse(m[0]); } catch { /* próbuję naprawić */ }
+    try { return JSON.parse(this.fixJson(t)); } catch (e) { throw new Error('Niepoprawny JSON od modelu (' + errText(e) + '): ' + String(t).slice(0, 100).replace(/\s+/g, ' ')); }
+  },
   async json(system, user, max = 2800) {
-    const t = await this.text(system + '\nOdpowiadaj WYŁĄCZNIE poprawnym JSON, bez komentarzy i bez bloków markdown.', user, max);
-    const m = t.match(/[\[{][\s\S]*[\]}]/); if (!m) throw new Error('Model nie zwrócił JSON: ' + t.slice(0, 120));
-    try { return JSON.parse(m[0]); } catch (e) { throw new Error('Niepoprawny JSON od modelu: ' + errText(e)); }
+    const ins = '\nOdpowiadaj WYŁĄCZNIE poprawnym JSON, bez komentarzy i bez bloków markdown. Cudzysłowy wewnątrz tekstów zapisuj jako „…”, nigdy jako ".';
+    let last = null;
+    for (let n = 0; n < 2; n++) { // jedna automatyczna powtórka, gdy odpowiedź nie jest JSON-em
+      const t = await this.text(system + ins, user + '\n\nPAMIĘTAJ: odpowiedz WYŁĄCZNIE jednym obiektem JSON, bez tekstu przed i po.' + (n ? '\nPoprzednia odpowiedź nie była poprawnym JSON. Zwróć sam obiekt JSON.' : ''), max);
+      try { return this.parseJson(t); } catch (e) { last = e; try { Term.warn('AI', 'odpowiedź bez poprawnego JSON' + (n ? '' : ', ponawiam') + ': ' + errText(e).slice(0, 90)); } catch { /* terminal opcjonalny */ } }
+    }
+    throw last;
   },
   async vision(system, images, user, max = 1800) { // wymaga klucza Anthropic w Workerze
     const st = await this.status(); if (!st.ckey) throw new Error('Analiza obrazów wymaga klucza ANTHROPIC_API_KEY w Workerze (nie jest ustawiony).');

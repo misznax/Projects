@@ -2,7 +2,8 @@
    1. Każde zapytanie sieciowe (fetch) jest logowane automatycznie: etykieta (DANE, AI, DRIVE, LICZNIK, NET), adres skrócony, status HTTP, czas.
    2. Ważne kroki (tor rolki, zapis, błędy) dopisują się przez Term.add / Term.begin.
    3. Pasek „co z czym połączone”: przeglądarka › Worker › AI (Llama, Claude, Whisper, FLUX, licznik) · dane (brand, ideas, ig, ref, rolki) · wyjście (Drive, Metricool).
-   4. „Sprawdź połączenia” przechodzi po całej drodze i podpisuje, co jest rozłączone i dlaczego. Log służy też do testów (Term.buf). */
+   4. Tabela „Usługi” obok terminala: z czego Studio korzysta na standardzie, co działa zastępczo (↺), czego brak (✗) i co robi się ręcznie.
+   5. „Sprawdź połączenia” przechodzi po całej drodze i podpisuje, co jest rozłączone i dlaczego. Log służy też do testów (Term.buf). */
 const Term = {
   buf: [], seq: 0, out: null, bar: null, timer: 0, onlyBad: false, mark: 0,
   SYM: { run: '…', ok: '✓', bad: '✗', warn: '!', info: '·' },
@@ -36,18 +37,52 @@ const Term = {
       ['Wyjście', [n('Drive', c ? (DriveUp._ok ? 'ok' : 'idle') : 'off', c ? (DriveUp._ok ? 'skrypt Google odpowiada' : 'skrypt zapisany, test przy pierwszej wysyłce') : 'skrypt Drive nie połączony (⚙ Drive w Publikacji)'), n('Metricool', 'off', 'publikacja idzie przez agenta po poleceniu, nie z aplikacji')]],
     ];
   },
+  last(tag, re) { for (let i = this.buf.length - 1; i >= 0; i--) { const e = this.buf[i]; if (e.tag === tag && e.st !== 'run' && e.st !== 'info' && (!re || re.test(e.msg))) return e; } return null; },
+  // tabela usług: standard vs zastępczo (v0.27)
+  services() {
+    const st = AI.st, known = !!st && !st.error, ai = (st && st.ai) || {}, img = (st && st.img) || {}, u = Flow.use, c = (() => { try { return DriveUp.cfg(); } catch (e) { return null; } })();
+    const R = (name, std, mode, now, why) => ({ name, std, mode, now, why: why || '' });
+    const gd = this.last('DRIVE', /^GET|api\/s\/(drive|link|doc)/), keys = ['brand', 'ideas', 'ig', 'ref'], miss = keys.filter((k) => !SYNC[k]);
+    const claude = known && (ai.claude || st.ckey);
+    return [
+      R('Pisanie tekstów', 'Claude (Anthropic)', !known ? 'idle' : claude ? 'std' : ai.llama ? 'fb' : 'off', !known ? 'nie sprawdzono' : claude ? 'Claude' : ai.llama ? 'Llama 3.3 70B (Workers AI)' : 'brak modelu', claude || !known ? '' : ai.llama ? 'brak klucza ANTHROPIC_API_KEY w Workerze: słabszy polski, dłuższe poprawki' : 'Workers AI nie odpowiada'),
+      R('Analiza obrazów i klatek', 'Claude (wizja)', !known ? 'idle' : claude ? 'std' : 'off', !known ? 'nie sprawdzono' : claude ? 'Claude' : 'wyłączona', claude || !known ? '' : 'wymaga klucza Claude; bez niego opisz klatki ręcznie'),
+      R('Obrazy AI', 'FLUX.1 schnell (Workers AI)', !known ? 'idle' : img.flux ? 'std' : 'off', !known ? 'nie sprawdzono' : img.flux ? 'FLUX.1 schnell' : 'wyłączone', img.flux || !known ? '' : 'Worker nie zgłasza modelu obrazów'),
+      R('Mowa → napisy', 'Whisper (Workers AI)', !known ? 'idle' : ai.stt ? 'std' : 'off', !known ? 'nie sprawdzono' : ai.stt ? 'Whisper' : 'wyłączone', ai.stt || !known ? '' : 'Worker nie zgłasza rozpoznawania mowy: wpisz napisy ręcznie'),
+      R('Limit AI (neurony)', 'licznik w D1 (Cloudflare)', !u ? 'idle' : u.code ? 'off' : 'std', !u ? 'jeszcze nie pobrano' : u.code ? 'niedostępny' : Math.round(u.pct) + '% dziennego limitu', u && u.code ? 'tekst działa, ale nie widać zużycia' : ''),
+      R('Marka, pomysły, IG, referencje', 'pliki .json z serwera', !SYNC.at ? 'idle' : miss.length ? 'fb' : 'std', !SYNC.at ? 'jeszcze nie pobrano' : miss.length ? 'kopia wbudowana' : 'pliki z serwera', miss.length && SYNC.at ? 'brak na serwerze: ' + miss.join(', ') : ''),
+      R('Plan i tematy rolek', 'rolki.json z serwera', !Array.isArray(Publish.topics) ? 'idle' : Publish.topics.length ? 'std' : 'off', !Array.isArray(Publish.topics) ? 'jeszcze nie pobrano' : Publish.topics.length + ' tematów', ''),
+      R('Drive: pobieranie (link)', 'Worker pobiera dokument', !gd ? 'idle' : gd.st === 'bad' ? 'off' : 'std', !gd ? 'jeszcze nie użyto' : gd.st === 'bad' ? 'ostatnio błąd' : 'działa', gd && gd.st === 'bad' ? gd.msg.slice(0, 90) : ''),
+      R('Drive: wysyłka rolek', 'skrypt Google (Apps Script)', c ? (DriveUp._ok ? 'std' : 'idle') : 'man', c ? (DriveUp._ok ? 'skrypt odpowiada' : 'zapisany, test przy 1. wysyłce') : 'ręcznie', c ? '' : 'skrypt niepołączony (⚙ Drive w Publikacji): pobierz plik i wgraj sam'),
+      R('Publikacja na Instagramie', 'Metricool przez agenta', 'man', 'ręcznie / agent', 'nic nie wychodzi z aplikacji bez Twojego polecenia'),
+      R('Zapis projektów', 'IndexedDB w przeglądarce', P.cur ? 'std' : 'off', P.cur ? 'ta przeglądarka' : 'brak projektu', 'bez synchronizacji między urządzeniami'),
+      R('Hosting aplikacji', 'Cloudflare Worker „projects”', !st ? 'idle' : st.error ? 'off' : 'std', !st ? 'nie sprawdzono' : st.error ? 'błąd' : 'projects.michus.workers.dev', st && st.error ? String(st.error).slice(0, 90) : ''),
+    ];
+  },
+  drawSvc() {
+    const b = this.svc; if (!b || !b.isConnected) return; const rows = this.services(), M = { std: '✓', fb: '↺', off: '✗', man: '✋', idle: '…' }, n = (m) => rows.filter((r) => r.mode === m).length;
+    this.svcHead.textContent = 'standard ' + n('std') + ' · zastępczo ' + n('fb') + ' · brak ' + n('off') + ' · ręcznie ' + n('man');
+    this.svcHead.className = 'fine svsum' + (n('off') ? ' bad' : n('fb') ? ' warn' : '');
+    b.innerHTML = ''; b.append(h('div', { class: 'svr svh' }, h('span', {}, 'Usługa'), h('span', {}, 'Standard'), h('span', {}, 'Teraz używa')));
+    for (const r of rows) b.append(h('div', { class: 'svr ' + r.mode }, h('span', { class: 'svn' }, r.name), h('span', { class: 'svs' }, r.std), h('span', { class: 'svt' }, h('b', { class: 'svm ' + r.mode }, M[r.mode] + ' '), r.now, r.why ? h('small', { class: 'svw' }, r.why) : '')));
+  },
   drawBar() {
+    this.drawSvc();
     const b = this.bar; if (!b || !b.isConnected) return; b.innerHTML = ''; const ns = this.nodes();
     ns.forEach(([g, list], gi) => { if (gi) b.append(h('span', { class: 'tsep' }, gi === 1 ? '›' : '·')); if (g) b.append(h('span', { class: 'tgrp' }, g)); list.forEach((x, i) => { if (!g && i) b.append(h('span', { class: 'tsep' }, '›')); b.append(h('span', { class: 'tn ' + x.s, title: x.tip }, h('i', {}), x.k)); }); });
   },
   ui() { // panel do wstawienia na stronie głównej
     this.bar = h('div', { class: 'tbar' }); this.out = h('div', { class: 'tout', role: 'log', 'aria-live': 'polite' });
     const only = h('label', { class: 'fine', style: { display: 'flex', gap: '4px', alignItems: 'center', cursor: 'pointer' } }, h('input', { type: 'checkbox', onchange: (e) => { this.onlyBad = e.target.checked; this.draw(); } }), 'tylko ✗ i !');
-    const root = h('div', { class: 'term' }, h('div', { class: 'thead' }, h('b', {}, '▸ Terminal'), h('span', { class: 'fine', style: { flex: 1 } }, 'co się łączy, co się pobiera i czy się udało'), only,
-      h('button', { class: 'btn sm pri', onclick: (e) => { e.currentTarget.disabled = true; this.check().finally(() => { e.currentTarget.disabled = false; }); } }, 'Sprawdź połączenia'),
+    const term = h('div', { class: 'term' }, h('div', { class: 'thead' }, h('b', {}, '▸ Terminal'), h('span', { style: { flex: 1 } }), only,
+      h('button', { class: 'btn sm pri', onclick: (e) => { const b = e.currentTarget; b.disabled = true; this.check().finally(() => { b.disabled = false; }); } }, 'Sprawdź połączenia'),
       h('button', { class: 'btn sm', title: 'Jedno krótkie zapytanie do AI (ok. 5 neuronów)', onclick: () => this.testAI() }, 'Test AI'),
       h('button', { class: 'btn sm', onclick: () => { navigator.clipboard.writeText(this.text()).then(() => toast('Skopiowano log (' + this.buf.length + ' linii).', 'ok'), () => toast('Nie udało się skopiować.', 'warn')); } }, 'Kopiuj'),
       h('button', { class: 'btn sm', onclick: () => { this.buf = []; this.draw(); } }, 'Wyczyść')), this.bar, this.out);
+    this.svcHead = h('span', { class: 'fine svsum' }); this.svc = h('div', { class: 'svb' });
+    const svc = h('div', { class: 'svc' }, h('div', { class: 'thead' }, h('b', {}, '▸ Usługi'), this.svcHead), h('div', { class: 'svl' }, h('span', { class: 'svm std' }, '✓'), ' standard (tak jak ma być)  ', h('span', { class: 'svm fb' }, '↺'), ' zastępczo (działa z zapasowego źródła)  ', h('span', { class: 'svm off' }, '✗'), ' brak  ', h('span', { class: 'svm man' }, '✋'), ' ręcznie (Ty lub agent)'), this.svc);
+    const root = h('div', { class: 'tgrid' }, term, svc);
+    if (!AI.st) AI.status().then(() => this.paint(), () => this.paint());
     setTimeout(() => this.draw(), 0); return root;
   },
   text() { return this.buf.map((e) => new Date(e.ts).toLocaleTimeString('pl-PL') + ' ' + e.tag.padEnd(7) + ' ' + this.SYM[e.st] + ' ' + e.msg + (e.n > 1 ? ' x' + e.n : '') + (e.ms != null ? ' (' + e.ms + ' ms)' : '')).join('\n'); },

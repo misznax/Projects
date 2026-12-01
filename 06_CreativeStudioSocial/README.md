@@ -1,4 +1,4 @@
-# Creative Studio Social · v0.26
+# Creative Studio Social · v0.27
 
 Studio treści na social media w przeglądarce: marka → grafiki (karuzele) → wideo (rolki 9:16) → audio → publikacja na Instagram, YouTube Shorts, TikTok i Facebook Reels.
 Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projects.michus.workers.dev/06/
@@ -44,6 +44,15 @@ Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projec
 
 1. Analiza w przeglądarce (canvas, bez kluczy): poświaty (kolor i pozycja), pasek postępu, stopka, bloki tekstu, zdjęcie, akcenty → „DNA” układu, które steruje wszystkimi szablonami.
 2. Wzorzec domyślny: karuzela „Po kontuzji” (v4). Własny materiał (obrazy lub wideo rolki) nadpisuje DNA w projekcie; rodzaje slajdów są rozpoznawane zgrubnie.
+
+## Zmiany v0.27 (naprawa „✨ Napisz tekst z AI”, tabela usług obok terminala)
+1. Przyczyna pustego „Mówione”: Worker ucina `system` do 2000 znaków (zasady Pisarza i polecenie „tylko JSON” ginęły), a Llama oddawała JSON z błędami (cudzysłowy, nowe linie, przecinki). Krok 2 padał po cichu.
+2. `AI.pack`: długie zasady idą w wiadomości użytkownika (Worker nie ucina), w `system` zostaje krótka rola.
+3. `AI.fixJson`: naprawia typowe błędy JSON od modelu (ogrodzenia ```, surowe nowe linie w tekście, niezescapowane cudzysłowy, końcowe przecinki). Do tego 2 próby, a przy złym JSON wpis ostrzeżenia w terminalu.
+4. Błąd AI nie znika: czerwone pole „Ostatnia próba AI nie wyszła: …” w weryfikacji tekstu i wpis w terminalu (przycisk „Kopiuj” daje cały log do wklejenia).
+5. Tabela „Usługi” obok terminala: pisanie tekstów, analiza obrazów, obrazy AI, mowa → napisy, limit AI, dane z serwera, plan rolek, Drive (pobieranie, wysyłka), publikacja, zapis projektów, hosting. Każdy wiersz: standard, co działa teraz (✓ standard, ↺ zastępczo, ✗ brak, ✋ ręcznie) i powód. Dane z `/api/s/status`, licznika i logu terminala.
+6. Terminal i Usługi na całą szerokość pod kartami Start. Naprawiony przycisk „Sprawdź połączenia” (po kliknięciu blokował się).
+7. Uczciwie: bez klucza `ANTHROPIC_API_KEY` teksty pisze Llama 3.3 70B (zastępczo), słabsza w polskim niż Claude. Z kluczem Worker używa Claude (`claude-haiku-5-5` / `claude-sonnet-5-5`) i tabela pokaże „✓ standard”.
 
 ## Zmiany v0.26 (Start, terminal, mocniejszy tekst z AI, magnes w Wideo)
 

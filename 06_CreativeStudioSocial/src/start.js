@@ -36,6 +36,6 @@ const Start = {
         h('button', { class: 'btn sm', onclick: () => reelsDialog() }, '📂 Moje rolki (Ctrl+O)')));
     r.append(h('div', { class: 'stwrap' }, h('div', { class: 'stmain' }, h('h2', {}, 'Co dziś tworzysz?'),
       h('div', { class: 'stgrid' }, card('rolka', '🎬', 'Rolka', 'Pionowe wideo 9:16 z lektorem i napisami', (it) => Flow.open(it)), card('karuzela', '🖼', 'Karuzela', 'Kilka slajdów 4:5 do przesuwania', (it) => { Ideas.selId = it.id; Ideas.makeCarousel(it); }), card('post', '📝', 'Post', 'Jeden obraz 4:5 z jedną myślą', (it) => { Ideas.selId = it.id; Ideas.makePost(it); })),
-      Term.ui()), side));
+      ), side), h('div', { class: 'sttools' }, Term.ui()));
   },
 };

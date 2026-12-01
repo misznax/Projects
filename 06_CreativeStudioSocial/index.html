@@ -150,6 +150,12 @@ table.qc td{vertical-align:top}
 .tl{display:grid;grid-template-columns:62px 66px minmax(0,1fr) auto;gap:8px;padding:0 4px;border-radius:4px}.tl:nth-child(even){background:rgba(255,255,255,.03)}
 .tt{color:#5f6c75}.tg{font-weight:700;color:#9aa7b0}.tg-AI{color:#b79cff}.tg-DANE{color:#4fd6c0}.tg-DRIVE{color:#6aa9ff}.tg-TOR{color:#ffa000}.tg-BŁĄD{color:var(--bad)}
 .tm{overflow-wrap:anywhere}.ts{color:var(--mut);white-space:nowrap}.tl.ok .ts{color:var(--ok)}.tl.bad .tm,.tl.bad .ts{color:var(--bad)}.tl.warn .tm,.tl.warn .ts{color:var(--warn)}
+.sttools{max-width:1320px;margin:0 auto;padding:0 16px 24px}.tgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}.tgrid .term{margin-top:0}.svl{padding:5px 10px;border-bottom:1px solid var(--bd);font-size:11px;color:var(--mut);line-height:1.5}
+.svc{background:#070b0d;border:1px solid var(--bd);border-radius:10px;overflow:hidden}.svsum{font-weight:600}.svsum.warn{color:var(--warn)}.svsum.bad{color:var(--bad)}
+.svb{max-height:340px;overflow:auto;font-size:12px}.svr{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) minmax(0,1.25fr);gap:8px;padding:5px 10px;border-bottom:1px solid var(--bd);align-items:start}.svr:last-child{border-bottom:0}
+.svr.svh{position:sticky;top:0;background:#0b1114;color:var(--mut);font-size:10px;letter-spacing:.8px;text-transform:uppercase}.svn{font-weight:600}.svs{color:var(--mut)}.svt{overflow-wrap:anywhere}.svw{display:block;color:var(--mut);font-size:11px;line-height:1.35}
+.svm.std{color:var(--ok)}.svm.fb{color:var(--warn)}.svm.off{color:var(--bad)}.svm.man{color:#6aa9ff}.svm.idle{color:var(--mut)}.svr.fb .svt{color:var(--warn)}.svr.off .svt{color:var(--bad)}.svr.fb .svw,.svr.off .svw{color:inherit;opacity:.85}
+@media(max-width:1100px){.tgrid{grid-template-columns:1fr}}
 @media(max-width:1000px){.stwrap{grid-template-columns:1fr}.stgrid{grid-template-columns:1fr}}
 </style>
 </head>
@@ -694,7 +700,7 @@ class AacWasmEncoder {
 }
 
 /* Creative Studio Social — rdzeń: narzędzia, magazyn (IndexedDB), projekt, historia, UI-pomocniki */
-const APP = { name: 'Creative Studio Social', ver: 'v0.26', author: 'Michał Rzekiecki', mail: 'kontakt@smialo.org' };
+const APP = { name: 'Creative Studio Social', ver: 'v0.27', author: 'Michał Rzekiecki', mail: 'kontakt@smialo.org' };
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const uid = (p = 'x') => p + Math.random().toString(36).slice(2, 9);
@@ -892,7 +898,8 @@ const mix = (a, b, t) => { const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(
    1. Każde zapytanie sieciowe (fetch) jest logowane automatycznie: etykieta (DANE, AI, DRIVE, LICZNIK, NET), adres skrócony, status HTTP, czas.
    2. Ważne kroki (tor rolki, zapis, błędy) dopisują się przez Term.add / Term.begin.
    3. Pasek „co z czym połączone”: przeglądarka › Worker › AI (Llama, Claude, Whisper, FLUX, licznik) · dane (brand, ideas, ig, ref, rolki) · wyjście (Drive, Metricool).
-   4. „Sprawdź połączenia” przechodzi po całej drodze i podpisuje, co jest rozłączone i dlaczego. Log służy też do testów (Term.buf). */
+   4. Tabela „Usługi” obok terminala: z czego Studio korzysta na standardzie, co działa zastępczo (↺), czego brak (✗) i co robi się ręcznie.
+   5. „Sprawdź połączenia” przechodzi po całej drodze i podpisuje, co jest rozłączone i dlaczego. Log służy też do testów (Term.buf). */
 const Term = {
   buf: [], seq: 0, out: null, bar: null, timer: 0, onlyBad: false, mark: 0,
   SYM: { run: '…', ok: '✓', bad: '✗', warn: '!', info: '·' },
@@ -926,18 +933,52 @@ const Term = {
       ['Wyjście', [n('Drive', c ? (DriveUp._ok ? 'ok' : 'idle') : 'off', c ? (DriveUp._ok ? 'skrypt Google odpowiada' : 'skrypt zapisany, test przy pierwszej wysyłce') : 'skrypt Drive nie połączony (⚙ Drive w Publikacji)'), n('Metricool', 'off', 'publikacja idzie przez agenta po poleceniu, nie z aplikacji')]],
     ];
   },
+  last(tag, re) { for (let i = this.buf.length - 1; i >= 0; i--) { const e = this.buf[i]; if (e.tag === tag && e.st !== 'run' && e.st !== 'info' && (!re || re.test(e.msg))) return e; } return null; },
+  // tabela usług: standard vs zastępczo (v0.27)
+  services() {
+    const st = AI.st, known = !!st && !st.error, ai = (st && st.ai) || {}, img = (st && st.img) || {}, u = Flow.use, c = (() => { try { return DriveUp.cfg(); } catch (e) { return null; } })();
+    const R = (name, std, mode, now, why) => ({ name, std, mode, now, why: why || '' });
+    const gd = this.last('DRIVE', /^GET|api\/s\/(drive|link|doc)/), keys = ['brand', 'ideas', 'ig', 'ref'], miss = keys.filter((k) => !SYNC[k]);
+    const claude = known && (ai.claude || st.ckey);
+    return [
+      R('Pisanie tekstów', 'Claude (Anthropic)', !known ? 'idle' : claude ? 'std' : ai.llama ? 'fb' : 'off', !known ? 'nie sprawdzono' : claude ? 'Claude' : ai.llama ? 'Llama 3.3 70B (Workers AI)' : 'brak modelu', claude || !known ? '' : ai.llama ? 'brak klucza ANTHROPIC_API_KEY w Workerze: słabszy polski, dłuższe poprawki' : 'Workers AI nie odpowiada'),
+      R('Analiza obrazów i klatek', 'Claude (wizja)', !known ? 'idle' : claude ? 'std' : 'off', !known ? 'nie sprawdzono' : claude ? 'Claude' : 'wyłączona', claude || !known ? '' : 'wymaga klucza Claude; bez niego opisz klatki ręcznie'),
+      R('Obrazy AI', 'FLUX.1 schnell (Workers AI)', !known ? 'idle' : img.flux ? 'std' : 'off', !known ? 'nie sprawdzono' : img.flux ? 'FLUX.1 schnell' : 'wyłączone', img.flux || !known ? '' : 'Worker nie zgłasza modelu obrazów'),
+      R('Mowa → napisy', 'Whisper (Workers AI)', !known ? 'idle' : ai.stt ? 'std' : 'off', !known ? 'nie sprawdzono' : ai.stt ? 'Whisper' : 'wyłączone', ai.stt || !known ? '' : 'Worker nie zgłasza rozpoznawania mowy: wpisz napisy ręcznie'),
+      R('Limit AI (neurony)', 'licznik w D1 (Cloudflare)', !u ? 'idle' : u.code ? 'off' : 'std', !u ? 'jeszcze nie pobrano' : u.code ? 'niedostępny' : Math.round(u.pct) + '% dziennego limitu', u && u.code ? 'tekst działa, ale nie widać zużycia' : ''),
+      R('Marka, pomysły, IG, referencje', 'pliki .json z serwera', !SYNC.at ? 'idle' : miss.length ? 'fb' : 'std', !SYNC.at ? 'jeszcze nie pobrano' : miss.length ? 'kopia wbudowana' : 'pliki z serwera', miss.length && SYNC.at ? 'brak na serwerze: ' + miss.join(', ') : ''),
+      R('Plan i tematy rolek', 'rolki.json z serwera', !Array.isArray(Publish.topics) ? 'idle' : Publish.topics.length ? 'std' : 'off', !Array.isArray(Publish.topics) ? 'jeszcze nie pobrano' : Publish.topics.length + ' tematów', ''),
+      R('Drive: pobieranie (link)', 'Worker pobiera dokument', !gd ? 'idle' : gd.st === 'bad' ? 'off' : 'std', !gd ? 'jeszcze nie użyto' : gd.st === 'bad' ? 'ostatnio błąd' : 'działa', gd && gd.st === 'bad' ? gd.msg.slice(0, 90) : ''),
+      R('Drive: wysyłka rolek', 'skrypt Google (Apps Script)', c ? (DriveUp._ok ? 'std' : 'idle') : 'man', c ? (DriveUp._ok ? 'skrypt odpowiada' : 'zapisany, test przy 1. wysyłce') : 'ręcznie', c ? '' : 'skrypt niepołączony (⚙ Drive w Publikacji): pobierz plik i wgraj sam'),
+      R('Publikacja na Instagramie', 'Metricool przez agenta', 'man', 'ręcznie / agent', 'nic nie wychodzi z aplikacji bez Twojego polecenia'),
+      R('Zapis projektów', 'IndexedDB w przeglądarce', P.cur ? 'std' : 'off', P.cur ? 'ta przeglądarka' : 'brak projektu', 'bez synchronizacji między urządzeniami'),
+      R('Hosting aplikacji', 'Cloudflare Worker „projects”', !st ? 'idle' : st.error ? 'off' : 'std', !st ? 'nie sprawdzono' : st.error ? 'błąd' : 'projects.michus.workers.dev', st && st.error ? String(st.error).slice(0, 90) : ''),
+    ];
+  },
+  drawSvc() {
+    const b = this.svc; if (!b || !b.isConnected) return; const rows = this.services(), M = { std: '✓', fb: '↺', off: '✗', man: '✋', idle: '…' }, n = (m) => rows.filter((r) => r.mode === m).length;
+    this.svcHead.textContent = 'standard ' + n('std') + ' · zastępczo ' + n('fb') + ' · brak ' + n('off') + ' · ręcznie ' + n('man');
+    this.svcHead.className = 'fine svsum' + (n('off') ? ' bad' : n('fb') ? ' warn' : '');
+    b.innerHTML = ''; b.append(h('div', { class: 'svr svh' }, h('span', {}, 'Usługa'), h('span', {}, 'Standard'), h('span', {}, 'Teraz używa')));
+    for (const r of rows) b.append(h('div', { class: 'svr ' + r.mode }, h('span', { class: 'svn' }, r.name), h('span', { class: 'svs' }, r.std), h('span', { class: 'svt' }, h('b', { class: 'svm ' + r.mode }, M[r.mode] + ' '), r.now, r.why ? h('small', { class: 'svw' }, r.why) : '')));
+  },
   drawBar() {
+    this.drawSvc();
     const b = this.bar; if (!b || !b.isConnected) return; b.innerHTML = ''; const ns = this.nodes();
     ns.forEach(([g, list], gi) => { if (gi) b.append(h('span', { class: 'tsep' }, gi === 1 ? '›' : '·')); if (g) b.append(h('span', { class: 'tgrp' }, g)); list.forEach((x, i) => { if (!g && i) b.append(h('span', { class: 'tsep' }, '›')); b.append(h('span', { class: 'tn ' + x.s, title: x.tip }, h('i', {}), x.k)); }); });
   },
   ui() { // panel do wstawienia na stronie głównej
     this.bar = h('div', { class: 'tbar' }); this.out = h('div', { class: 'tout', role: 'log', 'aria-live': 'polite' });
     const only = h('label', { class: 'fine', style: { display: 'flex', gap: '4px', alignItems: 'center', cursor: 'pointer' } }, h('input', { type: 'checkbox', onchange: (e) => { this.onlyBad = e.target.checked; this.draw(); } }), 'tylko ✗ i !');
-    const root = h('div', { class: 'term' }, h('div', { class: 'thead' }, h('b', {}, '▸ Terminal'), h('span', { class: 'fine', style: { flex: 1 } }, 'co się łączy, co się pobiera i czy się udało'), only,
-      h('button', { class: 'btn sm pri', onclick: (e) => { e.currentTarget.disabled = true; this.check().finally(() => { e.currentTarget.disabled = false; }); } }, 'Sprawdź połączenia'),
+    const term = h('div', { class: 'term' }, h('div', { class: 'thead' }, h('b', {}, '▸ Terminal'), h('span', { style: { flex: 1 } }), only,
+      h('button', { class: 'btn sm pri', onclick: (e) => { const b = e.currentTarget; b.disabled = true; this.check().finally(() => { b.disabled = false; }); } }, 'Sprawdź połączenia'),
       h('button', { class: 'btn sm', title: 'Jedno krótkie zapytanie do AI (ok. 5 neuronów)', onclick: () => this.testAI() }, 'Test AI'),
       h('button', { class: 'btn sm', onclick: () => { navigator.clipboard.writeText(this.text()).then(() => toast('Skopiowano log (' + this.buf.length + ' linii).', 'ok'), () => toast('Nie udało się skopiować.', 'warn')); } }, 'Kopiuj'),
       h('button', { class: 'btn sm', onclick: () => { this.buf = []; this.draw(); } }, 'Wyczyść')), this.bar, this.out);
+    this.svcHead = h('span', { class: 'fine svsum' }); this.svc = h('div', { class: 'svb' });
+    const svc = h('div', { class: 'svc' }, h('div', { class: 'thead' }, h('b', {}, '▸ Usługi'), this.svcHead), h('div', { class: 'svl' }, h('span', { class: 'svm std' }, '✓'), ' standard (tak jak ma być)  ', h('span', { class: 'svm fb' }, '↺'), ' zastępczo (działa z zapasowego źródła)  ', h('span', { class: 'svm off' }, '✗'), ' brak  ', h('span', { class: 'svm man' }, '✋'), ' ręcznie (Ty lub agent)'), this.svc);
+    const root = h('div', { class: 'tgrid' }, term, svc);
+    if (!AI.st) AI.status().then(() => this.paint(), () => this.paint());
     setTimeout(() => this.draw(), 0); return root;
   },
   text() { return this.buf.map((e) => new Date(e.ts).toLocaleTimeString('pl-PL') + ' ' + e.tag.padEnd(7) + ' ' + this.SYM[e.st] + ' ' + e.msg + (e.n > 1 ? ' x' + e.n : '') + (e.ms != null ? ' (' + e.ms + ' ms)' : '')).join('\n'); },
@@ -1701,14 +1742,48 @@ const AI = {
     const txt = await r.text(); let j; try { j = JSON.parse(txt); } catch { j = { raw: txt.slice(0, 200) }; }
     if (!r.ok) throw new Error(({ no_key: 'Brak klucza dostawcy w Workerze (' + url + ')', rate: 'Limit zapytań na godzinę (spróbuj za chwilę)', forbidden: 'Odmowa dostępu (403)', ai_error: 'Błąd modelu: ' + (j.msg || '') }[j.code]) || ('HTTP ' + r.status + ' ' + (j.msg || j.raw || j.code || ''))); if (/api\/(n\/claude|n\/stt|s\/img)/.test(url)) { try { Flow.pullUsage(2500); } catch (e) { /* licznik jest dodatkiem */ } } return j;
   },
+  // Worker ucina pole system do 2000 znaków (reszta zasad i polecenie JSON by przepadły), więc długie zasady idą na początek wiadomości użytkownika (limit 60 000)
+  pack(system, user) {
+    if (system.length <= 1800) return { system, user };
+    return { system: 'Jesteś redaktorem treści trenera personalnego. Zasady, dane i zadanie są w wiadomości użytkownika: przeczytaj je całe i stosuj każdą zasadę.', user: '=== ZASADY (obowiązują bezwzględnie) ===\n' + system + '\n\n=== ZADANIE I DANE ===\n' + user };
+  },
   async text(system, user, max = 2200, model) { // zwraca tekst; model: 'claude-haiku-5-5' (domyślnie) | 'claude-sonnet-5-5'
-    const j = await this.post('api/n/claude', { model: model || 'claude-sonnet-5-5', max_tokens: max, system, messages: [{ role: 'user', content: user }] });
+    const p = this.pack(system, user);
+    const j = await this.post('api/n/claude', { model: model || 'claude-sonnet-5-5', max_tokens: max, system: p.system, messages: [{ role: 'user', content: p.user }] });
     return ((j.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('\n') || '').trim();
   },
+  // Naprawa typowych usterek JSON od Llama: nieuciekane cudzysłowy i nowe linie w tekstach, przecinki na końcu, ogrodzenie ```
+  fixJson(t) {
+    let s = String(t).replace(/```(?:json)?/gi, ''); const i = s.search(/[\[{]/); if (i < 0) return s; s = s.slice(i);
+    const close = s.lastIndexOf(s[0] === '{' ? '}' : ']'); if (close > 0) s = s.slice(0, close + 1);
+    let o = '', ins = false, key = false; const st = [];
+    for (let k = 0; k < s.length; k++) {
+      const c = s[k];
+      if (!ins) {
+        if (c === '"') { const pv = o.replace(/\s+$/, '').slice(-1); key = st[st.length - 1] === 'o' && (pv === '{' || pv === ','); ins = true; }
+        else if (c === '{') st.push('o'); else if (c === '[') st.push('a'); else if (c === '}' || c === ']') st.pop();
+        o += c; continue;
+      }
+      if (c === '\\') { o += c + (s[k + 1] || ''); k++; continue; }
+      if (c === '"') { const rest = s.slice(k + 1), top = st[st.length - 1]; const end = !rest.trim() || (key ? /^\s*:/.test(rest) : top === 'o' ? /^\s*(\}|,\s*(\}|"[^"\n]{1,40}"\s*:))/.test(rest) : /^\s*(\]|,\s*["{\[\]])/.test(rest)); if (end) { ins = false; o += c; } else o += '\\"'; continue; }
+      if (c === '\n') { o += '\\n'; continue; } if (c === '\r') continue; if (c === '\t') { o += ' '; continue; }
+      o += c;
+    }
+    return o.replace(/,\s*([}\]])/g, '$1');
+  },
+  parseJson(t) {
+    const m = String(t).match(/[\[{][\s\S]*[\]}]/); if (!m) throw new Error('Model nie zwrócił JSON: ' + String(t).slice(0, 140).replace(/\s+/g, ' '));
+    try { return JSON.parse(m[0]); } catch { /* próbuję naprawić */ }
+    try { return JSON.parse(this.fixJson(t)); } catch (e) { throw new Error('Niepoprawny JSON od modelu (' + errText(e) + '): ' + String(t).slice(0, 100).replace(/\s+/g, ' ')); }
+  },
   async json(system, user, max = 2800) {
-    const t = await this.text(system + '\nOdpowiadaj WYŁĄCZNIE poprawnym JSON, bez komentarzy i bez bloków markdown.', user, max);
-    const m = t.match(/[\[{][\s\S]*[\]}]/); if (!m) throw new Error('Model nie zwrócił JSON: ' + t.slice(0, 120));
-    try { return JSON.parse(m[0]); } catch (e) { throw new Error('Niepoprawny JSON od modelu: ' + errText(e)); }
+    const ins = '\nOdpowiadaj WYŁĄCZNIE poprawnym JSON, bez komentarzy i bez bloków markdown. Cudzysłowy wewnątrz tekstów zapisuj jako „…”, nigdy jako ".';
+    let last = null;
+    for (let n = 0; n < 2; n++) { // jedna automatyczna powtórka, gdy odpowiedź nie jest JSON-em
+      const t = await this.text(system + ins, user + '\n\nPAMIĘTAJ: odpowiedz WYŁĄCZNIE jednym obiektem JSON, bez tekstu przed i po.' + (n ? '\nPoprzednia odpowiedź nie była poprawnym JSON. Zwróć sam obiekt JSON.' : ''), max);
+      try { return this.parseJson(t); } catch (e) { last = e; try { Term.warn('AI', 'odpowiedź bez poprawnego JSON' + (n ? '' : ', ponawiam') + ': ' + errText(e).slice(0, 90)); } catch { /* terminal opcjonalny */ } }
+    }
+    throw last;
   },
   async vision(system, images, user, max = 1800) { // wymaga klucza Anthropic w Workerze
     const st = await this.status(); if (!st.ckey) throw new Error('Analiza obrazów wymaga klucza ANTHROPIC_API_KEY w Workerze (nie jest ustawiony).');
@@ -4335,11 +4410,11 @@ const Flow = {
       const r = await Writer.write(it, d, { dur, hint: d.hint, step: (p, txt) => { pr.set(p, txt); Term.info('TEKST', txt); } });
       if (r.spoken.length < 2) throw new Error('Model zwrócił za mało tekstu. Spróbuj jeszcze raz albo włącz Claude (klucz w Workerze).');
       d.hook = r.hook; d.hooks = r.hooks; d.kat = r.kat; d.spoken = r.spoken.join('\n'); d.cards = r.cards.map((c) => this.t(c.t) + '  ' + c.text).join('\n'); d.caption = r.caption; d.hashtags = r.hashtags.map((s) => '#' + s).join(' ');
-      d.todo = r.todo; d.fixes = r.fixes; d.dur = dur; d.ai = true; if (!d.src && r.src) d.src = r.src; if (!d.note && r.note) d.note = r.note;
+      d.todo = r.todo; d.fixes = r.fixes; d.err = ''; d.dur = dur; d.ai = true; if (!d.src && r.src) d.src = r.src; if (!d.note && r.note) d.note = r.note;
       const w = Writer.wc(d.spoken), warn = r.short.length ? 'uwaga: ' + r.short.join('; ') : '';
       run.end(warn ? 'warn' : true, w + ' słów · ' + r.spoken.length + ' zdań · ' + r.cards.length + ' kart' + (r.fixes.length ? ' · poprawki: ' + r.fixes.join(', ') : '') + (warn ? ' · ' + warn : ''));
       pr.close(); toast(r.short.length ? 'Szkic gotowy, ale krótszy niż zakładałem (' + r.short[0] + '). Dopisz brakujące beaty albo kliknij ponownie z wskazówkami.' : 'Szkic gotowy. Przeczytaj go uważnie, wybierz hook i popraw, zanim zatwierdzisz.', r.short.length ? 'warn' : 'ok', 7000);
-    } catch (e) { run.end(false, errText(e)); pr.close(); toast('AI nie napisało tekstu: ' + errText(e), 'bad', 9000); } finally { this.busy = false; this.pullUsage(2500); if (this.rev === it.id) Ideas.render(); }
+    } catch (e) { d.err = errText(e); run.end(false, d.err); pr.close(); toast('AI nie napisało tekstu: ' + d.err, 'bad', 9000); } finally { this.busy = false; this.pullUsage(2500); if (this.rev === it.id) Ideas.render(); }
   },
   pickHook(it, k) { // podmiana hooka: pierwsze zdanie lektora i pierwsza karta
     const d = this.draft(it), old = d.hook, sp = String(d.spoken || '').split(/\r?\n/); if (sp.length && (!sp[0].trim() || sp[0].trim() === old.trim())) sp[0] = k.t; else sp.unshift(k.t);
@@ -4395,6 +4470,7 @@ const Flow = {
     if (!(it.src || d.src)) M.append(h('div', { class: 'hint', style: { margin: '6px 0' }, html: rich('Ten pomysł nie ma źródła. AI napisze strukturę i mechanizm, a (liczby i badania) wpisz sam z dokumentu źródłowego.') }));
     M.append(h('div', { class: 'row', style: { margin: '10px 0 4px', flexWrap: 'wrap' } }, h('button', { class: 'btn' + (empty ? ' pri' : ''), onclick: () => self.aiDraft(it) }, empty ? '✨ Napisz tekst z AI' : '✨ Przepisz tekst z AI'), h('button', { class: 'btn', onclick: () => self.fromDoc(it) }, '📥 Z dokumentu Agent John'), h('button', { class: 'btn', title: 'Układa karty tekstu na ekranie z mówionych zdań (bez AI)', onclick: () => { const x = self.parse(d); d.cards = self.autoCards(x).map((c) => self.t(c.t) + '  ' + c.text).join('\n'); Ideas.render(); } }, '↻ Ułóż karty z mówionego')),
       h('div', { class: 'fine' }, 'Szkic od AI to 2 do 3 zapytań: ok. 500 do 900 neuronów (5 do 9% dziennego limitu 10 000). Bez klucza Claude pisze Llama: słabsza po polsku, sprawdź każde zdanie. AI zna tylko fakty z tego pomysłu, nie szuka źródeł.'));
+    if (d.err) M.append(h('div', { class: 'warnrow bad' }, 'Ostatnia próba AI nie wyszła: ' + d.err + '. Kliknij „Napisz tekst z AI” jeszcze raz. Jeśli się powtarza: Start → Terminal → „Kopiuj” i wklej mi log.'));
     M.append(field('Wskazówki dla AI (opcjonalnie)', inp('hint', { placeholder: 'np. zacznij od mitu o rozciąganiu; ton: żartobliwy; dodaj scenę z siłowni' }), 'Mają pierwszeństwo przed pomysłami AI, ale nie zwalniają z zasad marki.'));
     if (d.hooks && d.hooks.length > 1) M.append(h('div', { class: 'fld' }, h('label', {}, 'Warianty hooka (kliknij, żeby podmienić)'), h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '6px' } }, ...d.hooks.map((k) => h('button', { class: 'btn' + (k.t === d.hook ? ' pri' : ''), title: (k.f ? 'Formuła: ' + k.f + '. ' : '') + 'Karta na ekran: ' + k.s, onclick: () => self.pickHook(it, k) }, k.t + (k.f ? '  ·  ' + k.f : ''))))));
     if (d.fixes && d.fixes.length) M.append(h('div', { class: 'fine' }, 'Poprawione automatycznie wg zasad marki: ' + d.fixes.join(', ')));
@@ -4629,7 +4705,7 @@ const Start = {
         h('button', { class: 'btn sm', onclick: () => reelsDialog() }, '📂 Moje rolki (Ctrl+O)')));
     r.append(h('div', { class: 'stwrap' }, h('div', { class: 'stmain' }, h('h2', {}, 'Co dziś tworzysz?'),
       h('div', { class: 'stgrid' }, card('rolka', '🎬', 'Rolka', 'Pionowe wideo 9:16 z lektorem i napisami', (it) => Flow.open(it)), card('karuzela', '🖼', 'Karuzela', 'Kilka slajdów 4:5 do przesuwania', (it) => { Ideas.selId = it.id; Ideas.makeCarousel(it); }), card('post', '📝', 'Post', 'Jeden obraz 4:5 z jedną myślą', (it) => { Ideas.selId = it.id; Ideas.makePost(it); })),
-      Term.ui()), side));
+      ), side), h('div', { class: 'sttools' }, Term.ui()));
   },
 };
 
