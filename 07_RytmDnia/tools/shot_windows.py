@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Zrzuty wyglądu widgetu na kolorowym tle (CI/Windows): python tools/shot_windows.py <folder_wyjściowy>
-Warianty: samo szkło (alpha) oraz eksperymenty z rozmyciem tła (SetWindowCompositionAttribute)."""
+Warianty: rozwinięty (szkło alpha) i zwinięty do paska."""
 import os
 import sys
 import time
@@ -50,8 +50,7 @@ for j in range(8):
 app.root.geometry("+400+60")
 app.root.update()
 app.root.lift()
-hwnd = core.top_hwnd(app.root.winfo_id())
-print("hwnd", hwnd, "rozmiar", app.root.winfo_width(), app.root.winfo_height())
+print("rozmiar", app.root.winfo_width(), app.root.winfo_height())
 
 
 def grab(name):
@@ -72,14 +71,8 @@ def grab(name):
             print(f"SHOT:{name}:{i // 3000:03d}:{b64[i:i + 3000]}")
 
 
-grab("a_szklo_alpha")
-for name, state, flags, tint in (("b_blur3", 3, 2, 0x66271F14), ("c_acrylic4_f2", 4, 2, 0x66271F14),
-                                 ("d_acrylic4_f0", 4, 0, 0x66271F14), ("e_acrylic4_f0_zero", 4, 0, 0x01271F14)):
-    ok = core.set_accent(hwnd, state, tint, flags)
-    print(name, "API ok:", ok)
-    grab(name)
-    core.set_accent(hwnd, 0, 0, 0)
+grab("a_rozwiniety")
 app.toggle_compact()
 app.tick_once()
-grab("f_zwiniety")
+grab("b_zwiniety")
 app.root.destroy()

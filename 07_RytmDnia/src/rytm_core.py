@@ -693,43 +693,6 @@ def enable_dpi_awareness():
             pass
 
 
-def set_accent(hwnd: int, state: int, tint_abgr: int = 0x66271F14, flags: int = 2) -> bool:
-    """Windows 10/11 (SetWindowCompositionAttribute): state 0 = wyłącz, 3 = rozmycie tła, 4 = Acrylic.
-    tint_abgr = 0xAABBGGRR (odcień nakładany na rozmycie). Zwraca True, gdy API przyjęło wywołanie."""
-    if os.name != "nt":
-        return False
-    import ctypes
-    from ctypes import wintypes
-
-    class ACCENT(ctypes.Structure):
-        _fields_ = [("AccentState", ctypes.c_int), ("AccentFlags", ctypes.c_int),
-                    ("GradientColor", ctypes.c_uint), ("AnimationId", ctypes.c_int)]
-
-    class WCA(ctypes.Structure):
-        _fields_ = [("Attribute", ctypes.c_int), ("Data", ctypes.c_void_p), ("SizeOfData", ctypes.c_size_t)]
-
-    try:
-        user32 = ctypes.WinDLL("user32", use_last_error=True)
-        fn = user32.SetWindowCompositionAttribute
-        fn.argtypes = [wintypes.HWND, ctypes.POINTER(WCA)]
-        fn.restype = wintypes.BOOL
-        acc = ACCENT(state, flags, tint_abgr, 0)
-        data = WCA(19, ctypes.cast(ctypes.pointer(acc), ctypes.c_void_p), ctypes.sizeof(acc))  # 19 = WCA_ACCENT_POLICY
-        return bool(fn(hwnd, ctypes.byref(data)))
-    except Exception:
-        log.exception("set_accent")
-        return False
-
-
-def top_hwnd(tk_winfo_id: int) -> int:
-    """Uchwyt okna najwyższego poziomu dla widgetu Tk (winfo_id() zwraca okno potomne)."""
-    if os.name != "nt":
-        return 0
-    import ctypes
-
-    return int(ctypes.WinDLL("user32").GetAncestor(ctypes.c_void_p(tk_winfo_id), 2) or tk_winfo_id)
-
-
 def set_autostart(enable: bool) -> None:
     """HKCU\\...\\Run (bez uprawnień administratora)."""
     if os.name != "nt":
