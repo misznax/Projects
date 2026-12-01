@@ -1,7 +1,7 @@
-# Creative Studio Social · v0.22
+# Creative Studio Social · v0.23
 
 Studio treści na social media w przeglądarce: marka → grafiki (karuzele) → wideo (rolki 9:16) → audio → publikacja na Instagram, YouTube Shorts, TikTok i Facebook Reels.
-Autor: Michał Rzekiecki · kontakt: michus@gmail.com · adres: https://projects.michus.workers.dev/06/
+Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projects.michus.workers.dev/06/
 
 ## Architektura
 
@@ -43,6 +43,14 @@ Autor: Michał Rzekiecki · kontakt: michus@gmail.com · adres: https://projects
 
 1. Analiza w przeglądarce (canvas, bez kluczy): poświaty (kolor i pozycja), pasek postępu, stopka, bloki tekstu, zdjęcie, akcenty → „DNA” układu, które steruje wszystkimi szablonami.
 2. Wzorzec domyślny: karuzela „Po kontuzji” (v4). Własny materiał (obrazy lub wideo rolki) nadpisuje DNA w projekcie; rodzaje slajdów są rozpoznawane zgrubnie.
+
+## Zmiany v0.23 (głos: ton i charyzma, porządek w Wideo)
+
+1. Nowa funkcja **Ton i charyzma głosu** (kolor różowy): obniżenie tonu (do −6 półtonów), ciepło, wyrazistość, blask, wyrównanie głośności, łagodzenie „s”, redukcja szumu. 5 gotowych stylów (Charyzmatyczny, Niski i mocny, Ciepły lektor, Wyraźny i energiczny, Tylko czyszczenie), odsłuch 8 s z obróbką i bez.
+2. Działa na klipie głosu, na dźwięku zaznaczonego wideo (gadająca głowa, np. z HeyGen) oraz na głównym głosie osi. Oryginał zostaje w projekcie i wraca przyciskiem „Przywróć oryginał”. Zmieniony klip na osi ma różowy znacznik.
+3. Dostęp z trzech miejsc: pasek nad osią (grupa GŁOS I DŹWIĘK), lewy panel (sekcja „Głos i napisy”), prawy panel klipu dźwięku.
+4. Porządek w Wideo: pasek nad osią w grupach (GŁOS I DŹWIĘK, MONTAŻ), lewy panel w kolejności Rolka → Dodaj na oś czasu (Obraz i wideo / Tekst, grafika i sceny / Dźwięk) → Głos i napisy → Złóż rolkę → Warstwy.
+5. E-mail kontaktowy w aplikacji i README: tylko kontakt@smialo.org.
 
 ## Zmiany v0.22 (usuwanie rolek, Marka, spontaniczne pomysły)
 
