@@ -125,7 +125,7 @@ const Brand = {
   },
   async aiStyle() {
     const b = P.cur.brand, imgs = b.refs.filter((r) => !r.pdf).slice(0, 4); if (!imgs.length) { toast('Dodaj referencje w JPG/PNG/WEBP.', 'warn'); return; }
-    const st = await AI.status(true); if (!st.ckey) { toast('Analiza AI obrazów wymaga klucza Claude (ANTHROPIC_API_KEY) w Workerze. Zostaje analiza lokalna: ' + describeRefs(b.refs.filter((r) => r.an)), 'warn', 8000); return; }
+    const st = await AI.status(true); if (!st.ckey && !(st.ai && st.ai.vision)) { toast('Analiza AI obrazów jest niedostępna (Worker bez Workers AI i bez klucza Claude). Zostaje analiza lokalna: ' + describeRefs(b.refs.filter((r) => r.an)), 'warn', 8000); return; }
     const pr = progressModal('Analiza stylu referencji (AI)'); pr.set(0.1, 'przygotowanie obrazów');
     try {
       const b64 = []; for (const r of imgs) { const im = await Assets.img(r.id), s = Math.min(1, 900 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); b64.push(c.toDataURL('image/jpeg', 0.82).split(',')[1]); }

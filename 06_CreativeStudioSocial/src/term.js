@@ -55,7 +55,7 @@ const Term = {
     const claude = known && (ai.claude || st.ckey);
     return [
       R('Pisanie tekstów', 'Claude (Anthropic)', !known ? 'idle' : claude ? 'std' : ai.llama ? 'fb' : 'off', !known ? 'nie sprawdzono' : claude ? 'Claude' : ai.llama ? 'Llama 3.3 70B (Workers AI)' : 'brak modelu', claude || !known ? '' : ai.llama ? 'brak klucza ANTHROPIC_API_KEY w Workerze: słabszy polski, dłuższe poprawki' : 'Workers AI nie odpowiada'),
-      R('Analiza obrazów i klatek', 'Claude (wizja)', !known ? 'idle' : claude ? 'std' : 'off', !known ? 'nie sprawdzono' : claude ? 'Claude' : 'wyłączona', claude || !known ? '' : 'wymaga klucza Claude; bez niego opisz klatki ręcznie'),
+      R('Analiza obrazów i klatek', 'Claude (wizja)', !known ? 'idle' : claude ? 'std' : ai.vision ? 'fb' : 'off', !known ? 'nie sprawdzono' : claude ? 'Claude' : ai.vision ? 'Mistral Small 3.1 (Workers AI)' : 'wyłączona', claude || !known ? '' : ai.vision ? 'brak klucza Claude; zastępczo opisuje Mistral (słabszy)' : 'brak Workers AI i klucza; opisz klatki ręcznie'),
       R('Obrazy AI', 'FLUX.1 schnell (Workers AI)', !known ? 'idle' : img.flux ? 'std' : 'off', !known ? 'nie sprawdzono' : img.flux ? 'FLUX.1 schnell' : 'wyłączone', img.flux || !known ? '' : 'Worker nie zgłasza modelu obrazów'),
       R('Mowa → napisy', 'Whisper (Workers AI)', !known ? 'idle' : ai.stt ? 'std' : 'off', !known ? 'nie sprawdzono' : ai.stt ? 'Whisper' : 'wyłączone', ai.stt || !known ? '' : 'Worker nie zgłasza rozpoznawania mowy: wpisz napisy ręcznie'),
       R('Limit AI (neurony)', 'licznik w D1 (Cloudflare)', !u ? 'idle' : u.code ? 'off' : 'std', !u ? 'jeszcze nie pobrano' : u.code ? 'niedostępny' : Math.round(u.pct) + '% dziennego limitu', u && u.code ? 'tekst działa, ale nie widać zużycia' : ''),

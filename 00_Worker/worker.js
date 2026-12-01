@@ -376,7 +376,7 @@ export default {
       const sm = url.pathname.match(/^\/api\/state\/([a-z0-9_-]+)$/);
       if (sm) return appState(request, env, sm[1]);
       // 06 Creative Studio Social: status integracji + obrazy AI (FLUX schnell na Workers AI; model nie przyjmuje wymiarów — kadrowanie robi przeglądarka)
-      if (url.pathname === '/api/s/status') return J({ ai: { claude: !!env.ANTHROPIC_API_KEY, llama: !!env.AI, stt: !!(env.OPENAI_API_KEY || env.AI || env.GROQ_API_KEY) }, img: { flux: !!env.AI }, ckey: !!env.ANTHROPIC_API_KEY, publish: { metricool: false, meta: false, youtube: false, tiktok: false }, r2: false });
+      if (url.pathname === '/api/s/status') return J({ ai: { claude: !!env.ANTHROPIC_API_KEY, llama: !!env.AI, vision: !!(env.ANTHROPIC_API_KEY || env.AI), stt: !!(env.OPENAI_API_KEY || env.AI || env.GROQ_API_KEY) }, img: { flux: !!env.AI }, ckey: !!env.ANTHROPIC_API_KEY, publish: { metricool: false, meta: false, youtube: false, tiktok: false }, r2: false });
       if (url.pathname === '/api/s/usage') { const u = await neuronGet(env); return J(u, u.code ? 501 : 200); }
       if (url.pathname === '/api/s/img' && request.method === 'POST') {
         if (!env.AI) return J({ code: 'no_key' }, 501);
@@ -436,6 +436,14 @@ export default {
       if (url.pathname === '/api/n/claude' && request.method === 'POST') {
         let b; try { b = await request.json(); } catch { return J({ code: 'bad' }, 400); }
         if (!env.ANTHROPIC_API_KEY) { // bez klucza Anthropic: tryb podstawowy (Llama na Workers AI, awaryjnie Groq), bez wyszukiwania w sieci
+          const m0 = ((b.messages || [])[0] || {}).content;
+          if (Array.isArray(m0) && m0.some((c) => c && c.type === 'image')) { // analiza obrazów bez Claude: Mistral Small 3.1 (wizja, Workers AI)
+            if (!env.AI) return J({ code: 'no_key' }, 501);
+            const imgs = m0.filter((c) => c && c.type === 'image' && c.source && c.source.data).slice(0, 6), txt = m0.filter((c) => c && c.type === 'text').map((c) => c.text).join('\n').slice(0, 6000);
+            const vm = [{ role: 'system', content: String(b.system || '').slice(0, 2000) }, { role: 'user', content: [{ type: 'text', text: txt }, ...imgs.map((c) => ({ type: 'image_url', image_url: { url: 'data:' + (c.source.media_type || 'image/jpeg') + ';base64,' + c.source.data } }))] }];
+            try { const o = await env.AI.run('@cf/mistralai/mistral-small-3.1-24b-instruct', { messages: vm, max_tokens: Math.min(+b.max_tokens || 1800, 3000) }); const text = o.response || (o.choices && o.choices[0] && o.choices[0].message && o.choices[0].message.content) || ''; ctx.waitUntil(neuronAdd(env, nLlama(o, txt.length + 1500 * imgs.length, String(text).length)).catch(() => {})); return J({ content: [{ type: 'text', text }] }); }
+            catch (e) { return J({ code: 'ai_error', msg: String(e.message || e).slice(0, 300) }, 502); }
+          }
           if (!env.AI && !env.GROQ_API_KEY) return J({ code: 'no_key' }, 501);
           const sys = String(b.system || '').slice(0, 2000) + (b.tools ? ' Tryb bez dostępu do internetu: zaznacz, że odpowiadasz z pamięci modelu i nie podawaj wymyślonych źródeł.' : '');
           const msgs = [{ role: 'system', content: sys }, { role: 'user', content: String(((b.messages || [])[0] || {}).content || '').slice(0, 60000) }];

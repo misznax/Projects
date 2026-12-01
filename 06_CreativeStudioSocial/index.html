@@ -721,7 +721,7 @@ class AacWasmEncoder {
 }
 
 /* Creative Studio Social — rdzeń: narzędzia, magazyn (IndexedDB), projekt, historia, UI-pomocniki */
-const APP = { name: 'Creative Studio Social', ver: 'v0.29', author: 'Michał Rzekiecki', mail: 'kontakt@smialo.org' };
+const APP = { name: 'Creative Studio Social', ver: 'v0.30', author: 'Michał Rzekiecki', mail: 'kontakt@smialo.org' };
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const uid = (p = 'x') => p + Math.random().toString(36).slice(2, 9);
@@ -972,7 +972,7 @@ const Term = {
     const claude = known && (ai.claude || st.ckey);
     return [
       R('Pisanie tekstów', 'Claude (Anthropic)', !known ? 'idle' : claude ? 'std' : ai.llama ? 'fb' : 'off', !known ? 'nie sprawdzono' : claude ? 'Claude' : ai.llama ? 'Llama 3.3 70B (Workers AI)' : 'brak modelu', claude || !known ? '' : ai.llama ? 'brak klucza ANTHROPIC_API_KEY w Workerze: słabszy polski, dłuższe poprawki' : 'Workers AI nie odpowiada'),
-      R('Analiza obrazów i klatek', 'Claude (wizja)', !known ? 'idle' : claude ? 'std' : 'off', !known ? 'nie sprawdzono' : claude ? 'Claude' : 'wyłączona', claude || !known ? '' : 'wymaga klucza Claude; bez niego opisz klatki ręcznie'),
+      R('Analiza obrazów i klatek', 'Claude (wizja)', !known ? 'idle' : claude ? 'std' : ai.vision ? 'fb' : 'off', !known ? 'nie sprawdzono' : claude ? 'Claude' : ai.vision ? 'Mistral Small 3.1 (Workers AI)' : 'wyłączona', claude || !known ? '' : ai.vision ? 'brak klucza Claude; zastępczo opisuje Mistral (słabszy)' : 'brak Workers AI i klucza; opisz klatki ręcznie'),
       R('Obrazy AI', 'FLUX.1 schnell (Workers AI)', !known ? 'idle' : img.flux ? 'std' : 'off', !known ? 'nie sprawdzono' : img.flux ? 'FLUX.1 schnell' : 'wyłączone', img.flux || !known ? '' : 'Worker nie zgłasza modelu obrazów'),
       R('Mowa → napisy', 'Whisper (Workers AI)', !known ? 'idle' : ai.stt ? 'std' : 'off', !known ? 'nie sprawdzono' : ai.stt ? 'Whisper' : 'wyłączone', ai.stt || !known ? '' : 'Worker nie zgłasza rozpoznawania mowy: wpisz napisy ręcznie'),
       R('Limit AI (neurony)', 'licznik w D1 (Cloudflare)', !u ? 'idle' : u.code ? 'off' : 'std', !u ? 'jeszcze nie pobrano' : u.code ? 'niedostępny' : Math.round(u.pct) + '% dziennego limitu', u && u.code ? 'tekst działa, ale nie widać zużycia' : ''),
@@ -1829,8 +1829,8 @@ const AI = {
     }
     throw last;
   },
-  async vision(system, images, user, max = 1800) { // wymaga klucza Anthropic w Workerze
-    const st = await this.status(); if (!st.ckey) throw new Error('Analiza obrazów wymaga klucza ANTHROPIC_API_KEY w Workerze (nie jest ustawiony).');
+  async vision(system, images, user, max = 1800) { // Claude (gdy jest klucz), inaczej Mistral Small 3.1 na Workers AI
+    const st = await this.status(); if (!st.ckey && !(st.ai && st.ai.vision)) throw new Error('Analiza obrazów jest niedostępna: Worker nie zgłasza ani klucza Claude, ani Workers AI.');
     const content = images.map((b64) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } })); content.push({ type: 'text', text: user });
     const j = await this.post('api/n/claude', { model: 'claude-sonnet-5-5', max_tokens: max, system, messages: [{ role: 'user', content }] });
     return ((j.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('\n') || '').trim();
@@ -1979,7 +1979,7 @@ const Brand = {
   },
   async aiStyle() {
     const b = P.cur.brand, imgs = b.refs.filter((r) => !r.pdf).slice(0, 4); if (!imgs.length) { toast('Dodaj referencje w JPG/PNG/WEBP.', 'warn'); return; }
-    const st = await AI.status(true); if (!st.ckey) { toast('Analiza AI obrazów wymaga klucza Claude (ANTHROPIC_API_KEY) w Workerze. Zostaje analiza lokalna: ' + describeRefs(b.refs.filter((r) => r.an)), 'warn', 8000); return; }
+    const st = await AI.status(true); if (!st.ckey && !(st.ai && st.ai.vision)) { toast('Analiza AI obrazów jest niedostępna (Worker bez Workers AI i bez klucza Claude). Zostaje analiza lokalna: ' + describeRefs(b.refs.filter((r) => r.an)), 'warn', 8000); return; }
     const pr = progressModal('Analiza stylu referencji (AI)'); pr.set(0.1, 'przygotowanie obrazów');
     try {
       const b64 = []; for (const r of imgs) { const im = await Assets.img(r.id), s = Math.min(1, 900 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); b64.push(c.toDataURL('image/jpeg', 0.82).split(',')[1]); }
@@ -4983,7 +4983,7 @@ async function integrationsFill(body, force) {
     ['Asystent tekstu (scenariusze, opisy, karuzele)', s.error ? 'bad' : (s.ai && (s.ai.claude || s.ai.llama) ? 'ok' : 'bad'), s.error ? 'Worker nie odpowiada: ' + s.error : (s.ai && s.ai.claude ? 'Claude (klucz ustawiony)' : s.ai && s.ai.llama ? 'Llama (Workers AI, bez klucza)' : 'brak modelu'), 'Jakość najlepsza z kluczem ANTHROPIC_API_KEY w Workerze.'],
     ['Obrazy AI (FLUX schnell)', s.error ? 'bad' : (s.img && s.img.flux ? 'ok' : 'bad'), s.img && s.img.flux ? 'Workers AI' : 'niedostępne', 'Bez zachowania tożsamości osób: do portretów użyj własnych zdjęć.'],
     ['Rozpoznawanie mowy (Whisper)', s.error ? 'bad' : (s.ai && s.ai.stt ? 'ok' : 'bad'), s.ai && s.ai.stt ? 'Workers AI' : 'niedostępne', 'Napisy i transkrypcja.'],
-    ['Analiza obrazów referencyjnych przez model (vision)', s.ckey ? 'ok' : 'warn', s.ckey ? 'klucz Claude ustawiony' : 'wymaga konfiguracji', 'Bez klucza działa lokalna analiza kolorów i jasności. Ustaw sekret ANTHROPIC_API_KEY (GitHub Actions / Cloudflare).'],
+    ['Analiza obrazów referencyjnych przez model (vision)', (s.ckey || (s.ai && s.ai.vision)) ? 'ok' : 'warn', s.ckey ? 'Claude (klucz ustawiony)' : (s.ai && s.ai.vision) ? 'Mistral Small 3.1 (Workers AI)' : 'wymaga konfiguracji', 'Bez klucza Claude obrazy opisuje Mistral Small 3.1 na Workers AI (słabszy). Lepszy wynik daje sekret ANTHROPIC_API_KEY.'],
     ['Instagram / YouTube / TikTok / Facebook: publikacja przez API', 'warn', 'wymaga konfiguracji', 'W v0.02: pakiet do wgrania + otwarcie stron nadawczych. Automat wymaga publicznego magazynu plików (R2) oraz tokenów (Metricool lub Meta Graph, YouTube Data API, TikTok Content Posting API z audytem aplikacji). Plan: v0.03.'],
     ['Kodowanie MP4 AAC (WebCodecs) w tej przeglądarce', 'info', 'sprawdzane przy eksporcie', 'Chrome na Windows/macOS: H.264 + AAC. Inne: tryb awaryjny.'],
   ];

@@ -50,8 +50,8 @@ const AI = {
     }
     throw last;
   },
-  async vision(system, images, user, max = 1800) { // wymaga klucza Anthropic w Workerze
-    const st = await this.status(); if (!st.ckey) throw new Error('Analiza obrazów wymaga klucza ANTHROPIC_API_KEY w Workerze (nie jest ustawiony).');
+  async vision(system, images, user, max = 1800) { // Claude (gdy jest klucz), inaczej Mistral Small 3.1 na Workers AI
+    const st = await this.status(); if (!st.ckey && !(st.ai && st.ai.vision)) throw new Error('Analiza obrazów jest niedostępna: Worker nie zgłasza ani klucza Claude, ani Workers AI.');
     const content = images.map((b64) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } })); content.push({ type: 'text', text: user });
     const j = await this.post('api/n/claude', { model: 'claude-sonnet-5-5', max_tokens: max, system, messages: [{ role: 'user', content }] });
     return ((j.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('\n') || '').trim();
