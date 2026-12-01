@@ -1,4 +1,4 @@
-# Creative Studio Social · v0.29
+# Creative Studio Social · v0.30
 
 Studio treści na social media w przeglądarce: marka → grafiki (karuzele) → wideo (rolki 9:16) → audio → publikacja na Instagram, YouTube Shorts, TikTok i Facebook Reels.
 Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projects.michus.workers.dev/06/
@@ -44,6 +44,13 @@ Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projec
 
 1. Analiza w przeglądarce (canvas, bez kluczy): poświaty (kolor i pozycja), pasek postępu, stopka, bloki tekstu, zdjęcie, akcenty → „DNA” układu, które steruje wszystkimi szablonami.
 2. Wzorzec domyślny: karuzela „Po kontuzji” (v4). Własny materiał (obrazy lub wideo rolki) nadpisuje DNA w projekcie; rodzaje slajdów są rozpoznawane zgrubnie.
+
+## Zmiany v0.30
+
+1. Analiza obrazów i klatek działa bez klucza Claude: Worker (`/api/n/claude`) rozpoznaje obrazy w zapytaniu i zleca je modelowi Mistral Small 3.1 na Workers AI (licencja Apache, bez dopłat w planie Free, liczy się do dziennego limitu neuronów). Llama 3.2 Vision odpada, bo licencja Meta wyłącza modele multimodalne dla UE.
+2. `/api/s/status` zwraca `ai.vision`; terminal i tabela „Usługi” pokazują „Analiza obrazów: zastępczo, Mistral Small 3.1”. Z kluczem `ANTHROPIC_API_KEY` Worker nadal używa Claude (lepszy wynik).
+3. Test na produkcji: obraz z kółkiem i napisem opisany poprawnie po polsku.
+4. Worker: `gasCall` przepuszcza `names`, `move`, `idea` (foldery rolek i Lista rolek działają).
 
 ## Zmiany v0.29 (naprawa „Zapisz i sprawdź” w kreatorze Drive)
 1. Przyczyna „nic się nie dzieje”: okno ustawień jest długie, wynik sprawdzenia pokazywał się w ramce na samej górze, a pole adresu i przycisk są na dole. Teraz wynik jest też tuż pod polem adresu (kroku 5), okno przewija się do niego, a przyciski „Zapisz i sprawdź / Zamknij” są przyklejone do dołu okna. Każdy wynik daje też komunikat (toast).
