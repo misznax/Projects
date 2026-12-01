@@ -7,7 +7,7 @@ const pwm = await import(process.env.PW || 'playwright-core'); const chromium = 
 const URL = process.argv[2] || 'http://localhost:8766/05/index.html';
 const REPORT = process.argv[3] || '/tmp/e2e_report.txt';
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
-const VER = process.env.VER || '0.17';
+const VER = process.env.VER || '0.18';
 fs.writeFileSync(REPORT, '');
 const R = []; const pageErrors = [];
 const log = (ok, name, info = '') => { R.push({ ok, name, info }); fs.appendFileSync(REPORT, `${ok ? 'PASS' : 'FAIL'} ${name}${info ? ' :: ' + info : ''}\n`); };
@@ -61,6 +61,9 @@ function kit(page) {
 const page = await openPage();
 const K = kit(page); const { sleep, ev, camSig, ang, same, dAz, until, click, press, noMove, sel, panel, panelOn, musVis, anyVisible, grpOf, visRegion, modelPoint, closeModal, modalOn } = K;
 const resetView = async () => { await click('#views [data-v=reset]'); await sleep(2300); };
+/* odcisk widoczności: zaznaczenie, tryb wielu mięśni, ukrycia, tło, wyróżnienia, warstwy, regiony i zbiór widocznych siatek mięśni */
+const visFp = () => ev(() => { const A = window.__anat, S = A.S, ids = []; for (const [id, o] of A.SIDE.r.mus) if (o.visible) ids.push(id); return JSON.stringify({ sel: S.sel ? `${S.sel.t}:${S.sel.id}:${S.sel.part ?? ''}` : null, mm: !!S.multiMode, multi: [...S.multi].map(([k, v]) => `${k}:${v}`).sort(), hid: [...S.hidden].sort(), hidB: [...S.hiddenB].sort(), gh: [...S.ghosted].sort(), fo: [...S.focused].sort(), layers: S.layers, regs: [...S.regs].sort(), vis: ids.sort() }); });
+const poseVals = () => ev(() => ({ ...window.__anat.POSE.st.vals }));
 const settlePose = async (ms = 25000) => { await sleep(500); await until(() => !window.__anat.POSE.active, null, ms); await sleep(300); };
 
 if (want('start')) {
@@ -261,9 +264,11 @@ if (want('ruchy')) {
   await panel('ruchy', true); await ev(() => window.__anat.select(null)); await sleep(500);
   const jids = await ev(() => [...document.querySelectorAll('.pnl[data-p=ruchy] .mvh[data-mjt]')].map((b) => ({ id: b.dataset.mjt, pl: b.textContent.replace('▸', '').trim() })));
   await T(`ruchy: katalog ma stawy z ruchami (${jids.length})`, async () => jids.length >= 18 || `tylko ${jids.length}`);
-  await resetView(); const camBase = await camSig();
+  await resetView(); await ev(() => window.__anat.setRegions(['all', 'tulow', 'podudzie'], false)); await until(() => !!window.__anat.S.leg && !!window.__anat.S.trunk, null, 90000).catch(() => {}); await sleep(2500); const camBase = await camSig(); // regiony ustawione z góry: ruch nie ma ich zmieniać
   let moveCount = 0, animCount = 0; const animMoves = [];
+  const onlyJ = process.env.JOINTS ? new Set(process.env.JOINTS.split(',')) : null;
   for (const j of jids) {
+    if (onlyJ && !onlyJ.has(j.id)) continue;
     const head = page.locator(`.pnl[data-p=ruchy] .mvh[data-mjt="${j.id}"]`);
     let rows = [];
     await T(`ruchy: staw „${j.pl}” — rozwinięcie pokazuje ruchy z ikonami i zakresami`, async () => {
@@ -283,11 +288,11 @@ if (want('ruchy')) {
       await T(`ruchy: „${j.pl} → ${r.ruch}” ▶ Włącz wykonuje ruch do celu, kamera stoi`, async () => {
         await ev(() => { const A = window.__anat; A.POSE.reset(); A.select(null); }); await sleep(500); await settlePose(15000);
         await ev(() => { window.__md = 0; window.__miv = setInterval(() => { const v = window.__anat.POSE.st.vals, R = window.__anat.REST; for (const k of Object.keys(R)) window.__md = Math.max(window.__md, Math.abs(v[k] - R[k])); }, 40); });
-        await row.scrollIntoViewIfNeeded(); await row.click(); await sleep(800); await settlePose(30000);
+        await row.scrollIntoViewIfNeeded(); const fp0 = await visFp(); await row.click(); await sleep(800); await settlePose(30000);
         const md = await ev(() => { clearInterval(window.__miv); return window.__md; });
         const v = await ev(() => ({ ...window.__anat.POSE.st.vals })); const R = await ev(() => window.__anat.REST); const c1 = await camSig();
-        const keys = Object.keys(target); const moved = md > 2; const reach = keys.filter((k) => Math.abs(v[k] - target[k]) > 6); const mus = await ev(() => { const S = window.__anat.S; return S.multi.size + (S.sel ? 1 : 0); });
-        if (!moved) return `poza się nie zmieniła (cel ${JSON.stringify(target)})`; if (reach.length) return `nie dotarł: ${reach.map((k) => `${k}=${v[k].toFixed(0)}≠${target[k]}`).join(' ')}`; if (!same(camBase, c1)) return 'kamera ruszyła'; if (mus === 0) return 'brak zaznaczonych mięśni'; return true;
+        const keys = Object.keys(target); const moved = md > 2; const reach = keys.filter((k) => Math.abs(v[k] - target[k]) > 6); const fp1 = await visFp();
+        if (!moved) return `poza się nie zmieniła (cel ${JSON.stringify(target)})`; if (reach.length) return `nie dotarł: ${reach.map((k) => `${k}=${v[k].toFixed(0)}≠${target[k]}`).join(' ')}`; if (!same(camBase, c1)) return 'kamera ruszyła'; if (fp1 !== fp0) { const a = JSON.parse(fp0), b2 = JSON.parse(fp1); return 'ruch zmienił widoczność/zaznaczenie: ' + Object.keys(a).filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b2[k])).map((k) => `${k}: ${JSON.stringify(a[k]).slice(0, 120)} → ${JSON.stringify(b2[k]).slice(0, 120)}`).join(' | '); } return true;
       });
     }
     await head.click(); await sleep(150);
@@ -308,12 +313,16 @@ if (want('ruchy')) {
       if (!(mx - mn > 20)) return `brak ruchu tam i z powrotem (min ${mn.toFixed(0)}, max ${mx.toFixed(0)})`; if (!(on && /Stop/.test(label))) return `przycisk nie pokazuje Stop (${label})`; if (Math.abs(f1 - f2) > 1) return `nie zatrzymał się (${f1.toFixed(0)}→${f2.toFixed(0)})`; if (!/Pętla/.test(label2)) return 'przycisk nie wrócił do „Pętla”'; return true;
     });
   }
+  const ensureJ = async (head, want) => { const open = (await head.getAttribute('class')).includes('open'); if (open !== want) { await head.click(); await sleep(300); } };
   await T('ruchy: suwak Pozy zatrzymuje pętlę', async () => {
-    await ev(() => window.__anat.POSE.reset()); await settlePose(15000); const head = page.locator('.pnl[data-p=ruchy] .mvh[data-mjt="J_ghj"]'); await head.click(); await sleep(300); await page.locator('[data-mvl="J_ghj|Zgięcie"]').click(); await sleep(1500);
-    await ev(() => { const sl = document.querySelector('input.psl[data-k="E"]'); sl.value = 40; sl.dispatchEvent(new Event('input', { bubbles: true })); }); await sleep(700); const on = await ev(() => !!document.querySelector('[data-mvl].on')); const f1 = await ev(() => window.__anat.POSE.st.vals.F); await sleep(3500); const f2 = await ev(() => window.__anat.POSE.st.vals.F); await head.click();
-    return !on && Math.abs(f1 - f2) < 1 || `pętla=${on} F ${f1}→${f2}`;
+    await ev(() => window.__anat.POSE.reset()); await settlePose(15000); await panel('poza', true); const head = page.locator('.pnl[data-p=ruchy] .mvh[data-mjt="J_ghj"]'); await ensureJ(head, true); await page.locator('[data-mvl="J_ghj|Zgięcie"]').click(); await sleep(1500);
+    let res; try {
+      await ev(() => { const sl = document.querySelector('input.psl[data-k="E"]'); sl.value = 40; sl.dispatchEvent(new Event('input', { bubbles: true })); }); await sleep(700); const on = await ev(() => !!document.querySelector('[data-mvl].on')); const f1 = await ev(() => window.__anat.POSE.st.vals.F); await sleep(3500); const f2 = await ev(() => window.__anat.POSE.st.vals.F);
+      res = !on && Math.abs(f1 - f2) < 1 || `pętla=${on} F ${f1}→${f2}`;
+    } catch (e) { res = String(e).slice(0, 160); }
+    await ensureJ(head, false); await panel('poza', false); return res;
   });
-  await T('ruchy: uruchomienie innego ruchu zatrzymuje pętlę', async () => { await ev(() => window.__anat.POSE.reset()); await settlePose(15000); const head = page.locator('.pnl[data-p=ruchy] .mvh[data-mjt="J_ghj"]'); await head.click(); await sleep(300); await page.locator('[data-mvl="J_ghj|Zgięcie"]').click(); await sleep(1500); await page.locator('[data-mvj="J_ghj|Odwodzenie|"]').first().click(); await sleep(1500); const on = await ev(() => document.querySelectorAll('[data-mvl].on').length); await head.click(); return on === 0 || `pętle aktywne: ${on}`; });
+  await T('ruchy: uruchomienie innego ruchu zatrzymuje pętlę', async () => { await ev(() => window.__anat.POSE.reset()); await settlePose(15000); const head = page.locator('.pnl[data-p=ruchy] .mvh[data-mjt="J_ghj"]'); await ensureJ(head, true); await page.locator('[data-mvl="J_ghj|Zgięcie"]').click(); await sleep(1500); await page.locator('[data-mvj="J_ghj|Odwodzenie|"]').first().click(); await sleep(1500); const on = await ev(() => document.querySelectorAll('[data-mvl].on').length); await ensureJ(head, false); return on === 0 || `pętle aktywne: ${on}`; });
   await T('ruchy: zaznaczony mięsień pokazuje sekcję „Ten mięsień wykonuje ruchy”', async () => { await ev(() => window.__anat.POSE.reset()); if (await ev(() => window.__anat.S.multiMode)) await click('#multiBtn'); await click('#qAllMus'); await sleep(400); await page.locator('#list .row[data-t="grp"][data-id="biceps"]').click(); await sleep(900); const t = await ev(() => document.querySelector('.pnl[data-p=ruchy]').textContent); return /Ten mięsień wykonuje ruchy/.test(t) && (await ev(() => document.querySelectorAll('.pnl[data-p=ruchy] .mvp').length)) > 0 || 'brak sekcji'; });
   await T('ruchy: ruch z karty mięśnia ▶ działa i kamera stoi', async () => { const c0 = await camSig(); const b = page.locator('.pnl[data-p=ruchy] .mvp').filter({ hasText: '▶' }).first(); await b.click(); await sleep(800); await settlePose(30000); const moved = await ev(() => { const v = window.__anat.POSE.st.vals, R = window.__anat.REST; return Object.keys(R).some((k) => Math.abs(v[k] - R[k]) > 2); }); return moved && same(c0, await camSig()) || `moved=${moved}`; });
   await ev(() => { window.__anat.POSE.reset(); window.__anat.select(null); }); await panel('ruchy', false);

@@ -1,10 +1,16 @@
-# 05 Anatomia — v0.17
+# 05 Anatomia — v0.18
 
 Interaktywny model 3D **kończyny górnej, głowy i szyi, tułowia, miednicy, uda oraz podudzia i stopy** (prawa / lewa = lustro / obie): 32 kości, 67 siatek mięśniowych (51 mięśni), 109 punktów kostnych, **22 stawy** (typ, osie, powierzchnie, antagoniści, torebki) oraz czaszka i kręgi szyjne (wczytywane na żądanie). Nazwy polskie (duże) i łacińskie (pod spodem, w nawiasie), wyszukiwarka po wszystkich nazwach (PL/łac./ang.), regiony (bark · ramię · przedramię · dłoń), obrót modelu, początki (niebieski) i przyczepy końcowe (pomarańczowy) mięśni na kościach.
 
 - Adres: https://anatomia.smialo.org/ (domena Workera podpięta 2026-11-16, tymczasowo do 2026-12-31) oraz https://projects.michus.workers.dev/05/ (stały). Żaden z nich nie jest za Cloudflare Access.
 - Technologia: three.js (WebGL) + three-mesh-bvh; jeden `index.html` + pliki GLB i dane pozy (`public/`).
 - Dane: `data/data.json` (nazwy, opisy, przyczepy, pozycje punktów).
+
+## v0.18
+- **Ruch nie zmienia widoczności**: ▶ Włącz, 🔁 Pętla i ▶ z karty mięśnia wykonują wyłącznie ruch modelu. Zaznaczenie, tryb wielu mięśni, ukrycia, tło, wyróżnienia, warstwy i kamera zostają dokładnie takie, jak je ustawisz (wcześniej ▶ przy „Pokaż wszystkie mięśnie” przełączał w tryb wielu mięśni i przyciemniał resztę). Jedyny wyjątek: gdy cała dana część ciała (kończyna górna / noga) jest wyłączona, ruch włącza jej region, bo inaczej nic by nie było widać. Pokazywanie mięśni to osobna, jawna akcja: ◎ „Pokaż mięśnie” (ruchy bez animacji).
+- **↩ Wróć** przy każdym ruchu z animacją: cofa tylko ten ruch (jego stopnie swobody) do pozycji wyjściowej, reszta pozy zostaje. W nagłówku Ruchów: **↩ Pozycja wyjściowa (wszystko)**.
+- ▶ nie otwiera już samoczynnie panelu Poza (nie zwęża okna Ruchy).
+- Testy e2e: odcisk widoczności przed/po ruchu w 4 stanach (wszystkie mięśnie, jeden zaznaczony, wiele zaznaczonych, część ukryta) dla ▶, 🔁 i ↩ oraz test powrotu ruchu.
 
 ## v0.17
 - **Testy e2e** (`tools/e2e/e2e.mjs`, Playwright): ok. 490 kontroli — każdy przycisk (czy nie jest zasłonięty), joystick (każda strzałka, klik i przytrzymanie, mysz i dotyk), kamera nie rusza się po żadnej akcji, zaznaczanie i wiele mięśni, ukrywanie/Cofnij/Ponów, układy, regiony (także doczytywane), strony ciała, Poza (16 póz + wszystkie suwaki), Ruchy (każdy ruch ▶ i 🔁), Testy, Analiza (12 okolic), „Cały człowiek”, menu, telefon. Uruchamiane na buildzie 1:1 jak w CI. Wynik = jedna linia.

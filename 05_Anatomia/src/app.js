@@ -1081,6 +1081,8 @@ infoEl.addEventListener('click', (e) => {
   if (t.closest('#anaFocus')) { anaFly(true); return; }
   if (t.closest('#bClear')) { select(null); return; }
   if (t.closest('#bHide')) { const s0 = S.sel; if (s0 && s0.t === 'bone') hideBone(s0.id); else if (s0) hideMuscle(grpOf(s0)); return; }
+  const mvbk = t.closest('[data-mvbk]'); if (mvbk) { const [jid, ruch] = mvbk.dataset.mvbk.split('|'); moveBack(jid, ruch); return; }
+  if (t.closest('#mvResetAll')) { stopLoop(); POSE.animateTo({ ...REST }, 800); toast('↩ Pozycja wyjściowa'); return; }
   const mvl = t.closest('[data-mvl]'); if (mvl) { const [jid, ruch] = mvl.dataset.mvl.split('|'); moveLoop(jid, ruch); return; }
   const mvj = t.closest('[data-mvj]'); if (mvj) { const [jid, ruch, gk] = mvj.dataset.mvj.split('|'); moveShow(jid, ruch, gk); return; }
   const mjt = t.closest('[data-mjt]'); if (mjt) { const id = mjt.dataset.mjt; const opening = !moveOpen.has(id); if (opening) moveOpen.add(id); else moveOpen.delete(id); renderRuchy(); if (opening) { const h = pEl.ruchy.querySelector(`[data-mjt="${id}"]`), pb = h && h.closest('.pb'); if (pb) pb.scrollTop += h.getBoundingClientRect().top - pb.getBoundingClientRect().top - 6; } return; } // rozwinięty staw ląduje u góry panelu — ruchy od razu widać
@@ -1234,15 +1236,25 @@ function animMove(tg) {
   POSE.animateTo(poseTarget(tg), 900);
 }
 const poseJointInfo = (jid) => (['J_ghj', 'J_lok', 'J_hu', 'J_hr', 'J_pru', 'J_dru', 'J_rcj', 'J_mcj', 'J_scj', 'J_acj', 'J_hip', 'J_knee', 'J_ankle', 'J_stj'].includes(jid) ? true : null);
-function poseDemo(jid, ruch, gk) {
-  const tg = poseMoveFor(jid, ruch); if (!tg) { toast('Ten ruch nie ma jeszcze animacji.'); return; }
-  const go = () => {
-    showPanel('poza'); renderPose();
-    if (gk && G[gk]) { S.hidden.delete(gk); if (!S.multiMode && !S.sel) S.sel = { t: 'grp', id: gk }; apply(); renderInfo(); markList(); } // wybrane mięśnie zostają
-    animMove(tg);
-    toast(`${ruch} (${JMAP.get(jid).pl})`);
-  };
-  if (legPose(tg)) legRegion(go); else go();
+/* Ruch na modelu wykonuje się OSOBNO od widoczności: nie zmienia zaznaczenia, trybu wielu mięśni, ukryć, tła, warstw ani kamery.
+   Jedyny wyjątek: gdy cała dana część ciała (kończyna górna / noga) jest wyłączona, włączamy jej region, bo inaczej ruchu nie byłoby widać. */
+function moveRun(tg, label, opts = {}) {
+  return new Promise((done) => {
+    const go = () => { if (PS.poza.on) renderPose(); if (!opts.noAnim) animMove(tg); if (label) toast(label); done(); };
+    if (legPose(tg)) { legRegion(go); setTimeout(done, 15000); return; }
+    if (!S.regs.has('all') && !UPPER.some((u) => S.regs.has(u))) { S.regs.add('all'); syncRegions(); regionsApply(false).then(go); setTimeout(done, 15000); return; }
+    go();
+  });
+}
+function poseDemo(jid, ruch) {
+  const tg = poseMoveFor(jid, ruch); if (!tg) { toast('Ten ruch nie ma jeszcze animacji.'); return Promise.resolve(); }
+  return moveRun(tg, `${ruch} (${JMAP.get(jid).pl})`);
+}
+/* ↩ powrót ruchu: wraca TYLKO stopnie swobody tego ruchu do pozycji wyjściowej (reszta pozy bez zmian) */
+function moveBack(jid, ruch) {
+  const tg = poseMoveFor(jid, ruch); if (!tg) return;
+  stopLoop(); const back = {}; for (const k of Object.keys(tg)) back[k] = REST[k];
+  POSE.animateTo(poseTarget(back), 800); toast(`↩ ${ruch} — powrót do pozycji wyjściowej`);
 }
 /* ---------- komplet ruchów (wszystkie stawy) ---------- */
 const moveOpen = new Set(); let ruchyRv = '';
@@ -1301,7 +1313,7 @@ function mvIcon(jid, ruch) {
 }
 const mvChip = (jid, ruch, gk = '') => `<button class="chip mvp" data-mvj="${jid}|${esc(ruch)}|${gk}" title="${poseMoveFor(jid, ruch) ? 'Pokaż ruch na modelu' : 'Pokaż mięśnie wykonujące ruch'}">${poseMoveFor(jid, ruch) ? '▶' : '◎'} ${esc(ruch)} <small>(${esc(JMAP.get(jid).pl)})</small></button>`;
 function movesCatalog() {
-  let h = '<div class="subt">Wszystkie ruchy — rozwiń staw, kliknij ruch</div><p class="small"><b>▶ Włącz</b> = ruch raz · <b>🔁 Pętla</b> = powtarza do zatrzymania · ◎ = tylko mięśnie. Pasek zakresu: <b style="color:#22e07a">zielone = norma</b>, <b style="color:#ffb020">bursztynowe = do maksymalnego zdrowego zakresu</b>.</p>';
+  let h = '<div class="subt">Wszystkie ruchy — rozwiń staw, kliknij ruch</div><p class="small"><b>▶ Włącz</b> = ruch raz · <b>🔁 Pętla</b> = powtarza do zatrzymania · <b>↩ Wróć</b> = cofa ten ruch · ◎ = pokazuje mięśnie. Ruch nie zmienia widoczności ani zaznaczenia.</p><div class="btns"><button id="mvResetAll" class="chip mvp" title="Cała poza wraca do pozycji anatomicznej (widoczność bez zmian)">↩ Pozycja wyjściowa (wszystko)</button></div><p class="small">Pasek zakresu: <b style="color:#22e07a">zielone = norma</b>, <b style="color:#ffb020">bursztynowe = do maksymalnego zdrowego zakresu</b>.</p>';
   for (const r of REG_ORDER) {
     const js = JN.filter((j) => j.reg === r && j.pairs.length); if (!js.length) continue;
     h += `<div class="mvreg">${esc(REGION_NAME[r])}</div>`;
@@ -1310,7 +1322,7 @@ function movesCatalog() {
       h += `<div class="mvj"><button class="mvh${open ? ' open' : ''}" data-mjt="${j.id}">${open ? '▾' : '▸'} ${esc(j.pl)}</button>`;
       if (open) for (const pr of j.pairs) for (const [ruch, mus] of [[pr[0], pr[1]], [pr[2], pr[3]]]) {
         const can = !!poseMoveFor(j.id, ruch);
-        h += `<div class="mvr">${mvIcon(j.id, ruch)}<div class="mvc"><b class="mvn">${esc(ruch)}</b><div class="mvb"><button class="chip mvp" data-mvj="${j.id}|${esc(ruch)}|" title="${can ? 'Pokaż ruch na modelu (jednorazowo)' : 'Pokaż mięśnie wykonujące ruch'}">${can ? '▶ Włącz' : '◎ Pokaż mięśnie'}</button>${can ? `<button class="chip mvp mvlp" data-mvl="${j.id}|${esc(ruch)}" title="Powtarzaj ruch w pętli (kliknij ponownie = stop)">🔁 Pętla</button>` : ''}</div>${romHTML(j.id, ruch)}</div><div class="mvm">${mus.map((k) => (isG(k) ? gchip(k) : `<span class="small">${esc(k)}</span>`)).join('')}</div></div>`;
+        h += `<div class="mvr">${mvIcon(j.id, ruch)}<div class="mvc"><b class="mvn">${esc(ruch)}</b><div class="mvb"><button class="chip mvp" data-mvj="${j.id}|${esc(ruch)}|" title="${can ? 'Pokaż ruch na modelu (jednorazowo)' : 'Pokaż mięśnie wykonujące ruch'}">${can ? '▶ Włącz' : '◎ Pokaż mięśnie'}</button>${can ? `<button class="chip mvp mvlp" data-mvl="${j.id}|${esc(ruch)}" title="Powtarzaj ruch w pętli (kliknij ponownie = stop)">🔁 Pętla</button><button class="chip mvp mvbk" data-mvbk="${j.id}|${esc(ruch)}" title="Cofnij ten ruch do pozycji wyjściowej (reszta pozy bez zmian)">↩ Wróć</button>` : ''}</div>${romHTML(j.id, ruch)}</div><div class="mvm">${mus.map((k) => (isG(k) ? gchip(k) : `<span class="small">${esc(k)}</span>`)).join('')}</div></div>`;
       }
       h += '</div>';
     }
@@ -1322,20 +1334,18 @@ function setRuchy(rv) { ruchyRv = rv || ''; setPanel('ruchy', ruchyRv + movesCat
 async function moveShow(jid, ruch, gk, opts = {}) {
   const j = JMAP.get(jid), pr = j && j.pairs.find((p) => p[0] === ruch || p[2] === ruch); if (!pr) return;
   const first = pr[0] === ruch, ag = (first ? pr[1] : pr[3]).filter(isG), dof = poseMoveFor(jid, ruch);
-  if (dof && gk && G[gk]) { poseDemo(jid, ruch, gk); return; }
-  const legMv = !!dof && legPose(dof);
-  if (legMv) S.regs.add('podudzie'); else if (ag.some((k) => UPPER.includes(G[k].region)) && !S.regs.has('all') && !UPPER.some((u) => S.regs.has(u))) S.regs.add('all'); // pokaż kończynę górną tylko, gdy żadna jej część nie jest wybrana
+  if (dof) { await moveRun(dof, `${ruch} — ${j.pl}`, opts); return; } // ▶ Włącz / 🔁 Pętla / chip z Karty: tylko ruch, widoczność NIEZMIENNA
+  /* ◎ Pokaż mięśnie (ruch bez animacji): jawna prośba o pokazanie mięśni tego ruchu */
+  if (ag.some((k) => UPPER.includes(G[k].region)) && !S.regs.has('all') && !UPPER.some((u) => S.regs.has(u))) S.regs.add('all'); // pokaż kończynę górną tylko, gdy żadna jej część nie jest wybrana
   syncRegions();
   S.layers.muscles = true; S.layers.bones = true; $('#lMus').checked = true; $('#lBones').checked = true;
-  const regs = new Set(ag.map((k) => G[k].region)); if (legMv) regs.add('podudzie');
+  const regs = new Set(ag.map((k) => G[k].region));
   if (regs.has('tulow') || regs.has('bark') || regs.has('podudzie')) { S.layers.ctx = true; $('#lCtx').checked = true; }
   if (regs.has('glowa')) { S.layers.skull = true; $('#lSkull').checked = true; }
   if (window.innerWidth < 820) closeDrawer();
   toast(`${ruch} — ${j.pl}`);
   await Promise.all([regs.has('tulow') || regs.has('podudzie') ? ensureTrunk() : null, regs.has('podudzie') ? ensureLeg() : null, regs.has('glowa') ? ensureAxial() : null]);
-  const hasSel = !!(dof && ((S.multiMode && S.multi.size) || (S.sel && (S.sel.t === 'grp' || S.sel.t === 'part'))));
-  if (ag.length && !hasSel) setMulti(ag.map((k) => [k, 0]), !dof); else if (hasSel) toast(`${ruch} — zaznaczone mięśnie zostają`);
-  if (dof) { showPanel('poza'); renderPose(); if (!opts.noAnim) animMove(dof); apply(); }
+  if (ag.length) setMulti(ag.map((k) => [k, 0]), true);
 }
 /* pętla ruchu: tło ↔ cel, aż do zatrzymania (ponowne kliknięcie, suwak, poza, reset lub inny ruch) */
 let loopId = 0, loopOn = null;
