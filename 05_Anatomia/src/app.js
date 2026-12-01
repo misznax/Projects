@@ -112,7 +112,7 @@ for (const k of Object.keys(G)) {
 const LAYERS0 = () => ({ bones: true, muscles: true, ctx: false, other: false, att: false, joints: false, cap: false, skull: false, lig: false, nerv: false, vess: false });
 const S = {
   regs: new Set(['all']), tab: 'mus', layers: LAYERS0(), side: 'b', vname: 'front',
-  hidden: new Set(), ghosted: new Set(), focused: new Set(), hiddenB: new Set(), undo: [], redo: [], hov: null, sel: null, // {t:'grp'|'part'|'bone'|'lm'|'joint', id, side?}
+  hidden: new Set(), ghosted: new Set(), focused: new Set(), hiddenB: new Set(), undo: [], redo: [], autoCam: (() => { try { return localStorage.getItem('anatomia.autocam') === '1'; } catch (e) { return false; } })(), hov: null, sel: null, // {t:'grp'|'part'|'bone'|'lm'|'joint', id, side?}
   multiMode: false, multi: new Map(), // klucz grupy -> indeks koloru
   ghostBg: true, showPins: false, muscleOpacity: 1, axial: false, trunk: false, leg: false, ana: null,
 };
@@ -434,18 +434,18 @@ function flyTo(target, dist, dir, ms = 700) {
   anim = { from, to, t0: performance.now(), ms };
 }
 const _sph = new THREE.Spherical(), _off = new THREE.Vector3();
-function orbitBy(dth, dph, ms = 320) { // obrót kamery wokół celu (sferycznie); kolejne stuknięcia sumują się
+function orbitBy(dth, dph, ms = 320, lin = false) { // obrót kamery wokół celu (sferycznie); kolejne kroki sumują się niezależnie od liczby klatek
   _off.copy(camera.position).sub(controls.target); _sph.setFromVector3(_off);
-  const o = anim && anim.orb ? anim : null, pt = o ? o.th1 - o.thC : 0, pp = o ? o.ph1 - o.phC : 0;
-  anim = { orb: true, tgt: controls.target.clone(), r: _sph.radius, th0: _sph.theta, ph0: _sph.phi, th1: _sph.theta + pt + dth, ph1: THREE.MathUtils.clamp(_sph.phi + pp + dph, 0.05, Math.PI - 0.05), thC: _sph.theta, phC: _sph.phi, t0: performance.now(), ms };
+  const o = anim && anim.orb ? anim : null, th1 = (o ? o.th1 : _sph.theta) + dth, ph1 = THREE.MathUtils.clamp((o ? o.ph1 : _sph.phi) + dph, 0.05, Math.PI - 0.05);
+  const th0 = _sph.theta + 2 * Math.PI * Math.round((th1 - _sph.theta) / (2 * Math.PI)); // ta sama gałąź kąta co cel
+  anim = { orb: true, tgt: controls.target.clone(), r: _sph.radius, th0, ph0: _sph.phi, th1, ph1, t0: performance.now(), ms, lin };
   dirty();
 }
 function stepAnim(now) {
   if (!anim) return;
   if (anim.orb) {
-    const a = anim, k = Math.min(1, (now - a.t0) / a.ms), e = 1 - Math.pow(1 - k, 3);
-    a.thC = a.th0 + (a.th1 - a.th0) * e; a.phC = a.ph0 + (a.ph1 - a.ph0) * e;
-    _sph.set(a.r, a.phC, a.thC); camera.position.copy(a.tgt).add(_off.setFromSpherical(_sph));
+    const a = anim, k = Math.max(0, Math.min(1, (now - a.t0) / a.ms)), e = a.lin ? k : 1 - Math.pow(1 - k, 3);
+    _sph.set(a.r, a.ph0 + (a.ph1 - a.ph0) * e, a.th0 + (a.th1 - a.th0) * e); camera.position.copy(a.tgt).add(_off.setFromSpherical(_sph));
     if (k >= 1) anim = null; dirty(); return;
   }
   let k = Math.min(1, (now - anim.t0) / anim.ms); const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
@@ -482,6 +482,21 @@ const animPose = (tg, ms = 900) => { stopLoop(); POSE.animateTo(poseTarget(tg), 
 /* ---------- wybór ---------- */
 const selSide = (sel) => (sel && sel.side) || defSide();
 const grpOf = (sel) => (sel.t === 'grp' ? sel.id : MUS.get(sel.id).grp);
+/* kamera rusza się TYLKO na życzenie: przycisk 🎯, joystick, reset; automatyczne kadrowanie przy wyborze jest opcją (domyślnie wyłączoną) */
+function flySel(sel) {
+  const sd = selSide(sel);
+  if (sel.t === 'grp') { const g = G[sel.id]; focusObjects([...g.ids.map((i) => O('mus', i, sd)), ...(patchesByGrp.get(sel.id) || []).map((p) => O('patch', p.id, sd))]); }
+  else if (sel.t === 'part') focusObjects([O('mus', sel.id, sd)]);
+  else if (sel.t === 'bone') focusObjects([O('bone', sel.id, sd)]);
+  else if (sel.t === 'str') focusObjects([O('str', sel.id, sd)], null, 0.1);
+  else if (sel.t === 'lm') { const p = lmPos(sel.id, sd); if (p) flyTo(p, 0.11); }
+  else if (sel.t === 'joint') { const j = JMAP.get(sel.id); const ms = (SIDE[j.mid ? 'r' : sd].mk.get(j.id) || []); { const bb = boxOf(ms); if (!bb.isEmpty()) { const r = bb.getSize(new THREE.Vector3()).length() / 2; flyTo(bb.getCenter(new THREE.Vector3()), Math.max(fitDist(r) * 1.9, 0.19)); } } }
+}
+function fitView() { // dopasuj do wyboru, zachowując bieżący kąt widzenia
+  if (S.sel) { flySel(S.sel); return; }
+  if (S.multi.size) { focusObjects([...S.multi.keys()].flatMap((k) => G[k].ids.map((i) => O('mus', i, defSide()))), null, 0.16); return; }
+  focusObjects(regsBox(), null, 0.12);
+}
 function select(sel, opts = {}) {
   if (S.multiMode && sel && (sel.t === 'grp' || sel.t === 'part')) { toggleMulti(grpOf(sel), undefined, opts); return; }
   if (S.multiMode && sel) exitMulti(true);
@@ -495,13 +510,7 @@ function select(sel, opts = {}) {
   apply(); renderInfo(); markList();
   if (!sel) return;
   if (opts.noFly) return;
-  const sd = selSide(sel);
-  if (sel.t === 'grp') { const g = G[sel.id]; focusObjects([...g.ids.map((i) => O('mus', i, sd)), ...(patchesByGrp.get(sel.id) || []).map((p) => O('patch', p.id, sd))]); }
-  else if (sel.t === 'part') focusObjects([O('mus', sel.id, sd)]);
-  else if (sel.t === 'bone') focusObjects([O('bone', sel.id, sd)]);
-  else if (sel.t === 'str') focusObjects([O('str', sel.id, sd)], null, 0.1);
-  else if (sel.t === 'lm') { const p = lmPos(sel.id, sd); if (p) flyTo(p, 0.11); }
-  else if (sel.t === 'joint') { const j = JMAP.get(sel.id); const ms = (SIDE[j.mid ? 'r' : sd].mk.get(j.id) || []); { const bb = boxOf(ms); if (!bb.isEmpty()) { const r = bb.getSize(new THREE.Vector3()).length() / 2; flyTo(bb.getCenter(new THREE.Vector3()), Math.max(fitDist(r) * 1.9, 0.19)); } } }
+  if (S.autoCam) flySel(sel);
   if (window.innerWidth < 820) closeDrawer();
 }
 /* wielokrotny wybór mięśni */
@@ -518,12 +527,12 @@ function exitMulti(silent) {
 }
 function toggleMulti(k, idx, opts = {}) {
   enterMulti();
-  if (S.multi.has(k)) S.multi.delete(k); else { S.multi.set(k, idx ?? nextIdx()); if (!opts.noFly && S.multi.size === 1) focusObjects([...G[k].ids.map((i) => O('mus', i, defSide()))]); }
+  if (S.multi.has(k)) S.multi.delete(k); else { S.multi.set(k, idx ?? nextIdx()); if (!opts.noFly && S.autoCam && S.multi.size === 1) focusObjects([...G[k].ids.map((i) => O('mus', i, defSide()))]); }
   apply(); renderInfo(); markList();
 }
 function setMulti(entries, fly = true) { // entries: [[klucz, indeks]]
   enterMulti(); S.multi = new Map(entries); apply(); renderInfo(); markList();
-  if (fly) focusObjects([...S.multi.keys()].flatMap((k) => G[k].ids.map((i) => O('mus', i, defSide()))), null, 0.16);
+  if (fly && S.autoCam) focusObjects([...S.multi.keys()].flatMap((k) => G[k].ids.map((i) => O('mus', i, defSide()))), null, 0.16);
 }
 
 /* ---------- picking ---------- */
@@ -1017,7 +1026,7 @@ infoEl.addEventListener('click', (e) => {
   const t = e.target;
   const at = t.closest('[data-at]'); if (at && S.ana) { S.ana.tab = at.dataset.at; S.ana.focus = null; S.ana.cause = null; apply(); renderAna(); anaFly(); return; }
   const ac = t.closest('[data-ac]'); if (ac && S.ana) { const i = +ac.dataset.ac; S.ana.cause = S.ana.cause === i ? null : i; S.ana.focus = null; apply(); renderAna(true); anaFly(); return; }
-  const ak = t.closest('[data-ak]'); if (ak && S.ana) { S.ana.focus = ak.dataset.ak; apply(); renderAna(true); const o = G[ak.dataset.ak].ids.map((i) => O('mus', i, defSide())); focusObjects(o, null, 0.14); return; }
+  const ak = t.closest('[data-ak]'); if (ak && S.ana) { S.ana.focus = ak.dataset.ak; apply(); renderAna(true); const o = G[ak.dataset.ak].ids.map((i) => O('mus', i, defSide())); if (S.autoCam) focusObjects(o, null, 0.14); return; }
   const ai = t.closest('[data-ai]'); if (ai) { select({ t: 'grp', id: ai.dataset.ai }); return; }
   if (t.closest('#anaClose')) { closeAna(); return; }
   if (t.closest('#anaNew')) { openAna(S.ana ? S.ana.q : ''); return; }
@@ -1340,7 +1349,7 @@ function anaFly() {
   const ac = anaColors(), ap = anaParts(); if (!ac || !S.ana) return; const list = [];
   for (const SD of activeSides()) for (const k of ac.keys()) { const pr = ap.get(k); for (const i of G[k].ids) { const o = SD.mus.get(i); if (o && (!pr || pr.test(MUS.get(i).en))) list.push(o); } }
   const dir = new THREE.Vector3(...DIRS[{ przod: 'front', tyl: 'back', bok: 'lat' }[S.ana.res.widok] || 'back']); if (S.side === 'l' && dir.x) dir.x *= -1;
-  focusObjects(list, dir, 0.2);
+  if (S.autoCam) focusObjects(list, dir, 0.2);
 }
 const LAB = (p) => (p >= 40 ? 'bardzo prawdopodobne' : p >= 22 ? 'prawdopodobne' : 'możliwe');
 function renderAna(keep) {
@@ -1447,7 +1456,7 @@ function regionsApply(fit) { // po zmianie S.regs: warstwy, wczytanie danych, li
   if (S.regs.has('glowa')) { S.layers.skull = true; $('#lSkull').checked = true; }
   if (S.regs.has('tulow') || S.regs.has('podudzie')) { S.layers.ctx = true; $('#lCtx').checked = true; }
   syncRegions(); renderList(); apply();
-  return Promise.all([...S.regs].map((r) => REG_LAZY[r] && REG_LAZY[r]())).then(() => { apply(); if (fit && S.box) viewRegion(S.vname || 'front'); });
+  return Promise.all([...S.regs].map((r) => REG_LAZY[r] && REG_LAZY[r]())).then(() => { apply(); if (fit && S.box && S.autoCam) viewRegion(S.vname || 'front'); });
 }
 function toggleRegion(r) { // kliknięcie regionu dodaje/odejmuje go od wyboru; „Cała kończyna” zawiera bark…dłoń
   const R = S.regs, had = R.has(r);
@@ -1467,12 +1476,13 @@ bindChk('lOther', (v) => (S.layers.other = v)); bindChk('lAtt', (v) => (S.layers
 bindChk('lLig', (v) => { S.layers.lig = v; if (v) ensureStruct('lig'); }); bindChk('lNerv', (v) => { S.layers.nerv = v; if (v) ensureStruct('nerv'); }); bindChk('lVess', (v) => { S.layers.vess = v; if (v) ensureStruct('vess'); });
 bindChk('lJoints', (v) => (S.layers.joints = v)); bindChk('lCap', (v) => (S.layers.cap = v));
 $('#lSkull').addEventListener('change', (e) => { S.layers.skull = e.target.checked; if (S.layers.skull) ensureAxial(); apply(); });
+$('#lAutoCam').checked = S.autoCam; $('#lAutoCam').addEventListener('change', (e) => { S.autoCam = e.target.checked; try { localStorage.setItem('anatomia.autocam', S.autoCam ? '1' : '0'); } catch (x) {} dirty(); });
 $('#opa').addEventListener('input', (e) => { S.muscleOpacity = +e.target.value; apply(); });
 function setSide(v) {
   S.side = v; try { localStorage.setItem('anatomia.side2', v); } catch (e) {}
   $$('#sides button').forEach((b) => b.classList.toggle('on', b.dataset.s === v));
   if (S.sel && S.sel.side) S.sel = { ...S.sel, side: v === 'b' ? S.sel.side : v };
-  apply(); renderInfo(); if (S.box) viewRegion('front');
+  apply(); renderInfo(); if (S.box && S.autoCam) viewRegion('front');
 }
 $$('#sides button').forEach((b) => b.classList.toggle('on', b.dataset.s === S.side));
 $('#sides').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setSide(b.dataset.s); });
@@ -1480,6 +1490,7 @@ $('#multiBtn').addEventListener('click', () => { if (S.multiMode) exitMulti(); e
 $('#views').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b || b.closest('#joy') || b.id === 'panelBtn' || b.id === 'multiBtn' || b.id === 'anaBtn' || b.id === 'bodyBtn') return;
   const v = b.dataset.v;
+  if (v === 'fit') { fitView(); return; }
   if (v === 'rot') { controls.autoRotate = !controls.autoRotate; b.classList.toggle('on', controls.autoRotate); dirty(); return; }
   if (v === 'reset') {
     exitMulti(true); S.ana = null; clearVis(); S.sel = null; S.layers = LAYERS0(); S.muscleOpacity = 1; S.ghostBg = true; S.regs = new Set(['all']); syncRegions();
@@ -1490,22 +1501,16 @@ $('#views').addEventListener('click', (e) => {
 });
 /* ---------- joystick widoku: 4 strzałki (stuknięcie = krok, przytrzymanie = płynny obrót), środek = przód ---------- */
 const JOY = { right: [-1, 0], left: [1, 0], up: [0, 1], down: [0, -1] }; // kierunek ruchu modelu, jak przy przeciąganiu myszą
-let joyHold = null, joyPress = null;
-function joyLoop(now) {
-  if (!joyHold) return; const dt = Math.min(0.12, (now - joyHold.last) / 1000); joyHold.last = now; anim = null;
-  _off.copy(camera.position).sub(controls.target); _sph.setFromVector3(_off);
-  _sph.theta += joyHold.d[0] * dt * 2.1; _sph.phi = THREE.MathUtils.clamp(_sph.phi + joyHold.d[1] * dt * 1.6, 0.05, Math.PI - 0.05);
-  camera.position.copy(controls.target).add(_off.setFromSpherical(_sph)); dirty(); requestAnimationFrame(joyLoop);
-}
-const joyEl = $('#joy');
-joyEl.addEventListener('pointerdown', (e) => {
-  const b = e.target.closest('button[data-j]'); if (!b || b.dataset.j === 'front') return; e.preventDefault();
-  try { b.setPointerCapture(e.pointerId); } catch (x) {}
-  const st = { d: JOY[b.dataset.j], hold: false }; st.timer = setTimeout(() => { st.hold = true; joyHold = { d: st.d, last: performance.now() }; requestAnimationFrame(joyLoop); }, 230); joyPress = st;
+const joyEl = $('#joy'); let joyTimer = null;
+const joyStep = (d, ms = 260, lin = false) => orbitBy(d[0] * Math.PI / 4, d[1] * Math.PI / 6, ms, lin);
+const joyStop = () => { clearTimeout(joyTimer); clearInterval(joyTimer); joyTimer = null; };
+joyEl.addEventListener('pointerdown', (e) => { // każde naciśnięcie = od razu pełny krok; przytrzymanie = powtarzanie kroków
+  const b = e.target.closest('button[data-j]'); if (!b || b.dataset.j === 'front' || e.button > 0) return; e.preventDefault(); joyStop();
+  const d = JOY[b.dataset.j]; try { b.setPointerCapture(e.pointerId); } catch (x) {}
+  joyStep(d); joyTimer = setTimeout(() => { joyTimer = setInterval(() => joyStep(d, 240, true), 240); }, 420);
 });
-const joyEnd = () => { const st = joyPress; if (!st) return; joyPress = null; clearTimeout(st.timer); if (st.hold) joyHold = null; else orbitBy(st.d[0] * Math.PI / 4, st.d[1] * Math.PI / 6); };
-joyEl.addEventListener('pointerup', joyEnd); joyEl.addEventListener('pointercancel', joyEnd);
-joyEl.addEventListener('click', (e) => { const b = e.target.closest('button[data-j="front"]'); if (b) viewRegion('front'); });
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) joyEl.addEventListener(ev, joyStop);
+joyEl.addEventListener('click', (e) => { const b = e.target.closest('button[data-j]'); if (!b) return; if (b.dataset.j === 'front') viewRegion('front'); else if (e.detail === 0) joyStep(JOY[b.dataset.j]); }); // detail 0 = klawiatura
 /* ---------- szybkie przyciski na ekranie: układy + Cofnij / Ponów / Pokaż wszystkie mięśnie ---------- */
 const QSYS = [['muscles', 'Mięśnie', 'lMus', '#c0504d'], ['bones', 'Kości', 'lBones', '#e9e0c9'], ['joints', 'Stawy', 'lJoints', '#4da3ff'], ['lig', 'Więzadła', 'lLig', STRCSS.lig], ['nerv', 'Nerwy', 'lNerv', STRCSS.nerv], ['vess', 'Naczynia', 'lVess', STRCSS.art], ['ctx', 'Żebra', 'lCtx', '#cfc7b4'], ['skull', 'Czaszka', 'lSkull', '#f2ecd9']];
 $('#qsys').innerHTML = QSYS.map(([k, n, , c]) => `<button data-q="${k}" title="Pokaż / ukryj: ${n}"><i style="background:${c}"></i>${n}</button>`).join('');
@@ -1635,7 +1640,7 @@ new ResizeObserver(resize).observe(canvas.parentElement); resize();
 let zoomNow = 1;
 function applyShift() {
   const w = canvas.parentElement.clientWidth, h = canvas.parentElement.clientHeight, mobile = window.innerWidth < 820;
-  const tx = mobile ? 0 : (panelInset.r - panelInset.l) / 2, ty = mobile ? panelInset.b / 2 : 0;
+  const tx = mobile || !S.autoCam ? 0 : (panelInset.r - panelInset.l) / 2, ty = mobile ? panelInset.b / 2 : 0;
   const tz = mobile ? Math.max(0.55, Math.min(1, (h - panelInset.b) / h)) : 1; // na telefonie panel dolny zasłania połowę ekranu: oddal model, by mieścił się w wolnej części
   if (Math.abs(shiftX - tx) < 0.5 && Math.abs(shiftY - ty) < 0.5 && Math.abs(zoomNow - tz) < 0.004) { if (shiftX === tx && shiftY === ty && zoomNow === tz) return; shiftX = tx; shiftY = ty; zoomNow = tz; }
   else { shiftX += (tx - shiftX) * 0.16; shiftY += (ty - shiftY) * 0.16; zoomNow += (tz - zoomNow) * 0.16; }

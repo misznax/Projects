@@ -6,6 +6,10 @@ Interaktywny model 3D **kończyny górnej, głowy i szyi, tułowia, miednicy, ud
 - Technologia: three.js (WebGL) + three-mesh-bvh; jeden `index.html` + pliki GLB i dane pozy (`public/`).
 - Dane: `data/data.json` (nazwy, opisy, przyczepy, pozycje punktów).
 
+## v0.16
+- **Kamera rusza się tylko na Twoje polecenie**: wybór regionu, mięśnia, kości, struktury, wielu mięśni i analiza objawów nie zmieniają już widoku (także po doczytaniu danych regionu). Widok zmieniają wyłącznie: joystick, 🎯 „Dopasuj widok do zaznaczenia” (zachowuje kąt), ↺ reset, dwuklik na modelu i ręczne obracanie. Opcjonalnie: ☰ → „Kamera sama dopasowuje się do wyboru” (domyślnie wyłączone, zapamiętywane). Model nie przesuwa się też po otwarciu paneli (na komputerze).
+- **Joystick**: każde naciśnięcie strzałki = od razu pełny krok (45° / 30°), przytrzymanie = powtarzanie kroków; działa też z klawiatury (Enter/Spacja).
+
 ## v0.15
 - **Joystick widoku**: okrągły przycisk z 4 strzałkami (stuknięcie = obrót o 45° / pochylenie o 30°, przytrzymanie = płynny obrót), środek = widok z przodu. Zastąpił napis „Przód” i przyciski ◀ ▶ ▲.
 - **Układy na ekranie**: pasek chipów pod widokami (Mięśnie, Kości, Stawy, Więzadła, Nerwy, Naczynia, Żebra, Czaszka) — włącza/wyłącza warstwę jednym kliknięciem, bez panelu.
