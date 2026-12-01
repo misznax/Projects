@@ -150,7 +150,7 @@ dialog a{color:var(--acc)}
   <details class="man" id="manual">
     <summary>Wklej transkrypt ręcznie (gdy film nie ma napisów albo pobranie zawiodło)</summary>
     <textarea id="mtxt" placeholder="Wklej tu treść transkrypcji…" aria-label="Transkrypt do streszczenia"></textarea>
-    <div class="row"><button class="btn pri sm" id="mgo" type="button">Streszcz ten tekst</button><p class="note">YouTube: pod filmem „…więcej” → „Pokaż transkrypcję” → zaznacz i skopiuj.</p></div>
+    <div class="row"><div class="seg" id="mmode" role="group" aria-label="Tryb streszczenia"><button type="button" data-m="mini" aria-pressed="true">Mini</button><button type="button" data-m="barwny" aria-pressed="false">Barwny</button></div><button class="btn pri sm" id="mgo" type="button">Streszcz ten tekst</button><p class="note" id="mnote"></p><p class="note">YouTube: pod filmem „…więcej” → „Pokaż transkrypcję” → zaznacz i skopiuj.</p></div>
   </details>
 
   <footer>Esencja <span id="verF"></span> · Michał Rzekiecki</footer>
@@ -202,7 +202,7 @@ dialog a{color:var(--acc)}
 <script>
 (()=>{
 'use strict';
-const VER='v0.06', MAIL='kontakt@smialo.org', LS='esencja.v1';
+const VER='v0.07', MAIL='kontakt@smialo.org', LS='esencja.v1';
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 
 /*LOGIC-START*/
@@ -623,10 +623,11 @@ async function genMini(tok,manualText){
 }
 async function genBarwny(tok){
   if(!R.mini)return;
-  if(!R.src&&R.id[0]==='m'){setMsg('Dla ręcznego tekstu wklej transkrypt ponownie, żeby wygenerować Barwny.','err');$('#manual').open=true;return}
+  const mt=$('#mtxt').value;
+  if(!R.src&&R.id[0]==='m'&&'m'+hash(mt)!==R.id){setMsg('Do wersji Barwny potrzebny jest oryginalny tekst: wklej go ponownie w polu poniżej i wybierz Barwny.','err');$('#manual').open=true;return}
   R.busy=true;
   try{
-    await buildSource(tok);
+    await buildSource(tok,R.id[0]==='m'?mt:undefined);
     if(tok!==R.token)return;
     setMsg('Barwny — dopisuję wartości, których brakuje w Mini…','',true);
     const r=await ask(P_BARW(R.src,R.mini),{signal:R.abort.signal,cache:!R.force,onText:({text})=>{if(tok!==R.token)return;R.barwny=text;if(R.mode==='barwny')renderSum(text,true)}});
@@ -641,19 +642,21 @@ async function genBarwny(tok){
 async function run(input,opts){
   opts=opts||{};
   const id=opts.manual?'m'+hash(opts.manual):ytId(input,true);
+  const want=opts.mode||S.set.mode||'mini';
   if(!id){setMsg('To nie wygląda na link YouTube. Wklej adres z paska przeglądarki.','err');return}
   if(R.abort){try{R.abort.abort()}catch(e){}}
   const tok=++R.token;R.abort=new AbortController();
   TTS.hardStop();
   Object.assign(R,{id,src:'',mini:'',barwny:'',meta:'',busy:false,force:!!opts.force,mode:'mini'});
+  if(opts.mode){S.set.mode=opts.mode;save()}
   if(!opts.manual)$url.value='https://www.youtube.com/watch?v='+id;
   $out.hidden=false;$meta.textContent='';
   const c=S.cache[id];
-  if(c&&c.mini&&!opts.force){openCached(id);return}
+  if(c&&c.mini&&!opts.force&&(want!=='barwny'||c.barwny)){openCached(id);return}
   renderSum('',false);showMode();
   try{
     await genMini(tok,opts.manual);
-    if(tok===R.token&&R.mini&&S.set.mode==='barwny')await setMode('barwny',false);
+    if(tok===R.token&&R.mini&&want==='barwny')await setMode('barwny',false);
   }catch(e){
     if(tok!==R.token||(e&&(e.code==='stale'||e.code==='cancelled'||e.name==='AbortError')))return;
     R.busy=false;
@@ -701,7 +704,7 @@ document.addEventListener('paste',e=>{
   if(editable(e.target))return;
   const t=(e.clipboardData&&e.clipboardData.getData('text'))||'';
   if(ytId(t,false)){e.preventDefault();$url.value=t.trim();run(t)}
-  else if(cleanManual(t).length>=400){e.preventDefault();run('',{manual:t})}
+  else if(cleanManual(t).length>=400){e.preventDefault();offerManual(t)}
 });
 let lastAuto=null;
 async function tryClipboard(){
@@ -710,11 +713,18 @@ async function tryClipboard(){
     const t=await navigator.clipboard.readText();
     const id=ytId(t,false);
     if(id&&id!==lastAuto&&id!==R.id){lastAuto=id;$url.value=t.trim();run(t)}
-    else if(!id&&$('#manual').open&&!R.busy&&cleanManual(t).length>=400&&hash(t)!==lastAuto){lastAuto=hash(t);run('',{manual:t})}
+    else if(!id&&$('#manual').open&&!R.busy&&cleanManual(t).length>=400&&hash(t)!==lastAuto){lastAuto=hash(t);offerManual(t)}
   }catch(e){}
 }
 window.addEventListener('focus',tryClipboard);
-$('#mgo').onclick=()=>{const t=$('#mtxt').value;if(cleanManual(t).length<80){setMsg('Wklejony tekst jest za krótki.','err');return}run('',{manual:t})};
+$('#mgo').onclick=()=>{const t=$('#mtxt').value;if(cleanManual(t).length<80){setMsg('Wklejony tekst jest za krótki.','err');return}run('',{manual:t,mode:($('#mmode [aria-pressed=true]')||{dataset:{m:'mini'}}).dataset.m})};
+$$('#mmode button').forEach(b=>b.onclick=()=>$$('#mmode button').forEach(x=>x.setAttribute('aria-pressed',x===b)));
+function offerManual(t){
+  $('#mtxt').value=t;$('#manual').open=true;
+  $$('#mmode button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.m===(S.set.mode||'mini')));
+  $('#mnote').textContent='Transkrypt wklejony. Wybierz Mini albo Barwny i kliknij „Streszcz ten tekst”.';
+  $('#manual').scrollIntoView({block:'center'});
+}
 $$('#modeSeg button').forEach(b=>b.onclick=()=>{b.blur();setMode(b.dataset.m)});
 $('#redo').onclick=e=>{e.currentTarget.blur();if(!R.id||R.id[0]==='m'){setMsg('Dla ręcznego tekstu wklej transkrypt ponownie.','err');return}run(R.id,{force:true})};
 $('#cpy').onclick=async e=>{
