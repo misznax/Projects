@@ -1,4 +1,4 @@
-# Creative Studio Social · v0.28
+# Creative Studio Social · v0.29
 
 Studio treści na social media w przeglądarce: marka → grafiki (karuzele) → wideo (rolki 9:16) → audio → publikacja na Instagram, YouTube Shorts, TikTok i Facebook Reels.
 Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projects.michus.workers.dev/06/
@@ -44,6 +44,10 @@ Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projec
 
 1. Analiza w przeglądarce (canvas, bez kluczy): poświaty (kolor i pozycja), pasek postępu, stopka, bloki tekstu, zdjęcie, akcenty → „DNA” układu, które steruje wszystkimi szablonami.
 2. Wzorzec domyślny: karuzela „Po kontuzji” (v4). Własny materiał (obrazy lub wideo rolki) nadpisuje DNA w projekcie; rodzaje slajdów są rozpoznawane zgrubnie.
+
+## Zmiany v0.29 (naprawa „Zapisz i sprawdź” w kreatorze Drive)
+1. Przyczyna „nic się nie dzieje”: okno ustawień jest długie, wynik sprawdzenia pokazywał się w ramce na samej górze, a pole adresu i przycisk są na dole. Teraz wynik jest też tuż pod polem adresu (kroku 5), okno przewija się do niego, a przyciski „Zapisz i sprawdź / Zamknij” są przyklejone do dołu okna. Każdy wynik daje też komunikat (toast).
+2. Częsta prawdziwa przyczyna: hasło wpisane w skrypcie pochodzi z przeglądarki, w której kliknięto „Kopiuj kod”; w innej przeglądarce lub komputerze hasło jest inne i skrypt odpowiada „token”. Studio mówi to wprost („Hasło w skrypcie jest inne niż w tej przeglądarce”) i otwiera blok „🔑 Przejmij hasło ze skryptu”: wklejasz cały kod ze skryptu (Ctrl+A, Ctrl+C w edytorze), aplikacja wyciąga linię `const TOKEN` i sprawdza połączenie. Bez nowego wdrożenia.
 
 ## Zmiany v0.28 (czytelny kreator Drive, uporządkowany terminal)
 1. ☁ Ustawienia Drive jako kreator: TL;DR na górze, kolorowy status (⛔ niepołączony / ⏳ sprawdzam / ✅ połączono, wersja skryptu), 5 ponumerowanych kroków z ikonami, pogrubieniami i klawiszami (Ctrl+A, Delete, Ctrl+V, Ctrl+S), klikalny link do script.google.com i tabela „🛟 Coś nie działa?” z typowymi komunikatami.
