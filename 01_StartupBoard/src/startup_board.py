@@ -46,7 +46,7 @@ from PySide6.QtCore import QDate, QDateTime, QDir, QFile, QTime
 from PySide6.QtWidgets import QDateEdit, QTimeEdit, QToolTip
 
 APP_NAME = "Startup Board"
-APP_VERSION = "v1.44"  # zmieniać tylko na polecenie autora
+APP_VERSION = "v1.45"  # zmieniać tylko na polecenie autora
 APP_AUTHOR = "Michał Rzekiecki"
 APP_CONTACT = "kontakt@smialo.org"
 
@@ -535,6 +535,8 @@ DATE_RE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\b
 MARK_RE = re.compile(r"\b(?:TODO|FIXME|NOTE|UWAGA|WAŻNE|PILNE|BŁĄD|ZADANIE)\b")
 HEAD_MD_RE = re.compile(r"^[ \t]{0,3}(#{1,6})[ \t]+\S")                          # ### Temat
 HEAD_NUM_RE = re.compile(r"^[ \t]{0,3}(\d{1,3}(?:\.\d{1,3})*)[.)][ \t]+[^\s.,;][^\n]{0,70}$")  # 1. Początek, 2.1. Temat
+HEAD_PCT_RE = re.compile(r"^[ \t]{0,3}%")                                          # % uwaga / notatka (początek linii)
+HEAD_COLOR_KEYS = ("kw", "cls", "func", "const", "attr", "link")                 # kolor poziomu: #, ##, ###, ...
 HEAD_SCALE_MD = (1.4, 1.28, 1.18, 1.1, 1.06, 1.04)   # # ... ###### : lekko większe, nie krzykliwe
 HEAD_SCALE_NUM = (1.2, 1.12, 1.07)                    # 1. / 1.1. / 1.1.1.
 
@@ -606,22 +608,37 @@ class Highlighter(QSyntaxHighlighter):
 
     def _heading(self, text: str):
         """Nagłówek zwykłego tekstu (### Temat, 1. Początek): pogrubiony i lekko powiększony - tylko w widoku, plik bez zmian."""
+        if HEAD_PCT_RE.match(text):  # linia zaczynająca się od % : cała w osobnym kolorze
+            col = _formats()["deco"].foreground()
+            for i in range(len(text)):
+                f = self.format(i)
+                f.setForeground(col)
+                f.setFontItalic(True)
+                self.setFormat(i, 1, f)
+            return
         m = HEAD_MD_RE.match(text)
         if m:
-            k = HEAD_SCALE_MD[len(m.group(1)) - 1]
+            lvl = len(m.group(1)) - 1
+            k = HEAD_SCALE_MD[lvl]
         else:
             m = HEAD_NUM_RE.match(text)
             if not m or text.rstrip()[-1] in ".,;":
                 return
-            k = HEAD_SCALE_NUM[min(m.group(1).count("."), 2)]
+            lvl = min(m.group(1).count("."), 2)
+            k = HEAD_SCALE_NUM[lvl]
         base = self.document().defaultFont().pointSizeF()
         if base <= 0:
             return
         size = round(base * k, 1)
-        for i in range(len(text)):  # zachowaj kolory adresów, dat itd. - zmień tylko wagę i rozmiar
+        fm = _formats()
+        col = fm[HEAD_COLOR_KEYS[lvl]].foreground()  # każdy poziom (#, ##, ###…) w innym kolorze
+        keep = {fm["link"].foreground().color().rgb(), fm["date"].foreground().color().rgb()}  # adresy i daty zostają
+        for i in range(len(text)):
             f = self.format(i)
             f.setFontWeight(QFont.Weight.Bold)
             f.setFontPointSize(size)
+            if f.foreground().color().rgb() not in keep:
+                f.setForeground(col)
             self.setFormat(i, 1, f)
 
     def highlightBlock(self, text: str):
@@ -3137,7 +3154,7 @@ class Canvas(QWidget):
         QApplication.instance().installEventFilter(self)
 
     # --- nakładka (pasek kart w trybie autoukrywania) ---
-    HOT = 14  # px od górnej krawędzi płótna; liczy się też pasek tytułu i menu nad nim (szybki ruch myszy je przeskakuje)
+    HOT = 3  # px od górnej krawędzi płótna (wąsko, by nie zasłaniać nagłówków paneli); liczy się też pasek tytułu i menu nad nim
 
     def set_overlay(self, w: QWidget | None):
         if self.overlay is not None:
@@ -3157,7 +3174,12 @@ class Canvas(QWidget):
         """Czy punkt (globalny) leży przy górnej krawędzi okna: pasek tytułu, menu albo pierwsze HOT px płótna."""
         fg = self.window().frameGeometry()
         top = self.mapToGlobal(QPoint(0, 0)).y()
-        return fg.left() <= g.x() <= fg.right() and fg.top() <= g.y() < top + self.HOT
+        if not (fg.left() <= g.x() <= fg.right() and fg.top() <= g.y() < top + self.HOT):
+            return False
+        sb = getattr(self.window(), "screenbar", None)  # pasek ekranów nie wywołuje paska kart
+        if sb is not None and sb.isVisible() and QRect(sb.mapToGlobal(QPoint(0, 0)), sb.size()).contains(g):
+            return False
+        return True
 
     def _ov_hot(self) -> bool:
         ov = self.overlay
@@ -3166,7 +3188,10 @@ class Canvas(QWidget):
         g = QCursor.pos()
         if self._in_zone(g):
             return True
-        return ov.isVisible() and self.rect().contains(self.mapFromGlobal(g)) and ov.geometry().contains(self.mapFromGlobal(g))
+        if not ov.isVisible():
+            return False
+        w = QApplication.widgetAt(g)  # pasek trzyma się tylko nad własnymi kartami; puste miejsce nie zasłania nagłówków paneli
+        return w is not None and w is not ov and ov.isAncestorOf(w)
 
     def _ov_scan(self):
         ov = self.overlay
@@ -4026,7 +4051,7 @@ class TabStrip(QFrame):
             f"QFrame#tab QToolButton:hover{{color:{u['border_a']};}}")
 
 
-# ---------- przypomnienia: pasek u dołu, alarm, 2xShift, Harmonogram zadań ----------
+# ---------- przypomnienia: pasek u dołu, alarm, 2x lewy Alt, Harmonogram zadań ----------
 
 def parse_reminder(text: str, now: datetime | None = None) -> datetime | None:
     """„skaling jutro 10:00”, „za 30 min”, „o 17” -> termin; None, gdy w tekście nie ma ani daty, ani godziny."""
@@ -4375,7 +4400,7 @@ def bring_window_front(win: QWidget) -> None:
 
 
 class DoubleShiftHook(QObject):
-    """Globalny podwójny Shift (Windows): niski hook klawiatury w osobnym wątku. Zapamiętuje tylko czas stuknięć Shift,
+    """Globalny podwójny lewy Alt (Windows): niski hook klawiatury w osobnym wątku. Zapamiętuje tylko czas stuknięć lewego Alt,
     żadnych znaków. Sygnał `fired` idzie do głównego wątku Qt."""
     fired = Signal()
     GAP = 0.45  # maks. przerwa między stuknięciami
@@ -4414,7 +4439,7 @@ class DoubleShiftHook(QObject):
     def feed(self, vk: int, down: bool, now: float | None = None) -> bool:
         """Logika podwójnego Shift (osobno, żeby dało się ją przetestować). True = wykryto."""
         now = time.monotonic() if now is None else now
-        if vk in (0xA0, 0xA1, 0x10):
+        if vk == 0xA4:  # lewy Alt
             if down:
                 if self._down:  # autopowtarzanie przy przytrzymaniu
                     return False
@@ -4783,7 +4808,7 @@ class MainWindow(QMainWindow):
         self.act_rembar = self._act("Pasek przypomnień u dołu okna", lambda: self.set_rembar(self.act_rembar.isChecked()),
                                     checkable=True)
         self.act_rembar.setChecked(True)
-        self.act_hotkey = self._act("Podwójny Shift: pokaż / schowaj program (Windows)",
+        self.act_hotkey = self._act("Podwójny lewy Alt: pokaż / schowaj program (Windows)",
                                     lambda: self.set_hotkey(self.act_hotkey.isChecked()), checkable=True)
         self.act_hotkey.setChecked(True)
         self.act_hotkey.setEnabled(self.hook.available())
@@ -5685,7 +5710,7 @@ class MainWindow(QMainWindow):
         bring_window_front(self)
 
     def toggle_front(self):
-        """Podwójny Shift: okno nieaktywne / schowane -> na pierwszy plan; aktywne -> chowa (zasobnik albo pasek zadań)."""
+        """Podwójny lewy Alt: okno nieaktywne / schowane -> na pierwszy plan; aktywne -> chowa (zasobnik albo pasek zadań)."""
         if self.isVisible() and not self.isMinimized() and self.isActiveWindow():
             self.hide_window()
         else:
@@ -5698,7 +5723,7 @@ class MainWindow(QMainWindow):
             self.showMinimized()
 
     def set_tray(self, on: bool, save: bool = True):
-        """Ikona w zasobniku systemowym: minimalizacja i 2xShift chowają okno całkiem (bez przycisku na pasku zadań)."""
+        """Ikona w zasobniku systemowym: minimalizacja i 2x lewy Alt chowają okno całkiem (bez przycisku na pasku zadań)."""
         on = bool(on) and QSystemTrayIcon.isSystemTrayAvailable()
         self.tray_on = on
         self.act_tray.setChecked(on)
