@@ -1,0 +1,28 @@
+name: Test zgód (LegalSite)
+# Uruchom ręcznie: GitHub → Actions → „Test zgód (LegalSite)” → Run workflow → podaj adres strony.
+# Wynik JSON jest w podsumowaniu zadania (Summary) – wklej go w aplikacji 08 (Skan → Test zachowania cookies).
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Adres strony (https://...)"
+        required: true
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Playwright
+        run: npm install --no-save --prefix 08_LegalSite_Audit playwright@1 && npx --prefix 08_LegalSite_Audit playwright install --with-deps chromium
+      - name: Test
+        env:
+          TARGET: ${{ inputs.url }}
+        run: |
+          node 08_LegalSite_Audit/tools/consent-test.mjs "$TARGET" | tee result.json
+          { echo '### Wynik testu zgód'; echo '```json'; cat result.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

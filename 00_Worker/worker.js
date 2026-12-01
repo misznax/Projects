@@ -2,6 +2,7 @@
 // Adres -> aplikacja: apps.json (host) albo ścieżka /NN/. API wspólne: /api/transcript, /api/ask, /api/n/* (Notatnik).
 // Dostęp: Cloudflare Access przed Workerem; /api/* dodatkowo sprawdza token Access (zmienna ACCESS_TEAM).
 import APPS from './apps.json';
+import { lsaHandle } from '../08_LegalSite_Audit/api/index.mjs';
 
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
 const b64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
@@ -365,6 +366,7 @@ export default {
     { const pre = url.pathname.match(/^\/\d\d(\/api\/.*)$/); if (pre) url.pathname = pre[1]; } // aplikacja otwarta pod /NN/ woła api/… względnie
     if (url.pathname.startsWith('/api/')) {
       if (!(await accessOk(request, env))) return J({ code: 'forbidden' }, 403);
+      if (url.pathname.startsWith('/api/lsa/')) return lsaHandle(request, env, ctx, url); // 08 LegalSite Audit
       if (['/api/transcript', '/api/ask', '/api/n/claude', '/api/n/stt'].includes(url.pathname) && !(await rl(request, env, 'ai', 120))) return J({ code: 'rate' }, 429);
       if (url.pathname === '/api/transcript') {
         const id = url.searchParams.get('id') || '';

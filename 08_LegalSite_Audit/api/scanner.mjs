@@ -1,0 +1,168 @@
+// Skaner statyczny, krokowy (stan kolejki w D1). Jedno wywołanie /step = max STEP_URLS stron (limity CPU/subrequestów Workera).
+// Uczciwość: skaner NIE wykonuje JavaScriptu i NIE testuje zachowania cookies po stronie przeglądarki – to jest oznaczone w wyniku (behavior: not_run).
+import { safeFetch, guardUrl, parseRobots, ScanError, dohResolve } from './ssrf.mjs';
+import { analyzeHtml, parseSetCookies } from './parse.mjs';
+import { COOKIE_NONESSENTIAL } from './catalog.mjs';
+import { jparse, uid } from './db.mjs';
+
+export const MAX_PAGES = 12;
+export const STEP_URLS = 2;
+const PRIO = [
+  [/polityk\w*[-_ ]*prywat|privacy|rodo|klauzul/i, 100], [/cookie|ciasteczk/i, 95], [/regulamin|terms|warunki/i, 90],
+  [/odst[aą]pi|zwrot|return|withdraw/i, 85], [/reklamac|complaint|r[eę]kojmi/i, 80], [/kontakt|contact|impressum/i, 75],
+  [/dost[eę]pno[śs]|accessib/i, 60], [/dostaw|wysy[łl]k|p[łl]atno|shipping|payment/i, 70],
+  [/sklep|shop|oferta|cennik|price|produkt|kurs|trening|us[łl]ug|zapis|rezerwac|booking/i, 50], [/o-nas|o-mnie|about/i, 40], [/blog|aktualno/i, 20],
+];
+const SKIP_EXT = /\.(jpe?g|png|gif|webp|svg|ico|css|js|mjs|map|woff2?|ttf|eot|mp4|webm|mp3|zip|rar|xml|json|txt|docx?|xlsx?|pptx?)(\?|$)/i;
+
+export function normUrl(u) {
+  try {
+    const x = new URL(u); x.hash = '';
+    for (const k of [...x.searchParams.keys()]) if (/^(utm_|fbclid|gclid|mc_)/i.test(k)) x.searchParams.delete(k);
+    x.hostname = x.hostname.toLowerCase();
+    if (x.pathname.length > 1) x.pathname = x.pathname.replace(/\/+$/, '');
+    return x.href;
+  } catch { return ''; }
+}
+const bareHost = (h) => h.toLowerCase().replace(/^www\./, '');
+export const scoreLink = (href, text) => { let s = 1; let p = ''; try { p = decodeURIComponent(new URL(href).pathname); } catch { p = href; } for (const [re, w] of PRIO) if (re.test(p) || re.test(text || '')) s = Math.max(s, w); return s; };
+
+export async function startScan(env, audit) {
+  const id = uid();
+  const root = normUrl(audit.url);
+  const state = { phase: 'pre', queue: [root], seen: [root], robotsTxt: '', pre: {}, rootHost: bareHost(new URL(root).hostname), cookies: [], done: 0, warnings: [] };
+  await env.DB.prepare('INSERT INTO lsa_scans (id, audit_id, status, started, state, n) VALUES (?1, ?2, ?3, ?4, ?5, 0)').bind(id, audit.id, 'running', Date.now(), JSON.stringify(state)).run();
+  return id;
+}
+
+async function preflight(env, st, root, deps) {
+  const u = new URL(root);
+  const out = { robots: 'brak', sitemap: false, httpRedirect: 'nieznany' };
+  try {
+    const r = await safeFetch(`${u.origin}/robots.txt`, { ...deps, maxBytes: 100_000 });
+    if (r.status === 200 && /text|plain/i.test(r.ctype || 'text/plain')) { out.robots = 'jest'; st.robotsTxt = r.text.slice(0, 20000); out.sitemap = /^\s*sitemap\s*:/im.test(r.text); }
+    else if (r.status === 404 || r.status === 410) out.robots = 'brak';
+    else out.robots = `HTTP ${r.status}`;
+  } catch (e) { out.robots = 'błąd: ' + (e.code || 'net'); }
+  if (!out.sitemap) {
+    try { const r = await safeFetch(`${u.origin}/sitemap.xml`, { ...deps, method: 'GET', maxBytes: 20_000 }); out.sitemap = r.status === 200; } catch { /* brak */ }
+  }
+  if (u.protocol === 'https:') {
+    try {
+      const r = await safeFetch(`http://${u.host}/`, { ...deps, method: 'GET', maxBytes: 2000, maxRedirects: 5 });
+      out.httpRedirect = r.url.startsWith('https://') ? (r.chain.length && [301, 308].includes(r.chain[0].status) ? 'tak (trwałe)' : 'tak (tymczasowe)') : 'nie';
+    } catch (e) { out.httpRedirect = e.code === 'bad_port' || e.code === 'network' ? 'nie (brak odpowiedzi na http)' : 'błąd: ' + (e.code || 'net'); }
+  } else out.httpRedirect = 'strona działa bez HTTPS';
+  st.pre = out; st.phase = 'crawl';
+}
+
+export async function stepScan(env, scanId, deps = {}) {
+  const row = await env.DB.prepare('SELECT * FROM lsa_scans WHERE id = ?1').bind(scanId).first();
+  if (!row) throw new ScanError('not_found', 'Nie ma takiego skanu');
+  if (row.status !== 'running') return { done: true, status: row.status, n: row.n };
+  const st = jparse(row.state, {});
+  const memo = new Map();
+  const resolve = deps.resolve || (async (h) => { if (!memo.has(h)) memo.set(h, await dohResolve(h, deps.fetchFn || fetch)); return memo.get(h); });
+  const d = { fetchFn: deps.fetchFn || fetch, opts: { resolve, allowPrivate: !!deps.allowPrivate } };
+  try {
+    if (st.phase === 'pre') {
+      await preflight(env, st, st.seen[0], d);
+      await env.DB.prepare('UPDATE lsa_scans SET state = ?2 WHERE id = ?1').bind(scanId, JSON.stringify(st)).run();
+      return { done: false, phase: 'crawl', n: row.n, queued: st.queue.length, pre: st.pre };
+    }
+    const allowed = st.robotsTxt ? parseRobots(st.robotsTxt) : () => true;
+    let processed = 0;
+    while (processed < STEP_URLS && st.queue.length && row.n + processed < MAX_PAGES) {
+      const url = st.queue.shift();
+      processed++;
+      const path = new URL(url).pathname + new URL(url).search;
+      if (url !== st.seen[0] && !allowed(path)) { await savePage(env, scanId, { url, status: 0, ctype: '', title: '', sig: { blocked: 'robots.txt', url } }); st.warnings.push('Pominięto (robots.txt): ' + path); continue; }
+      if (url === st.seen[0] && !allowed('/')) { st.warnings.push('robots.txt blokuje stronę główną dla skanera – skan ograniczony'); }
+      let res;
+      try { res = await safeFetch(url, d); } catch (e) { await savePage(env, scanId, { url, status: 0, ctype: '', title: '', sig: { error: e.code || 'net', msg: String(e.message).slice(0, 140), url } }); if (url === st.seen[0]) { st.warnings.push('Nie udało się pobrać strony głównej: ' + (e.message || e.code)); } continue; }
+      const hobj = {}; res.headers.forEach((v, k) => { hobj[k.toLowerCase()] = v; });
+      if (!/html|xml/i.test(res.ctype)) { await savePage(env, scanId, { url: res.url, status: res.status, ctype: res.ctype, title: '', sig: { nonHtml: true, url: res.url } }); continue; }
+      const sig = analyzeHtml(res.text, res.url, hobj);
+      sig.status = res.status; sig.ms = res.ms; sig.redirects = res.chain.length; sig.finalUrl = res.url; sig.isRoot = url === st.seen[0];
+      if (st.seen[0] && url === st.seen[0]) { const fu = new URL(res.url); if (bareHost(fu.hostname) !== st.rootHost) st.warnings.push('Strona główna przekierowuje na inną domenę: ' + fu.hostname); }
+      const ck = parseSetCookies(res.cookies || []); st.cookies.push(...ck.map((c) => ({ ...c, nonEssential: COOKIE_NONESSENTIAL.test(c.name) })));
+      await savePage(env, scanId, { url: res.url, status: res.status, ctype: res.ctype, title: sig.title, sig });
+      // nowe linki (ta sama domena, wg priorytetu); linki do dokumentów z docLinks mają pierwszeństwo
+      const cands = new Map();
+      for (const l of sig.links) { const n = normUrl(l.href); if (!n || SKIP_EXT.test(new URL(n).pathname)) continue; if (bareHost(new URL(n).hostname) !== st.rootHost) continue; cands.set(n, Math.max(cands.get(n) || 0, scoreLink(n, l.text))); }
+      for (const [n, s] of [...cands.entries()].sort((a, b) => b[1] - a[1])) {
+        if (st.seen.includes(n) || st.seen.length >= 60) continue;
+        if (s < 40 && st.queue.length >= 8) continue;
+        st.seen.push(n); st.queue.push(n);
+      }
+      st.queue.sort((a, b) => scoreLink(b, '') - scoreLink(a, ''));
+    }
+    const n = (await env.DB.prepare('SELECT COUNT(*) AS c FROM lsa_pages WHERE scan_id = ?1').bind(scanId).first()).c;
+    const finished = !st.queue.length || n >= MAX_PAGES;
+    if (finished) {
+      const summary = await aggregate(env, scanId, st);
+      await env.DB.prepare('UPDATE lsa_scans SET status = ?2, finished = ?3, state = ?4, n = ?5, summary = ?6 WHERE id = ?1').bind(scanId, 'done', Date.now(), JSON.stringify({ ...st, queue: [] }), n, JSON.stringify(summary)).run();
+      return { done: true, status: 'done', n, summary };
+    }
+    await env.DB.prepare('UPDATE lsa_scans SET state = ?2, n = ?3 WHERE id = ?1').bind(scanId, JSON.stringify(st), n).run();
+    return { done: false, n, queued: st.queue.length };
+  } catch (e) {
+    await env.DB.prepare('UPDATE lsa_scans SET status = ?2, finished = ?3, err = ?4 WHERE id = ?1').bind(scanId, 'error', Date.now(), String(e.message || e).slice(0, 300)).run();
+    return { done: true, status: 'error', err: String(e.message || e).slice(0, 300) };
+  }
+}
+
+async function savePage(env, scanId, p) {
+  await env.DB.prepare('INSERT INTO lsa_pages (scan_id, url, status, ctype, title, sig) VALUES (?1, ?2, ?3, ?4, ?5, ?6)').bind(scanId, p.url, p.status, (p.ctype || '').slice(0, 80), (p.title || '').slice(0, 160), JSON.stringify(p.sig).slice(0, 60000)).run();
+}
+
+// Agregacja sygnałów ze wszystkich stron w jeden obiekt „scan” używany przez silnik reguł.
+export async function aggregate(env, scanId, st) {
+  const { results } = await env.DB.prepare('SELECT url, status, title, sig FROM lsa_pages WHERE scan_id = ?1 ORDER BY id').bind(scanId).all();
+  const pages = results.map((r) => ({ url: r.url, status: r.status, title: r.title, sig: jparse(r.sig, {}) }));
+  return aggregatePages(pages, st);
+}
+
+export function aggregatePages(pages, st = {}) {
+  const ok = pages.filter((p) => p.sig && !p.sig.error && !p.sig.blocked && !p.sig.nonHtml);
+  const root = ok.find((p) => p.sig.isRoot) || ok[0] || null;
+  const S = {
+    host: st.rootHost || '', pagesN: pages.length, okN: ok.length, pre: st.pre || {}, warnings: st.warnings || [],
+    pages: pages.map((p) => ({ url: p.url, status: p.status, title: p.title || '', docs: (p.sig && p.sig.docs) || [], err: (p.sig && (p.sig.error || p.sig.blocked)) || '' })),
+    behavior: { done: false, note: 'Test zachowania cookies w przeglądarce (przed/po zgodzie) nie został wykonany – to wymaga przeglądarki (Playwright). Skan statyczny wykrywa tylko to, co jest w kodzie HTML.' },
+  };
+  S.platform = [...new Set(ok.flatMap((p) => p.sig.platform || []))];
+  S.docs = {}; S.docPages = {};
+  for (const p of ok) for (const k of p.sig.docs || []) { (S.docs[k] = S.docs[k] || []).push(p.url); }
+  S.docLinks = {};
+  for (const p of ok) for (const l of p.sig.docLinks || []) for (const k of l.kinds) { const a = (S.docLinks[k] = S.docLinks[k] || []); if (!a.some((x) => x.href === l.href)) a.push({ href: l.href, text: l.text, pdf: l.pdf, same: l.same }); }
+  // privacy content = suma elementów ze stron-polityk
+  const priv = ok.filter((p) => p.sig.privacyEl);
+  S.privacyEl = null;
+  if (priv.length) { S.privacyEl = {}; for (const p of priv) for (const [k, v] of Object.entries(p.sig.privacyEl)) S.privacyEl[k] = S.privacyEl[k] || v; S.privacyUrl = priv[0].url; }
+  // dostawcy
+  const vend = new Map();
+  for (const p of ok) for (const v of p.sig.vendors || []) { const e = vend.get(v.key) || { ...v, pages: [], gated: true }; e.pages.push(p.url); if (!v.gated) e.gated = false; vend.set(v.key, e); }
+  S.vendors = [...vend.values()].map((v) => ({ ...v, pages: v.pages.slice(0, 5) }));
+  S.cmp = [...new Map(ok.flatMap((p) => p.sig.cmp || []).map((c) => [c.key, c])).values()];
+  S.forms = ok.flatMap((p) => (p.sig.forms || []).map((f) => ({ ...f, page: p.url })));
+  S.formsPersonal = S.forms.filter((f) => f.personal);
+  S.ident = { nip: [], regon: [], krs: [], email: [], phone: [], postal: false, street: false };
+  for (const p of ok) { const i = p.sig.ident || {}; for (const k of ['nip', 'regon', 'krs', 'email', 'phone']) for (const x of i[k] || []) if (!S.ident[k].some((y) => JSON.stringify(y) === JSON.stringify(x))) S.ident[k].push(x); S.ident.postal = S.ident.postal || !!i.postal; S.ident.street = S.ident.street || !!i.street; }
+  const W = (k) => ok.some((p) => p.sig.words && p.sig.words[k]);
+  S.words = { cart: W('cart'), price: W('price'), orderBtn: W('orderBtn'), promo: W('promo'), lowest30: W('lowest30'), aiChat: W('aiChat'), minors: W('minors'), withdrawalBtn: W('withdrawalBtn'), health: W('health'), accessStmt: W('accessStmt'), skip: W('skip'), cookieMention: W('cookieMention'), bannerAccept: ok.some((p) => p.sig.words.banner.accept), bannerReject: ok.some((p) => p.sig.words.banner.reject) };
+  S.odrLink = ok.some((p) => p.sig.odrLink);
+  S.mixed = ok.reduce((a, p) => a + (p.sig.mixed || 0), 0);
+  S.img = ok.reduce((a, p) => ({ total: a.total + (p.sig.img?.total || 0), noAlt: a.noAlt + (p.sig.img?.noAlt || 0) }), { total: 0, noAlt: 0 });
+  S.seo = { noTitle: ok.filter((p) => !p.sig.title).length, noDesc: ok.filter((p) => !p.sig.description).length, noH1: ok.filter((p) => p.sig.h1n === 0).length, multiH1: ok.filter((p) => p.sig.h1n > 1).length, noLang: ok.filter((p) => !p.sig.lang).length, noViewport: ok.filter((p) => !p.sig.viewport).length, noindex: ok.filter((p) => p.sig.noindex).map((p) => p.url), pagesChecked: ok.length };
+  S.headers = root ? root.sig.headers || {} : {};
+  S.https = root ? /^https:/i.test(root.url) : false;
+  S.cookies = dedupeCookies(st.cookies || []);
+  S.rootUrl = root ? root.url : '';
+  S.rootSnippet = root ? root.sig.snippet || '' : '';
+  return S;
+}
+
+function dedupeCookies(list) { const m = new Map(); for (const c of list) if (!m.has(c.name)) m.set(c.name, c); return [...m.values()].slice(0, 30); }
+export const hasDoc = (S, k) => !!(S && ((S.docs && (S.docs[k] || []).length) || (S.docLinks && (S.docLinks[k] || []).length)));
+export { guardUrl };
