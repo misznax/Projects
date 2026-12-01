@@ -35,3 +35,14 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -n "$KEY" ]; then printf %s "$KEY" | npx --yes wrangler@4 secret put GROQ_API_KEY && echo "GROQ_API_KEY ustawiony"; else echo "Brak GROQ_API_KEY w GitHub secrets"; fi
+      - name: Sync ACCESS_TEAM i ACCESS_AUD do Workera (jeśli są w GitHub secrets)
+        continue-on-error: true
+        working-directory: 00_Worker
+        env:
+          TEAM: ${{ secrets.ACCESS_TEAM }}
+          AUD: ${{ secrets.ACCESS_AUD }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$TEAM" ]; then printf %s "$TEAM" | npx --yes wrangler@4 secret put ACCESS_TEAM && echo "ACCESS_TEAM ustawiony"; else echo "Brak ACCESS_TEAM w GitHub secrets (API 08 zwraca 403 do czasu ustawienia)"; fi
+          if [ -n "$AUD" ]; then printf %s "$AUD" | npx --yes wrangler@4 secret put ACCESS_AUD && echo "ACCESS_AUD ustawiony"; else echo "Brak ACCESS_AUD w GitHub secrets"; fi
