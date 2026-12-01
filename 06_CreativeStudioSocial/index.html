@@ -127,6 +127,30 @@ table.qc td{vertical-align:top}
 .tlg.snd{border-color:rgba(255,79,163,.5)}.tlg.snd .tlgl{color:var(--vox)}.tlg.cut .tlgl{color:var(--par)}
 .clip.vfx{box-shadow:inset 0 0 0 1.5px var(--vox)}
 .rr{display:flex;gap:10px;align-items:center;padding:8px 10px}.rr:hover{background:var(--p2)}.rr.cur{box-shadow:inset 3px 0 0 var(--ok)}.rr .th{width:48px;height:85px;flex:none;border-radius:6px;background:#0b0d12 center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--mut)}#btnReels{white-space:nowrap}
+
+/* v0.26: Start + terminal */
+#m-start.on{display:block;overflow:auto}
+.stwrap{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:14px;padding:14px 16px 24px;max-width:1320px;margin:0 auto}
+.stmain h2{margin:0 0 10px;font-size:20px;font-weight:800}
+.stgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stcard{background:var(--p2);border:1px solid var(--bd);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.stcard h3{margin:0;font-size:16px}.stcard ol{margin:2px 0 0;padding:0;list-style:none;counter-reset:st;font-size:13px;line-height:1.45}
+.stcard li{counter-increment:st;display:flex;gap:8px;padding:4px 6px;border-radius:6px}.stcard li:nth-child(odd){background:rgba(255,255,255,.035)}
+.stcard li:before{content:counter(st);flex:none;width:18px;height:18px;border-radius:50%;background:var(--p3);color:var(--tx);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.stcard select{margin-bottom:2px}
+.stside{display:flex;flex-direction:column;gap:10px}.stbox{background:var(--p2);border:1px solid var(--bd);border-radius:12px;padding:10px 12px}
+.stcol{display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+.term{margin-top:12px;background:#070b0d;border:1px solid var(--bd);border-radius:10px;overflow:hidden}
+.thead{display:flex;gap:8px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--bd);flex-wrap:wrap}
+.tbar{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--bd);font-size:12px}
+.tn{display:inline-flex;align-items:center;gap:5px;padding:1px 8px;border-radius:99px;background:var(--p2);color:var(--mut);cursor:default}.tn i{width:7px;height:7px;border-radius:50%;background:#5a6670;display:inline-block}
+.tn.ok{color:var(--tx)}.tn.ok i{background:var(--ok)}.tn.bad{color:var(--bad)}.tn.bad i{background:var(--bad)}.tn.off{color:var(--warn)}.tn.off i{background:var(--warn)}
+.tgrp{font-size:10px;letter-spacing:.8px;text-transform:uppercase;color:var(--mut)}.tsep{color:var(--mut)}
+.tout{height:230px;overflow:auto;padding:6px 10px;font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace}
+.tl{display:grid;grid-template-columns:62px 66px minmax(0,1fr) auto;gap:8px;padding:0 4px;border-radius:4px}.tl:nth-child(even){background:rgba(255,255,255,.03)}
+.tt{color:#5f6c75}.tg{font-weight:700;color:#9aa7b0}.tg-AI{color:#b79cff}.tg-DANE{color:#4fd6c0}.tg-DRIVE{color:#6aa9ff}.tg-TOR{color:#ffa000}.tg-BŁĄD{color:var(--bad)}
+.tm{overflow-wrap:anywhere}.ts{color:var(--mut);white-space:nowrap}.tl.ok .ts{color:var(--ok)}.tl.bad .tm,.tl.bad .ts{color:var(--bad)}.tl.warn .tm,.tl.warn .ts{color:var(--warn)}
+@media(max-width:1000px){.stwrap{grid-template-columns:1fr}.stgrid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -670,7 +694,7 @@ class AacWasmEncoder {
 }
 
 /* Creative Studio Social — rdzeń: narzędzia, magazyn (IndexedDB), projekt, historia, UI-pomocniki */
-const APP = { name: 'Creative Studio Social', ver: 'v0.25', author: 'Michał Rzekiecki', mail: 'kontakt@smialo.org' };
+const APP = { name: 'Creative Studio Social', ver: 'v0.26', author: 'Michał Rzekiecki', mail: 'kontakt@smialo.org' };
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const uid = (p = 'x') => p + Math.random().toString(36).slice(2, 9);
@@ -704,7 +728,7 @@ function errText(e) { return (e && (e.message || e.name)) ? (e.name && e.name !=
 // ── Toast / modal / menu ──
 function toast(msg, kind = 'info', ms = 3600) {
   let box = $('#toasts'); if (!box) { box = h('div', { id: 'toasts' }); document.body.append(box); }
-  const t = h('div', { class: 'toast ' + kind, role: 'status' }, msg); box.append(t); setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, ms); return t;
+  const t = h('div', { class: 'toast ' + kind, role: 'status' }, msg); box.append(t); if (kind === 'bad' || kind === 'warn') Term.add('BŁĄD', String(msg).slice(0, 160), kind === 'bad' ? 'bad' : 'warn'); setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, ms); return t;
 }
 function modal(title, body, buttons, onClose) {
   const back = h('div', { class: 'modal-back' }), box = h('div', { class: 'modal', role: 'dialog', 'aria-label': title });
@@ -810,7 +834,7 @@ const bus = { l: {}, on(e, f) { (this.l[e] = this.l[e] || []).push(f); }, emit(e
 function setSaveState(t, bad) { const e = $('#saveState'); if (e) { e.textContent = t; e.className = bad ? 'bad' : ''; } }
 async function saveNow() {
   if (!P.cur) return; P.cur.updated = Date.now();
-  try { await DBI.put('projects', P.cur); P.dirty = false; setSaveState('Zapisano ' + new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })); } catch (e) { setSaveState('Błąd zapisu: ' + errText(e), true); toast('Nie udało się zapisać projektu: ' + errText(e), 'bad'); }
+  try { await DBI.put('projects', P.cur); P.dirty = false; Term.ok('ZAPIS', 'projekt „' + String(P.cur.name).slice(0, 28) + '” zapisany lokalnie'); setSaveState('Zapisano ' + new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })); } catch (e) { setSaveState('Błąd zapisu: ' + errText(e), true); toast('Nie udało się zapisać projektu: ' + errText(e), 'bad'); }
 }
 const saveSoon = debounce(saveNow, 1200);
 function touch() { P.dirty = true; setSaveState('Zmiany…'); saveSoon(); }
@@ -863,6 +887,87 @@ const lum = (hx) => { const [r, g, b] = hex2rgb(hx).map((v) => { v /= 255; retur
 const contrast = (a, b) => { const l1 = lum(a), l2 = lum(b); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); };
 const readable = (bg) => lum(bg) > 0.42 ? '#111111' : '#ffffff';
 const mix = (a, b, t) => { const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(lerp(x[0], y[0], t), lerp(x[1], y[1], t), lerp(x[2], y[2], t)); };
+
+/* TERMINAL (v0.26): jedno miejsce, w którym widać każdy krok aplikacji i czy się udał.
+   1. Każde zapytanie sieciowe (fetch) jest logowane automatycznie: etykieta (DANE, AI, DRIVE, LICZNIK, NET), adres skrócony, status HTTP, czas.
+   2. Ważne kroki (tor rolki, zapis, błędy) dopisują się przez Term.add / Term.begin.
+   3. Pasek „co z czym połączone”: przeglądarka › Worker › AI (Llama, Claude, Whisper, FLUX, licznik) · dane (brand, ideas, ig, ref, rolki) · wyjście (Drive, Metricool).
+   4. „Sprawdź połączenia” przechodzi po całej drodze i podpisuje, co jest rozłączone i dlaczego. Log służy też do testów (Term.buf). */
+const Term = {
+  buf: [], seq: 0, out: null, bar: null, timer: 0, onlyBad: false, mark: 0,
+  SYM: { run: '…', ok: '✓', bad: '✗', warn: '!', info: '·' },
+  add(tag, msg, st) {
+    const now = Date.now(), last = this.buf[this.buf.length - 1];
+    if (last && last.tag === tag && last.msg === msg && last.st === (st || 'info') && st !== 'run' && now - last.ts < 10000) { last.n = (last.n || 1) + 1; last.ts = now; this.paint(); return last; }
+    const e = { id: ++this.seq, ts: now, tag, msg: String(msg), st: st || 'info', ms: null, t0: performance.now(), n: 1 }; this.buf.push(e); if (this.buf.length > 500) this.buf.splice(0, 100); this.paint(); return e;
+  },
+  begin(tag, msg) { const e = this.add(tag, msg, 'run'); return { e, end: (ok, extra) => { e.ms = Math.round(performance.now() - e.t0); e.st = ok === 'warn' ? 'warn' : ok ? 'ok' : 'bad'; if (extra) e.msg += '  ' + extra; Term.paint(); return e; } }; },
+  ok(tag, msg) { return this.add(tag, msg, 'ok'); }, bad(tag, msg) { return this.add(tag, msg, 'bad'); }, warn(tag, msg) { return this.add(tag, msg, 'warn'); }, info(tag, msg) { return this.add(tag, msg, 'info'); },
+  kb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n >= 1024 ? Math.round(n / 1024) + ' KB' : n + ' B'; },
+  short(u) { try { const x = new URL(u, location.href); const p = x.pathname.replace(/^\/06\//, '/').replace(/^\//, ''); return (x.origin === location.origin ? '' : x.host + '/') + (p.length > 38 ? '…' + p.slice(-37) : p); } catch (e) { return String(u).slice(0, 40); } },
+  tagOf(u) { const s = String(u); return /api\/s\/usage/.test(s) ? 'LICZNIK' : /api\/(n|s\/img)/.test(s) ? 'AI' : /api\/s\/(drive|gas|gput|link|doc)|script\.google\.com|googleapis\.com/.test(s) ? 'DRIVE' : /version\.json/.test(s) ? 'WERSJA' : /(brand|ideas|ig|ref|rolki|marka-biblioteka)\.json/.test(s) ? 'DANE' : /api\/s\/status/.test(s) ? 'WORKER' : 'NET'; },
+  // ── widok ──
+  paint() { if (this.timer) return; this.timer = setTimeout(() => { this.timer = 0; this.draw(); }, 90); },
+  draw() {
+    this.drawBar(); const o = this.out; if (!o || !o.isConnected) return; const stick = o.scrollTop + o.clientHeight >= o.scrollHeight - 24; o.innerHTML = '';
+    const rows = this.buf.filter((e) => !this.onlyBad || e.st === 'bad' || e.st === 'warn').slice(-160);
+    if (!rows.length) o.append(h('div', { class: 'tl info' }, h('span', { class: 'tm' }, this.onlyBad ? 'Brak błędów.' : 'Pusto. Kliknij „Sprawdź połączenia”.')));
+    for (const e of rows) o.append(h('div', { class: 'tl ' + e.st }, h('span', { class: 'tt' }, new Date(e.ts).toLocaleTimeString('pl-PL')), h('span', { class: 'tg tg-' + e.tag }, e.tag), h('span', { class: 'tm' }, e.msg + (e.n > 1 ? '  ×' + e.n : '')), h('span', { class: 'ts' }, this.SYM[e.st] + (e.ms != null ? ' ' + (e.ms >= 1000 ? (e.ms / 1000).toFixed(1) + ' s' : e.ms + ' ms') : ''))));
+    if (stick) o.scrollTop = o.scrollHeight;
+  },
+  nodes() {
+    const st = AI.st, ai = (st && st.ai) || {}, img = (st && st.img) || {}, u = Flow.use, c = (() => { try { return DriveUp.cfg(); } catch (e) { return null; } })(), n = (k, s, tip) => ({ k, s, tip });
+    const pub = (k, v) => n(k, SYNC.at ? (v ? 'ok' : 'bad') : 'idle', SYNC.at ? (v ? 'wczytane z serwera' : 'brak pliku na serwerze: działa kopia wbudowana') : 'jeszcze nie pobrano');
+    const topics = Publish.topics;
+    return [
+      ['', [n('Przeglądarka', P.cur ? 'ok' : 'bad', P.cur ? 'baza lokalna, projekt: ' + P.cur.name : 'brak otwartego projektu'), n('Worker', !st ? 'idle' : st.error ? 'bad' : 'ok', !st ? 'jeszcze nie sprawdzono' : st.error ? 'błąd: ' + st.error : 'projects.michus.workers.dev')]],
+      ['AI', [n('Llama', !st ? 'idle' : ai.llama ? 'ok' : 'bad', 'pisanie tekstów (Workers AI)'), n('Claude', !st ? 'idle' : ai.claude ? 'ok' : 'off', ai.claude ? 'klucz ustawiony' : 'brak klucza: teksty pisze Llama'), n('Whisper', !st ? 'idle' : ai.stt ? 'ok' : 'bad', 'rozpoznawanie mowy (napisy)'), n('FLUX', !st ? 'idle' : img.flux ? 'ok' : 'bad', 'obrazy AI'), n('Licznik', u ? (u.code ? 'bad' : u.pct >= 90 ? 'bad' : 'ok') : 'idle', u ? (u.code ? 'licznik niedostępny' : 'dzienny limit AI: ' + Math.round(u.pct) + '%') : 'jeszcze nie pobrano')]],
+      ['Dane', [pub('brand', SYNC.brand), pub('ideas', SYNC.ideas), pub('ig', SYNC.ig), pub('ref', SYNC.ref), n('rolki', Array.isArray(topics) ? (topics.length ? 'ok' : 'bad') : 'idle', Array.isArray(topics) ? topics.length + ' tematów' : 'jeszcze nie pobrano')]],
+      ['Wyjście', [n('Drive', c ? (DriveUp._ok ? 'ok' : 'idle') : 'off', c ? (DriveUp._ok ? 'skrypt Google odpowiada' : 'skrypt zapisany, test przy pierwszej wysyłce') : 'skrypt Drive nie połączony (⚙ Drive w Publikacji)'), n('Metricool', 'off', 'publikacja idzie przez agenta po poleceniu, nie z aplikacji')]],
+    ];
+  },
+  drawBar() {
+    const b = this.bar; if (!b || !b.isConnected) return; b.innerHTML = ''; const ns = this.nodes();
+    ns.forEach(([g, list], gi) => { if (gi) b.append(h('span', { class: 'tsep' }, gi === 1 ? '›' : '·')); if (g) b.append(h('span', { class: 'tgrp' }, g)); list.forEach((x, i) => { if (!g && i) b.append(h('span', { class: 'tsep' }, '›')); b.append(h('span', { class: 'tn ' + x.s, title: x.tip }, h('i', {}), x.k)); }); });
+  },
+  ui() { // panel do wstawienia na stronie głównej
+    this.bar = h('div', { class: 'tbar' }); this.out = h('div', { class: 'tout', role: 'log', 'aria-live': 'polite' });
+    const only = h('label', { class: 'fine', style: { display: 'flex', gap: '4px', alignItems: 'center', cursor: 'pointer' } }, h('input', { type: 'checkbox', onchange: (e) => { this.onlyBad = e.target.checked; this.draw(); } }), 'tylko ✗ i !');
+    const root = h('div', { class: 'term' }, h('div', { class: 'thead' }, h('b', {}, '▸ Terminal'), h('span', { class: 'fine', style: { flex: 1 } }, 'co się łączy, co się pobiera i czy się udało'), only,
+      h('button', { class: 'btn sm pri', onclick: (e) => { e.currentTarget.disabled = true; this.check().finally(() => { e.currentTarget.disabled = false; }); } }, 'Sprawdź połączenia'),
+      h('button', { class: 'btn sm', title: 'Jedno krótkie zapytanie do AI (ok. 5 neuronów)', onclick: () => this.testAI() }, 'Test AI'),
+      h('button', { class: 'btn sm', onclick: () => { navigator.clipboard.writeText(this.text()).then(() => toast('Skopiowano log (' + this.buf.length + ' linii).', 'ok'), () => toast('Nie udało się skopiować.', 'warn')); } }, 'Kopiuj'),
+      h('button', { class: 'btn sm', onclick: () => { this.buf = []; this.draw(); } }, 'Wyczyść')), this.bar, this.out);
+    setTimeout(() => this.draw(), 0); return root;
+  },
+  text() { return this.buf.map((e) => new Date(e.ts).toLocaleTimeString('pl-PL') + ' ' + e.tag.padEnd(7) + ' ' + this.SYM[e.st] + ' ' + e.msg + (e.n > 1 ? ' x' + e.n : '') + (e.ms != null ? ' (' + e.ms + ' ms)' : '')).join('\n'); },
+  // ── sprawdzenie całej drogi ──
+  async check() {
+    const from = this.buf.length; this.add('SYS', '── sprawdzam połączenia (' + APP.name + ' ' + APP.ver + ') ──', 'info');
+    const step = async (tag, msg, fn) => { const q = this.begin(tag, msg); try { const r = await fn(); q.end(r === 'warn' ? 'warn' : true, typeof r === 'string' && r !== 'warn' ? r : ''); return r; } catch (e) { q.end(false, errText(e)); return null; } };
+    await step('ZAPIS', 'baza lokalna (IndexedDB)', async () => { const l = await listProjects(); return l.length + ' ' + plu(l.length, 'projekt', 'projekty', 'projektów') + ', otwarty: ' + (P.cur ? P.cur.name : 'brak'); });
+    const st = await step('WORKER', 'status integracji', async () => { const s = await AI.status(true); if (s.error) throw new Error(s.error); return 'Llama ' + (s.ai.llama ? '✓' : '✗') + ' · Claude ' + (s.ai.claude ? '✓' : 'brak klucza') + ' · Whisper ' + (s.ai.stt ? '✓' : '✗') + ' · FLUX ' + (s.img && s.img.flux ? '✓' : '✗'); });
+    if (st !== null && AI.st && AI.st.ai && !AI.st.ai.claude) this.warn('AI', 'bez klucza Claude teksty pisze Llama (słabsza w polskim): w razie potrzeby wklej klucz Anthropic w czacie, ustawię go jako sekret');
+    await step('LICZNIK', 'dzienny limit AI', async () => { const r = await fetch('api/s/usage', { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); Flow.use = await r.json(); Flow.bar(); return Math.round(Flow.use.pct) + '% (' + Flow.use.used + ' z ' + Flow.use.limit + ' neuronów)'; });
+    await step('DANE', 'brand, ideas, ig, ref (Drive i Instagram przez agenta)', async () => { await syncLoad(true); const miss = ['brand', 'ideas', 'ig', 'ref'].filter((k) => !SYNC[k]); if (miss.length) throw new Error('brak: ' + miss.join(', ') + ' (działa kopia wbudowana)'); return (SYNC.ideas.items || []).length + ' pomysłów, marka z ' + (SYNC.brand.updated || '?'); });
+    await step('DANE', 'plan rolek (rolki.json)', async () => { await Publish.loadPlan(); const n = (Publish.topics || []).length; if (!n) throw new Error('brak tematów'); return n + ' tematów, ' + (Publish.plan || []).length + ' w planie'; });
+    await step('WERSJA', 'czy na serwerze jest nowsza wersja', async () => { const r = await fetch('version.json?v=' + Date.now(), { cache: 'no-store' }); const j = await r.json(); return j.ver === APP.ver ? 'aktualna ' + APP.ver : 'serwer ma ' + j.ver + ', Ty ' + APP.ver + ' (odśwież stronę)'; });
+    const c = DriveUp.cfg(); if (c) await step('DRIVE', 'skrypt Google (ping)', async () => { await DriveUp.ready(); return 'połączony'; }); else this.warn('DRIVE', 'rozłączone: nie wklejono skryptu Google (⚙ Drive w Publikacji). Pobieranie z Drive przez link działa, wysyłka rolek nie');
+    this.warn('METRICOOL', 'rozłączone z aplikacji: publikacją zajmuje się agent po poleceniu (nic nie idzie bez Twojego zatwierdzenia)');
+    const mine = this.buf.slice(from), bad = mine.filter((e) => e.st === 'bad').length, warn = mine.filter((e) => e.st === 'warn').length, ok = mine.filter((e) => e.st === 'ok').length;
+    this.add('SYS', 'wynik: ' + ok + ' ✓ · ' + bad + ' ✗ · ' + warn + ' !', bad ? 'bad' : warn ? 'warn' : 'ok'); this.draw();
+    return { ok, bad, warn };
+  },
+  async testAI() { const q = this.begin('AI', 'test: jedno słowo od modelu'); try { const t = await AI.text('Odpowiedz jednym słowem po polsku.', 'Powiedz: gotowe', 12, 'claude-haiku-5-5'); q.end(true, '„' + t.slice(0, 24) + '”'); Flow.pullUsage(1500); } catch (e) { q.end(false, errText(e)); } },
+};
+(() => { // każde zapytanie sieciowe trafia do terminala (bez blob: i data:)
+  const f0 = window.fetch.bind(window); window.fetch = function (input, init) {
+    let u = ''; try { u = typeof input === 'string' ? input : input instanceof URL ? input.href : (input && input.url) || ''; } catch (e) { u = ''; }
+    if (!u || /^(blob|data):/.test(u)) return f0(input, init);
+    const m = String((init && init.method) || (input && input.method) || 'GET').toUpperCase(), tag = Term.tagOf(u), q = Term.begin(tag, m + ' ' + Term.short(u));
+    return f0(input, init).then((r) => { const len = +r.headers.get('content-length') || 0; q.end(r.ok, 'HTTP ' + r.status + (len ? ' · ' + Term.kb(len) : '')); return r; }, (e) => { q.end(false, e && e.name === 'AbortError' ? 'przerwane' : 'brak połączenia: ' + ((e && e.message) || e)); throw e; });
+  };
+})();
 
 /* MARKA Z AUTOMATU: fonty wbudowane (Barlow Condensed, Inter), paleta Śmiało, dane synchronizowane z Drive i Instagramu (public/*.json) */
 const rgba = (hex, a) => { const [r, g, b] = hex2rgb(hex); return `rgba(${r},${g},${b},${a})`; };
@@ -2535,25 +2640,26 @@ const Video = {
   tlMarks() { $$('.clip', this.inner).forEach((c) => c.classList.toggle('sel', c.dataset.id === this.selId)); },
   clipEl(it, kind, tr, t0, t1, pps, lane, lh, stacked) {
     const el = h('div', { class: 'clip ' + tr + (it.vfx ? ' vfx' : '') + (it.id === this.selId ? ' sel' : ''), title: it.name + ' (' + t0.toFixed(1) + '–' + t1.toFixed(1) + ' s)', style: Object.assign({ left: t0 * pps + 'px', width: Math.max(8, (t1 - t0) * pps) + 'px' }, stacked ? { top: 2 + lane * lh + 'px', height: lh - 4 + 'px', padding: '0 14px', lineHeight: lh - 6 + 'px' } : {}) }, (TRK_ICON[tr] || '') + ' ' + (it.vfx ? '🎙 ' : '') + it.name, h('div', { class: 'eh l' }), h('div', { class: 'eh rr' }));
-    el.dataset.id = it.id; el.style.opacity = it.hide ? 0.45 : 1; el.addEventListener('pointerdown', (e) => this.dragClip(e, it, kind, e.target.classList.contains('l') ? 'l' : e.target.classList.contains('rr') ? 'r' : 'm', el));
+    el.dataset.id = it.id; el.style.opacity = it.hide ? 0.45 : 1; el.addEventListener('pointerdown', (e) => { const edge = e.target.classList.contains('l') ? 'l' : e.target.classList.contains('rr') ? 'r' : 'm'; if (kind === 'audio' && it.link && edge === 'm') { const L = this.reel.layers.find((l) => l.id === it.link), le = L && this.inner.querySelector('.clip[data-id="' + L.id + '"]'); if (le) { this.dragClip(e, L, 'layer', 'm', le, it); return; } } this.dragClip(e, it, kind, edge, el); });
     if (kind === 'audio') { const cv = h('canvas', { width: Math.max(8, Math.round((t1 - t0) * pps)), height: 24 }); el.prepend(cv); this.wave(cv, it); } return el;
   },
   async wave(cv, a) {
     try { const A = await Assets.audio(a.assetId); if (!A) return; const w = cv.width, pk = DSP.peaks(A.chs[0], w, Math.floor(a.in * A.fs), Math.min(A.chs[0].length, Math.floor((a.in + a.dur * (a.tempo || 1)) * A.fs))), x = cv.getContext('2d'); x.fillStyle = 'rgba(255,255,255,.85)'; for (let i = 0; i < w; i++) { const mn = pk[2 * i], mx = pk[2 * i + 1]; x.fillRect(i, 12 - mx * 12, 1, Math.max(1, (mx - mn) * 12)); } } catch (e) { /* brak podglądu fali */ }
   },
   snapT(t, ex) {
-    if (!this.snap) return t; const pps = this.pps(), tol = 8 / pps, pts = [0, this.reel.dur, this.t]; for (const c of this.allClips()) if (c.it !== ex) pts.push(c.t0, c.t1);
+    if (!this.snap) return t; const pps = this.pps(), tol = 8 / pps, pts = [0, this.reel.dur, this.t]; const exs = [].concat(ex); for (const c of this.allClips()) if (!exs.includes(c.it)) pts.push(c.t0, c.t1);
     let best = null; for (const p of pts) { const d = Math.abs(p - t); if (d <= tol && (best == null || d < Math.abs(best - t))) best = p; } return best == null ? t : best;
   },
-  dragClip(e, it, kind, mode, el) {
-    if (e.button !== 0) return; e.preventDefault(); e.stopPropagation(); blurInputs(); this.select(kind, it.id); if (it.lock) return;
+  dragClip(e, it, kind, mode, el, via) { // via: klip dźwięku, za który chwycono sparowane wideo (zaznaczenie zostaje na nim)
+    if (e.button !== 0) return; e.preventDefault(); e.stopPropagation(); blurInputs(); if (via) this.select('audio', via.id); else this.select(kind, it.id); if (it.lock) return;
     const r = this.reel, pps = this.pps(), x0 = e.clientX, y0 = e.clientY, isA = kind === 'audio', o = { t0: it.t0, t1: isA ? it.t0 + it.dur : Math.min(it.t1, r.dur), in: it.in }; let moved = false, tgt = null;
+    const follow = kind === 'layer' && it.type === 'video' && mode === 'm' ? r.audio.filter((a) => a.link === it.id).map((a) => ({ a, t0: a.t0, el: this.inner.querySelector('.clip[data-id="' + a.id + '"]') })) : [], exs = [it, ...follow.map((f) => f.a)];
     const rows = [...this.inner.querySelectorAll('.tl-track')], allowed = isA ? (it.link ? [] : ATRK) : trkAllow(it);
-    const apply = (t0, t1) => { if (isA) { it.t0 = t0; it.dur = Math.max(0.1, t1 - t0); } else { it.t0 = t0; it.t1 = t1; } el.style.left = t0 * pps + 'px'; el.style.width = Math.max(8, (t1 - t0) * pps) + 'px'; };
+    const apply = (t0, t1) => { if (isA) { it.t0 = t0; it.dur = Math.max(0.1, t1 - t0); } else { it.t0 = t0; it.t1 = t1; } el.style.left = t0 * pps + 'px'; el.style.width = Math.max(8, (t1 - t0) * pps) + 'px'; for (const f of follow) { f.a.t0 = Math.max(0, f.t0 + (t0 - o.t0)); if (f.el) f.el.style.left = f.a.t0 * pps + 'px'; } };
     const mv = (ev) => {
       const dx = ev.clientX - x0, dy = ev.clientY - y0, d = dx / pps; if (Math.abs(dx) > 2 || (mode === 'm' && Math.abs(dy) > 5)) moved = true; if (!moved) return;
       if (mode === 'm') {
-        const len = o.t1 - o.t0; let a = Math.max(0, o.t0 + d); const cand = [this.snapT(a, it), this.snapT(a + len, it) - len].filter((x) => Math.abs(x - a) > 1e-9); if (cand.length) a = cand.sort((x, y) => Math.abs(x - a) - Math.abs(y - a))[0]; a = Math.max(0, a); apply(a, a + len);
+        const len = o.t1 - o.t0; let a = Math.max(0, o.t0 + d); const cand = [this.snapT(a, exs), this.snapT(a + len, exs) - len].filter((x) => Math.abs(x - a) > 1e-9); if (cand.length) a = cand.sort((x, y) => Math.abs(x - a) - Math.abs(y - a))[0]; a = Math.max(0, a); apply(a, a + len);
         // pionowo: przeniesienie klipu na inną ścieżkę (np. Wideo → Tło); podświetlamy ścieżkę docelową
         const v = Math.abs(dy) > 5, row = v ? rows.find((rw) => { const q = rw.getBoundingClientRect(); return ev.clientY >= q.top && ev.clientY < q.bottom; }) : null, nt = row ? row.dataset.tr : null; tgt = nt && nt !== it.track && allowed.includes(nt) ? nt : null;
         rows.forEach((rw) => { rw.classList.toggle('drop', !!tgt && rw.dataset.tr === tgt); rw.classList.toggle('deny', !!nt && nt !== it.track && !tgt && rw.dataset.tr === nt); }); el.style.transform = v ? 'translateY(' + dy + 'px)' : ''; el.classList.toggle('drag', v);
@@ -3876,6 +3982,13 @@ const Ideas = {
     const plan = this.plan(it, 'karuzela'), fmt = 'post45', slides = this.slidesFrom(plan, fmt); Creative.newPost(fmt, it.title.slice(0, 28), slides); if (plan.caption) { P.cur.publish.caption = (P.cur.publish.caption ? P.cur.publish.caption + '\n\n' : '') + plan.caption; }
     touch(); S.go('creative', true); toast('Karuzela z pomysłu: ' + slides.length + ' ' + plu(slides.length, 'slajd', 'slajdy', 'slajdów') + ' w stylu marki. Edytuj każdy z osobna.', 'ok', 6000);
   },
+  makePost(it) { // post = jeden slajd 4:5: najmocniejszy fakt (liczba, paski) albo myśl przewodnia z pomysłu
+    const plan = this.planCarousel(it), pick = plan.slides.find((s) => s.kind === 'meter' || s.kind === 'stat') || plan.slides.find((s) => s.kind === 'point') || plan.slides[0], one = Object.assign({}, pick, { tag: pick.tag || this.tag(it) });
+    if (one.kind === 'cover' && !one.text && it.hook) one.text = it.hook;
+    const slides = this.slidesFrom({ slides: [one] }, 'post45'); Creative.newPost('post45', it.title.slice(0, 26) + ' (post)', slides);
+    if (plan.caption) P.cur.publish.caption = (P.cur.publish.caption ? P.cur.publish.caption + '\n\n' : '') + plan.caption;
+    touch(); S.go('creative', true); Term.ok('TOR', 'post: 1 slajd (' + one.kind + ') z pomysłu „' + it.title.slice(0, 36) + '”'); toast('Post z pomysłu: jeden slajd w stylu marki. Popraw tekst i kolory, potem eksport i opis w Publikacji.', 'ok', 6500);
+  },
   async aiExpand(it) {
     if (this.busy) return; this.busy = true; const pr = progressModal('Rozwijam pomysł (AI)'); pr.set(0.2, 'układanie slajdów');
     try {
@@ -4012,6 +4125,139 @@ const Rolka = {
   },
 };
 
+/* PISARZ ROLEK (v0.26): jedna wiedza o marce i zasadach, z której korzysta „✨ Napisz tekst z AI”.
+   Źródła: dokument „Agent John: dostępy i zasady” (zasady 12, 15–20), skill agent-od-rolek (struktura, zakazy), skill ig-reel (26 formuł hooka),
+   decyzje z „IG partia 2 i decyzje” (ton, dowody). Zmiana zasad = zmiana tego jednego pliku.
+   Dlaczego wcześniej wychodziły 2 linijki: model dostawał kilka zdań instrukcji, zero zasad, zero wzoru i zero źródeł, a bez klucza Claude odpowiada
+   mały model (Llama), który przy ubogim poleceniu skraca. Teraz: plan (kąt + 3 hooki) → skrypt według struktury z wzorem → kontrola długości i zasad
+   z automatycznym rozwinięciem → czyszczenie (kropki, myślniki, zakazane słowa). Liczby i źródła tylko z DANE (także z tabeli EVID poniżej). */
+const Writer = {
+  SYS: [
+    'Jesteś scenarzystą krótkich pionowych wideo dla Michała Rzekieckiego: trener personalny (smialo.org, konto @trenuj.smialo), magister psychologii (2016), uczy zabawą i konkretem. Odbiorca: dorosła osoba, która chce poprawić zdrowie i sprawność, nie sportowiec elitarny. Piszesz po polsku językiem mówionym: krótkie zdania, obrazy, sceny, liczby zamiast przymiotników.',
+    'TON: szczery i śmiały: ciekawość, konkret, prowokacja intelektualna, odrobina humoru, bez wykładu i moralizowania. Barwnie i z bogatym słownictwem, ale bez waty. Brzmisz jak ktoś, kto wie, co mówi.',
+    'ZASADY TWARDE:',
+    '1. Używasz WYŁĄCZNIE faktów z sekcji DANE. Nie zmyślasz liczb, procentów, badań, autorów, nazw, historii klientów ani źródeł. Brakującą liczbę zapisz jako {{twoja liczba}}. Własną radę oznacz słowami „moja rada” albo pomiń.',
+    '2. Każda liczba i twierdzenie naukowe musi wynikać z DANE. Spór w literaturze pokaż jako spór. Jedno badanie to nie dowód. Wynik z laboratorium, z korelacji albo z przeglądu nie znaczy „w twoim treningu”: mów ostrożnie („badania pokazują”, „u badanych”).',
+    '3. Żargon tylko z objaśnieniem w tym samym zdaniu. Używaj słów ze środowiska (nazwy ruchów, narzędzi, tematy sporne), ale tylko prawdziwych. Szukaj kąta, o którym mało kto mówi: mit, pytanie, spór, związek z inną dziedziną.',
+    '4. Zakazane: słowa „szyty”, „dopasowany”, „na miarę”, „pod Ciebie”, „naprawdę”; zwroty „w dzisiejszym świecie”, „warto pamiętać”, „dzisiaj opowiem”, „w tym filmie”; antyteza „nie X, tylko Y”; powitania i przedstawianie się. Żadnych długich myślników: zamiast nich przecinek.',
+    '5. Hook mówi do odbiorcy (ty), ma konkret (liczbę, scenę lub nazwę), do 9 słów, sedno w pierwszych 3 słowach. Nie mówi o autorze.',
+    '6. Bez kropek na końcu zdań w tekście mówionym i na ekranie. Kropki tylko w opisie posta.',
+    '7. Nie przedstawiaj autora jako psychologa sportu: psychologia stoi obok treningu. Bez terapii, leczenia, diagnozy bólu i obietnic gwarantowanego efektu.',
+    '8. Jedna rolka to jedna myśl.',
+  ].join('\n'),
+
+  STRUCT: 'STRUKTURA ROLKI: HOOK (0 do 2 s) → STAWKA (do 0:07, jedno zdanie: co traci lub zyskuje widz) → TREŚĆ (3 do 4 beatów, każdy to jedna myśl z konkretem: liczba, scena, nazwa; co beat zmiana kadru) → PUENTA (spełnia obietnicę hooka + jedna prośba: zapisz, wyślij komuś, obserwuj) → PĘTLA (ostatnia linia wraca do słowa z hooka). Tempo mówienia: 2,5 słowa na sekundę.',
+
+  FORMULAS: ['Cost Confession: kwota albo cena jednego błędu', 'Negative Command: Przestań X. Zrób Y', 'Nobody Tells You: nikt ci nie mówi, że…', 'The Replacement: to zastąpiło drogie coś', 'Time Collapse: to zajmowało długo, teraz krótko', 'The Receipt: robiłem X przez N dni, oto liczby', 'Wrong Way, Right Way: robisz X źle i to nie twoja wina', 'Insider Leak: tego nam nie wolno było mówić', 'The Steal: weź gotowiec', 'If This, Then Watch: jeśli sytuacja, ten krótki czas to naprawia', 'Numbered With A Favourite: N rzeczy, numer k jest nieużywany', 'The Objection: „zarzut, który słyszysz”. Dobra, oto wersja, która działa', 'Before And After: stare, nowe, jedno zdanie o dźwigni', 'The Callout: konkretna grupa, to jedyne, co ignorujecie', 'The Flop Record: pierwsze N prób nic nie dało', 'The Verbatim Question: pytanie słowo w słowo, które słyszysz co tydzień', 'Head To Head: A kontra B', 'Cold Open Demo: start w trakcie czynności', 'The Deadline: coś zmienia się, zrób akcję przed tym', 'Permission: nie potrzebujesz tego, co wszyscy mówią, że trzeba', 'Mid-Sentence Start: …i wtedy zwrot akcji', 'Contrarian Flip: znane powiedzenie odwrócone', 'The Statistic: N% grupy i zaskakujący fakt', 'The Reveal: to jest nowe coś', 'Someone Else\'s Result: był jeden człowiek, który osiągnął efekt', 'The Superlative: najszybszy, największy, jedyny X to odpowiedź'].map((s, i) => (i + 1) + ' ' + s).join('\n'),
+
+  // Dowody już zebrane w pracy nad kontem (dokument „IG partia 2 i decyzje 20.11.2026”, sekcje C i D; temat R005 sprawdzony 2026-12-01 na abstraktach).
+  // Poziomy: M mocny, U umiarkowany, O ograniczony lub sporny, H ekstrapolacja. Pełnych tekstów nie wczytano: w opisie zaznacz „na podstawie abstraktu”.
+  EVID: {
+    T07: { src: 'Stoeber i Otto 2006, Personality and Social Psychology Review 10(4), DOI 10.1207/s15327957pspr1004_2; Hill i Curran 2016, metaanaliza 43 badań (N 9838), DOI 10.1177/1088868315596286', level: 'U',
+      note: 'Korelacje z pracy, sportu i edukacji, nie dowód przyczyny. Sprawdzono abstrakty, nie pełne teksty.',
+      facts: ['Perfekcjonizm ma dwa wymiary: dążenie do doskonałości (wysokie własne standardy) i obawy (lęk przed błędem i oceną innych)', 'Dążenie wiązało się z cechami pozytywnymi, o ile człowiek nie boi się nadmiernie błędów i oceny innych (Stoeber i Otto 2006)', 'Metaanaliza 43 badań (N 9838) z pracy, sportu i edukacji: dążenie miało małe ujemne albo nieistotne związki z wypaleniem, obawy miały związki średnie do dużych dodatnie (Hill i Curran 2016)', 'Wypalenie wiąże się z cynizmem i przestaniem dbania o to, co się robi (opis autorów metaanalizy)'] },
+    T18: { src: 'Soderstrom i Bjork 2015, PMID 25910388', level: 'U', note: 'Przeniesienie na siłownię to ekstrapolacja [H].', facts: ['Dobry wynik w trakcie treningu to nie to samo co nauka: wydajność w trakcie ćwiczenia może nie oznaczać trwałego uczenia się'] },
+    T19: { src: 'Czyż 2024, PMID 39205981 (SMD 0,55); Ammar 2024, DOI 10.1007/s10648-024-09892-z (brak istotnej różnicy)', level: 'O', note: 'Temat sporny: pokaż jako spór.', facts: ['Mieszana kolejność ćwiczeń zamiast serii tego samego: jedna metaanaliza SMD 0,55, druga bez istotnej różnicy'] },
+    T20: { src: 'Beilock i Carr 2001, badanie 54 początkujących golfistów', level: 'U', note: 'Badanie laboratoryjne.', facts: ['Pod presją psuje wykonanie myślenie o samym ruchu (u początkujących golfistów)'] },
+    T21: { src: 'Rupprecht 2021, DOI 10.1080/1750984X.2021.1944271', level: 'U', note: 'Podejście do ciężaru to ekstrapolacja [H].', facts: ['Rutyna przed podejściem: SMC 0,31 w układzie pre-post; g 0,64 i 0,70 w eksperymentach'] },
+    T22: { src: 'Terry 2020, DOI 10.1037/bul0000216', level: 'M', note: 'Efekty małe.', facts: ['Muzyka podczas ćwiczeń: nastrój g 0,48, wynik g 0,31, odczuwany wysiłek g 0,22'] },
+    T23: { src: 'Oliveira 2015, DOI 10.3389/fpsyg.2015.01105', level: 'U', note: '', facts: ['Narzucona intensywność obniża przyjemność: SMD -0,41, powyżej progu -1,30'] },
+    T24: { src: 'Behm 2024, DOI 10.1007/s40279-023-01949-3; exercise snacks PMID 40881585', level: 'O', note: 'Wnioski ostrożne.', facts: ['Minimalna dawka: jeden trening tygodniowo dla początkujących; krótkie „przekąski ruchowe” w ciągu dnia'] },
+    T25: { src: 'Przegląd literatury, European Psychiatry 2021', level: 'O', note: 'Korelacje, nie przyczyna.', facts: ['Lęk o wygląd ciała wiąże się z unikaniem ćwiczeń'] },
+    T26: { src: 'Mahmoud 2019, PMID 31773477; przegląd zakresowy 2025, PMID 40111906; De Carvalho 2020, PMID 32081511', level: 'U', note: 'Nie obiecujemy naprawy postawy i nie diagnozujemy bólu.', facts: ['Brak związku pochylonej głowy z większością miar bólu szyi u nastolatków', 'Najsilniejszy związek bólu pleców z zachowaniem siedzącym: przerwy w siedzeniu i statyczne siedzenie', 'Dłuższe mierzone siedzenie wiązało się z natychmiastowym wzrostem bólu pleców'] },
+    T27: { src: 'Chaabene, Behm, Negra, Granacher 2019, DOI 10.3389/fphys.2019.01468; Kay i Blazevich 2012, PMID 21659901; Simic 2013, PMID 22316148', level: 'U', note: 'Przegląd o sile maksymalnej i mocy. Wyczynowcom autorzy radzą ostrożność przed zawodami.', facts: ['Do 60 s na grupę mięśniową strata siły 1-2%, powyżej 60 s 4,0-7,5%', 'Samo rozciąganie jako cała rozgrzewka lepiej pominąć'] },
+  },
+  // wzór struktury i rytmu, gdyby w pomysłach nie było żadnej gotowej rolki (inny temat: nie kopiować treści ani liczb)
+  SAMPLE: { hook: 'Minuta decyduje, czy rozciąganie kradnie ci siłę', spoken: ['Minuta decyduje, czy rozciąganie kradnie ci siłę', 'Do sześćdziesięciu sekund na mięsień: strata jeden, dwa procent', 'Powyżej minuty: nawet siedem i pół procent, a to już ma znaczenie pod ciężarem', 'Pół minuty na łydkę przed przysiadami? Śmiało', 'Po pełnej rozgrzewce, z ruchem i lekką serią, rozciąganie do minuty siły nie obniża', 'Pilnuj jednej liczby: minuta'], cards: [{ t: 0, text: 'MINUTA DECYDUJE' }, { t: 3, text: 'DO 60 s: SPADEK 1-2%' }, { t: 7, text: 'POWYŻEJ 60 s: DO 7,5%' }, { t: 12, text: '30 s NA ŁYDKĘ: ŚMIAŁO' }, { t: 15, text: 'PO ROZGRZEWCE: BEZ STRATY' }, { t: 23, text: 'PILNUJ: 1 MINUTY' }] },
+
+  FORBID: [[/(?<![\p{L}])naprawd[eę](?![\p{L}])/iu, '„naprawdę”'], [/\bszyt\w*/i, '„szyty”'], [/(?<![\p{L}])dopasowan\p{L}*/iu, '„dopasowany”'], [/(?<![\p{L}])na miar[ęe](?![\p{L}])/iu, '„na miarę”'], [/\bpod ciebie\b/i, '„pod Ciebie”'], [/w dzisiejszym świecie/i, '„w dzisiejszym świecie”'], [/warto pamiętać/i, '„warto pamiętać”'], [/dzisiaj opowiem|w tym filmie|w tym materiale/i, 'zapowiedź „dzisiaj opowiem / w tym filmie”']],
+  ANTI: /\bnie\s+[^.,;:!?]{2,40}[,;]\s*(tylko|lecz|ale)\s/i,
+  HELLO: /^(cześć|czesc|hej|witaj|witajcie|jestem|nazywam się|dzisiaj|dziś)(?![\p{L}])/iu,
+
+  // wszystko, co wiemy o temacie: pola pomysłu + dowody z EVID (źródło i poziom dopisują się, gdy pomysł ich nie ma)
+  data(it, d) {
+    const ev = this.EVID[it.topicId || it.id] || {}, facts = [].concat(it.facts || []).map((f) => (f.label || '') + ': ' + (f.txt || f.value)), more = (ev.facts || []).filter((x) => !facts.includes(x));
+    return { tytul: it.title, hook_z_banku: d.hook || it.hook || '', notatka: it.note || ev.note || '', streszczenie: it.summary || '', fakty: [...facts, ...more], punkty: it.items || [], zrodlo: d.src || it.src || ev.src || '', poziom_dowodow: it.level || ev.level || '', spor_w_literaturze: it.compare ? 'tak' : '' };
+  },
+  sample(it) { // wzór: pierwsza gotowa rolka z pomysłów (inny temat), w przeciwnym razie wbudowany
+    const r = ((SYNC.ideas && SYNC.ideas.items) || []).find((x) => x.id !== it.id && x.spoken && x.spoken.length >= 4 && x.cards && x.cards.length >= 4);
+    const s = r ? { hook: r.hook || r.spoken[0], spoken: r.spoken, cards: r.cards } : this.SAMPLE;
+    return { hook: this.noDot(s.hook), spoken: s.spoken.map((l) => this.noDot(l)), cards: s.cards.map((c) => ({ t: c.t, text: String(c.text).replace(/[.]+$/, '') })) };
+  },
+  noDot(s) { return String(s || '').trim().replace(/[.…]+$/, '').trim(); },
+
+  // czyszczenie tekstu z AI do wymagań marki; zwraca teksty i listę poprawek (pokazywaną autorowi)
+  clean(s, kind) {
+    let t = String(s || '').replace(/\s*[—–]\s*/g, ', ').replace(/\s+/g, ' ').trim(); const fx = [];
+    if (/(?<![\p{L}])naprawd[eę](?![\p{L}])/iu.test(t)) { t = t.replace(/\s*(?<![\p{L}])naprawd[eę](?![\p{L}]),?/giu, '').replace(/^\s+/, ''); fx.push('usunięte „naprawdę”'); }
+    if (kind === 'spoken' || kind === 'card') { const n = t.replace(/[.…]+$/, '').trim(); if (n !== t) fx.push('kropka na końcu'); t = n; }
+    if (kind === 'card') t = t.toLocaleUpperCase('pl').replace(/(\d)\s+S\b/g, '$1 s').replace(/(\d)\s+MIN\b/g, '$1 min');
+    return { t, fx };
+  },
+
+  // uwagi do tekstu (używane w Flow.parse): zwraca [{lv, text}]
+  check(x) {
+    const out = [], all = [x.hook, ...x.spoken, ...x.cards.map((c) => c.text), x.caption].join(' \n ');
+    if (/\{\{[^}]*\}\}/.test(all)) out.push({ lv: 'bad', text: 'W tekście zostało miejsce do uzupełnienia {{…}} (brakująca liczba lub dana). Wpisz prawdziwą wartość ze źródła albo usuń zdanie.' });
+    const hit = []; for (const [re, name] of this.FORBID) if (re.test(all)) hit.push(name); if (hit.length) out.push({ lv: 'warn', text: 'Zakazane w tej marce: ' + hit.join(', ') + '. Zamień na inne słowo.' });
+    if (this.ANTI.test(x.spoken.join('. '))) out.push({ lv: 'warn', text: 'Wygląda na antytezę „nie X, tylko Y”. Powiedz wprost, co jest prawdą.' });
+    if (this.HELLO.test(x.hook) || this.HELLO.test(x.spoken[0] || '')) out.push({ lv: 'warn', text: 'Rolka zaczyna się od powitania lub zapowiedzi. Zacznij od zdania, które normalnie padłoby w szóstej sekundzie.' });
+    if (/[—–]/.test([x.hook, ...x.spoken, ...x.cards.map((c) => c.text)].join(' '))) out.push({ lv: 'warn', text: 'Długi myślnik w tekście mówionym lub na ekranie: zamień na przecinek.' });
+    if ([...x.spoken, ...x.cards.map((c) => c.text)].some((l) => /[.…]$/.test(l))) out.push({ lv: 'warn', text: 'Kropka na końcu zdania w tekście mówionym lub na ekranie (kropki tylko w opisie).' });
+    const long = x.cards.filter((c) => this.wc(c.text) > 6).length; if (long) out.push({ lv: 'warn', text: long + ' ' + (long === 1 ? 'karta ma' : 'karty mają') + ' więcej niż 6 słów (czytelność z wyciągniętej ręki).' });
+    if (x.hashtags.length && x.hashtags.length !== 3) out.push({ lv: 'warn', text: 'Marka trzyma 3 hashtagi, jest ' + x.hashtags.length + '.' });
+    return out;
+  },
+  wc(s) { return (String(s || '').match(/\S+/g) || []).length; },
+
+  // ── Główna procedura: plan → skrypt → kontrola i rozwinięcie → czyszczenie ──
+  async write(it, d, o) { // o: {dur, hint, step(p, txt)}
+    const dur = o.dur, words = Math.round(dur * 2.5), data = this.data(it, d), ex = this.sample(it), step = o.step || (() => {}), hint = o.hint ? '\nWSKAZÓWKI AUTORA (mają pierwszeństwo przed Twoimi pomysłami, ale nie zwalniają z zasad): ' + o.hint : '';
+    const sys = this.SYS + '\n' + this.STRUCT;
+    // 1. plan: kąt, 3 hooki z różnych formuł, które fakty wolno użyć, czego brakuje
+    step(0.12, 'plan: kąt i trzy hooki');
+    let plan = null;
+    try {
+      plan = await AI.json(sys, 'DANE (JSON): ' + JSON.stringify(data) + hint + '\n\nKROK 1 z 2: zaplanuj rolkę na ok. ' + dur + ' s. Zwróć JSON:\n{"kat":"jedno zdanie: nieoczywisty kąt, mit, pytanie albo spór wynikający z DANE","hooki":[{"formula":"numer i nazwa formuły","tekst":"hook do 9 słów","ekran":"do 6 słów na ekran"}],"wybor":0,"fakty":["do 6 twierdzeń, które wolno użyć, każde z DANE, przy liczbie dopisz źródło z DANE"],"pojecia":["żargon do objaśnienia w tekście, jeśli jest"],"brak":["czego brakuje, aby rolka była w pełni gotowa: liczba, źródło, scena do nagrania"]}\nDokładnie 3 hooki, z 3 RÓŻNYCH formuł. Formuły:\n' + this.FORMULAS, 1500);
+    } catch (e) { console.warn('plan AI nie wyszedł, piszę bez planu', e); }
+    const hooks = ((plan && plan.hooki) || []).map((x) => ({ f: String(x.formula || '').replace(/^\d+\s*/, '').split(':')[0].trim(), t: this.clean(String(x.tekst || x.hook || '').trim(), 'spoken').t, s: this.clean(String(x.ekran || x.tekst || '').trim(), 'card').t })).filter((x) => x.t);
+    const wi = Math.min(hooks.length - 1, Math.max(0, +(plan && plan.wybor) || 0)), hook = hooks.length ? hooks[wi].t : (d.hook || it.hook || '');
+    // 2. skrypt z rozpiską ról i czasów
+    step(0.4, 'skrypt z rozpiską czasu');
+    const ask = (extra) => AI.json(sys, 'DANE (JSON): ' + JSON.stringify(data) + hint + '\nPLAN (z kroku 1): ' + JSON.stringify({ kat: plan && plan.kat || '', hook, fakty: plan && plan.fakty || [], pojecia: plan && plan.pojecia || [] }) + '\nWZÓR STRUKTURY I RYTMU (inny temat: nie kopiuj treści ani liczb): ' + JSON.stringify(ex)
+      + '\n\nKROK 2 z 2: napisz pełną rolkę na ' + dur + ' s. Mówione razem ok. ' + words + ' słów (od ' + Math.round(words * 0.85) + ' do ' + Math.round(words * 1.15) + '), czyli 7 do 9 zdań. Zwróć JSON:\n{"spoken":[{"rola":"HOOK","text":"…"},{"rola":"STAWKA","text":"…"},{"rola":"TRESC","text":"…"},{"rola":"TRESC","text":"…"},{"rola":"TRESC","text":"…"},{"rola":"PUENTA","text":"…"}],"cards":[{"t":0,"text":"WIELKIMI LITERAMI, max 6 słów"}],"caption":"opis posta","hashtags":["trzy bez #"],"todo":["co autor musi sprawdzić albo nagrać"]}\n'
+      + 'Wymagania: pierwsze zdanie = dokładnie wybrany hook. Role w kolejności: HOOK, STAWKA, 3 do 4 razy TRESC, PUENTA; ostatnie zdanie wraca do słowa z hooka (pętla). Zdań TRESC ma być tyle, ile jest beatów, każde z konkretem z DANE albo PLANU. Karty: 6 do 8, czasy w sekundach rosnące od 0, ostatnia najpóźniej ' + (dur - 2) + ' s, jedna karta na beat, pierwsza to hook albo nazwa zjawiska, ostatnia to hasło pętli. Opis: pierwsza linia = hook (musi przeżyć ucięcie „… więcej”), 2 do 4 krótkich zdań, jedno wezwanie, 2 do 3 emotikony, linia „Źródło: …” z pola zrodlo z DANE, jeśli jest; kropki w opisie dozwolone. Hashtagi dokładnie 3. W todo wpisz każdą brakującą liczbę, źródło lub scenę do nagrania.' + (extra || ''), 3000);
+    let j = await ask(''); let r = this.shape(j, dur, hook), bad = this.defects(r, words, dur);
+    // 3. kontrola długości i zasad: jedno rozwinięcie z konkretną listą braków
+    if (bad.length) {
+      step(0.72, 'rozwijam: ' + bad[0]);
+      try { const j2 = await ask('\nPOPRAWKA: poprzednia wersja jest za słaba: ' + bad.join('; ') + '. Oto ona: ' + JSON.stringify(j) + '\nZachowaj hook i fakty, dopisz brakujące beaty i napisz pełną wersję od nowa według wymagań.'); const r2 = this.shape(j2, dur, hook); if (this.defects(r2, words, dur).length <= bad.length && r2.spoken.length >= r.spoken.length) { r = r2; bad = this.defects(r, words, dur); } } catch (e) { console.warn('rozwinięcie nie wyszło', e); }
+    }
+    step(0.92, 'czyszczenie wg zasad marki');
+    const fixes = new Set(), cl = (arr, k) => arr.map((s) => { const c = this.clean(s, k); c.fx.forEach((f) => fixes.add(f)); return c.t; }).filter(Boolean);
+    const spoken = cl(r.spoken, 'spoken'), cards = r.cards.map((c) => { const q = this.clean(c.text, 'card'); q.fx.forEach((f) => fixes.add(f)); return { t: c.t, text: q.t }; }).filter((c) => c.text);
+    const todo = [...new Set([...(plan && plan.brak || []), ...r.todo].map((s) => String(s).trim()).filter(Boolean))].slice(0, 6);
+    return { hook: spoken[0] ? spoken[0] : hook, hooks, kat: (plan && plan.kat) || '', spoken, cards, caption: this.capFix(r.caption, data.zrodlo), hashtags: r.hashtags.slice(0, 3), todo, fixes: [...fixes], short: bad, src: data.zrodlo, level: data.poziom_dowodow, note: data.notatka };
+  },
+  shape(j, dur, hook) { // ujednolicenie odpowiedzi modelu
+    const sp = [].concat(j.spoken || []).map((x) => (typeof x === 'string' ? { rola: '', text: x } : { rola: String(x.rola || '').toUpperCase(), text: String(x.text || x.tekst || '') })).filter((x) => x.text.trim());
+    const cs = [].concat(j.cards || []).map((c, i, a) => (typeof c === 'string' ? { t: Math.round(i * dur / a.length), text: c } : { t: Math.max(0, +c.t || 0), text: String(c.text || '').trim() })).filter((c) => c.text);
+    if (sp.length && hook && !sp[0].text.trim()) sp[0].text = hook;
+    return { spoken: sp.map((x) => x.text.trim()), roles: sp.map((x) => x.rola), cards: cs, caption: String(j.caption || '').trim(), hashtags: [].concat(j.hashtags || []).map((s) => String(s).replace(/^#/, '').replace(/\s+/g, '')).filter(Boolean), todo: [].concat(j.todo || []).map(String) };
+  },
+  defects(r, words, dur) { // co jest nie tak, żeby poprosić o poprawkę
+    const out = [], sw = this.wc(r.spoken.join(' '));
+    if (r.spoken.length < 6) out.push('za mało zdań lektora (' + r.spoken.length + ', ma być 7 do 9)');
+    if (sw < words * 0.75) out.push('za krótki tekst (' + sw + ' słów, ma być ok. ' + words + ')');
+    if (sw > words * 1.3) out.push('za długi tekst (' + sw + ' słów, ma być ok. ' + words + ')');
+    if (r.cards.length < 5) out.push('za mało kart (' + r.cards.length + ', ma być 6 do 8)');
+    if (r.roles.some(Boolean) && !(r.roles.includes('STAWKA') && r.roles.includes('PUENTA'))) out.push('brak roli STAWKA albo PUENTA');
+    if (!r.caption) out.push('brak opisu posta');
+    return out;
+  },
+  capFix(c, src) { let t = String(c || '').replace(/\s*[—–]\s*/g, ', ').trim(); if (src && t && !/[zź]r[oó]d[łl]/i.test(t)) t += '\n\nŹródło: ' + src; return t; },
+};
+
 /* TOR ROLKI (v0.25): jedna droga Pomysł → Tekst (weryfikacja) → Wideo → Publikacja.
    Pasek kroków nad zakładkami pokazuje, gdzie jesteś; ze wszystkich miejsc „Nowa rolka” prowadzi tu, nie do pustego projektu.
    Po zatwierdzeniu tekstu rolka buduje się sama (sceny z kart, lektor w Audio), a Publikacja dostaje komplet: tytuł, opis ze źródłem, hashtagi, miniaturę z hooka.
@@ -4022,7 +4268,7 @@ const Flow = {
   wc(s) { return (String(s || '').match(/\S+/g) || []).length; },
 
   // ── Lista pomysłów: tematy z rolki.json (z numerami R00x) + pomysły z ideas.json (z gotowym tekstem) w jednej liście ──
-  fmt(t) { const n = String(t.num || ''), f = String(t.format || ''); return /^K/.test(n) || (/karuzel/i.test(f) && !/reel|rolk/i.test(f)) ? 'karuzela' : 'rolka'; },
+  fmt(t) { const n = String(t.num || ''), f = String(t.format || ''); return /^K/.test(n) || (/karuzel/i.test(f) && !/reel|rolk/i.test(f)) ? 'karuzela' : /^P/.test(n) ? 'post' : 'rolka'; },
   norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l').replace(/[^a-z0-9]+/g, ' ').trim(); },
   merge(sy) {
     const topics = (Publish.topics || []).filter((t) => !/^opublikowan/i.test(t.status || '')), used = new Set(), key = (t, i) => { const m = NUM_RE.exec(t.num || ''); return m ? 'RKP'.indexOf(m[1]) * 1e6 + (+m[2]) : 3e6 + i; };
@@ -4055,6 +4301,7 @@ const Flow = {
     if (/\d/.test(all) && !x.src) add('warn', 'W tekście są liczby, a pole „Źródło” jest puste. Dodaj źródło albo usuń liczby (wiarygodność E-E-A-T).');
     if (!x.caption) add('warn', 'Brak opisu posta: trafi do Publikacji pusty.');
     for (const s of d.todo || []) add('warn', 'AI prosi o sprawdzenie: ' + s);
+    for (const p of Writer.check(x)) add(p.lv, p.text);
     return x;
   },
   autoCards(x) { // karty z mówionych zdań: hook, kilka skrótów, CTA
@@ -4083,16 +4330,21 @@ const Flow = {
 
   // ── AI: szkic tekstu rolki ──
   async aiDraft(it) {
-    if (this.busy) return; const d = this.draft(it), dur = clamp(+d.dur || 30, 15, 60); this.busy = true; const pr = progressModal('Piszę tekst rolki (AI)'); pr.set(0.25, 'układanie hooka, lektora i kart');
+    if (this.busy) return; const d = this.draft(it), dur = clamp(+d.dur || 30, 15, 60); this.busy = true; const pr = progressModal('Piszę rolkę (AI): plan, skrypt, kontrola'), run = Term.begin('TEKST', 'rolka „' + it.title.slice(0, 32) + '” na ' + dur + ' s'); pr.set(0.06, 'zbieram dane tematu i źródła');
     try {
-      const facts = { tytul: it.title, hook: d.hook || it.hook || '', streszczenie: it.summary || '', zrodlo: d.src || it.src || '', poziom_dowodow: it.level || '', zastrzezenie: d.note || it.note || '', fakty: it.facts || [], punkty: it.items || [] }, words = Math.round(dur * 2.4);
-      const j = await AI.json('Jesteś copywriterem polskiego trenera personalnego (psychologia sportu, nauka o treningu). Piszesz zwięźle, konkretnie, po polsku, bez waty, bez myślników jako ozdobników, bez marketingowego żargonu. Używasz WYŁĄCZNIE faktów z podanych danych: NIE zmyślasz liczb, procentów, nazw badań ani źródeł. Gdy danych brakuje, piszesz mechanizm i praktyczną wskazówkę bez liczb, a w polu "todo" wymieniasz, co autor musi sprawdzić. ' + BRAND_CTX(),
-        `Dane tematu (JSON): ${JSON.stringify(facts)}\nNapisz pionową rolkę na ok. ${dur} s. Zwróć JSON:\n{"hook":"pierwsze zdanie mówione, max 9 słów","spoken":["5 do 8 krótkich zdań lektora, razem ok. ${words} słów, pierwsze = hook"],"cards":[{"t":0,"text":"tekst na ekranie, max 6 słów"}],"caption":"opis posta, 3 do 5 krótkich zdań, pierwsza linia = hook; linię „Źródło: …” dodaj tylko, gdy podano zrodlo","hashtags":["5 hashtagów bez #"],"todo":["co autor musi sprawdzić, np. brak źródła dla liczb"]}\nKart 5 do 7: pierwsza t=0 (hook), ostatnia to wezwanie „Obserwuj po więcej”, czasy w sekundach rosnące, ostatnia przed ${dur - 2} s.`, 2600);
-      const sp = [].concat(j.spoken || []).map((s) => String(s).trim()).filter(Boolean); if (sp.length < 2) throw new Error('Model zwrócił za mało tekstu. Spróbuj jeszcze raz.');
-      const cs = [].concat(j.cards || []).map((c, i, a) => typeof c === 'string' ? { t: Math.round(i * dur / a.length), text: c } : { t: +c.t || 0, text: String(c.text || '').trim() }).filter((c) => c.text);
-      d.hook = String(j.hook || sp[0]).trim(); d.spoken = sp.join('\n'); d.cards = cs.map((c) => this.t(c.t) + '  ' + c.text).join('\n'); d.caption = String(j.caption || '').trim(); d.hashtags = [].concat(j.hashtags || []).map((s) => '#' + String(s).replace(/^#/, '')).filter((s) => s.length > 1).join(' '); d.todo = [].concat(j.todo || []).map(String).slice(0, 5); d.dur = dur; d.ai = true;
-      pr.close(); toast('Szkic gotowy. Przeczytaj go uważnie i popraw, zanim zatwierdzisz.', 'ok', 6000);
-    } catch (e) { pr.close(); toast('AI nie napisało tekstu: ' + errText(e), 'bad', 9000); } finally { this.busy = false; this.pullUsage(2500); if (this.rev === it.id) Ideas.render(); }
+      const r = await Writer.write(it, d, { dur, hint: d.hint, step: (p, txt) => { pr.set(p, txt); Term.info('TEKST', txt); } });
+      if (r.spoken.length < 2) throw new Error('Model zwrócił za mało tekstu. Spróbuj jeszcze raz albo włącz Claude (klucz w Workerze).');
+      d.hook = r.hook; d.hooks = r.hooks; d.kat = r.kat; d.spoken = r.spoken.join('\n'); d.cards = r.cards.map((c) => this.t(c.t) + '  ' + c.text).join('\n'); d.caption = r.caption; d.hashtags = r.hashtags.map((s) => '#' + s).join(' ');
+      d.todo = r.todo; d.fixes = r.fixes; d.dur = dur; d.ai = true; if (!d.src && r.src) d.src = r.src; if (!d.note && r.note) d.note = r.note;
+      const w = Writer.wc(d.spoken), warn = r.short.length ? 'uwaga: ' + r.short.join('; ') : '';
+      run.end(warn ? 'warn' : true, w + ' słów · ' + r.spoken.length + ' zdań · ' + r.cards.length + ' kart' + (r.fixes.length ? ' · poprawki: ' + r.fixes.join(', ') : '') + (warn ? ' · ' + warn : ''));
+      pr.close(); toast(r.short.length ? 'Szkic gotowy, ale krótszy niż zakładałem (' + r.short[0] + '). Dopisz brakujące beaty albo kliknij ponownie z wskazówkami.' : 'Szkic gotowy. Przeczytaj go uważnie, wybierz hook i popraw, zanim zatwierdzisz.', r.short.length ? 'warn' : 'ok', 7000);
+    } catch (e) { run.end(false, errText(e)); pr.close(); toast('AI nie napisało tekstu: ' + errText(e), 'bad', 9000); } finally { this.busy = false; this.pullUsage(2500); if (this.rev === it.id) Ideas.render(); }
+  },
+  pickHook(it, k) { // podmiana hooka: pierwsze zdanie lektora i pierwsza karta
+    const d = this.draft(it), old = d.hook, sp = String(d.spoken || '').split(/\r?\n/); if (sp.length && (!sp[0].trim() || sp[0].trim() === old.trim())) sp[0] = k.t; else sp.unshift(k.t);
+    d.spoken = sp.join('\n'); d.hook = k.t; const cs = String(d.cards || '').split(/\r?\n/); if (cs.length && /^\d{1,2}:\d{2}/.test(cs[0])) cs[0] = cs[0].replace(/^(\d{1,2}:\d{2}(?:[.,]\d+)?)\s+.*$/, '$1  ' + (k.s || k.t)); d.cards = cs.join('\n');
+    Term.ok('TEKST', 'hook: ' + k.t.slice(0, 40) + (k.f ? ' (' + k.f + ')' : '')); Ideas.render();
   },
   async fromDoc(it) { // tekst z dokumentu „Rolki” (Agent John)
     const d = this.draft(it), ta = h('textarea', { rows: 9, placeholder: 'Wklej treść dokumentu „Rolki” (Google Docs: Ctrl+A, Ctrl+C)…', style: { width: '100%' } }), link = h('input', { type: 'text', placeholder: 'albo link do dokumentu udostępnionego linkiem', style: { flex: 1, minWidth: 0 } }), sel = h('select', { style: { marginTop: '6px' } });
@@ -4142,7 +4394,10 @@ const Flow = {
     for (const c of Ideas.checks(it)) M.append(h('div', { class: 'warnrow ' + c.lv }, '⚠ ' + c.text + ' ', c.url ? h('a', { href: c.url, target: '_blank', rel: 'noopener' }, 'zobacz') : null));
     if (!(it.src || d.src)) M.append(h('div', { class: 'hint', style: { margin: '6px 0' }, html: rich('Ten pomysł nie ma źródła. AI napisze strukturę i mechanizm, a (liczby i badania) wpisz sam z dokumentu źródłowego.') }));
     M.append(h('div', { class: 'row', style: { margin: '10px 0 4px', flexWrap: 'wrap' } }, h('button', { class: 'btn' + (empty ? ' pri' : ''), onclick: () => self.aiDraft(it) }, empty ? '✨ Napisz tekst z AI' : '✨ Przepisz tekst z AI'), h('button', { class: 'btn', onclick: () => self.fromDoc(it) }, '📥 Z dokumentu Agent John'), h('button', { class: 'btn', title: 'Układa karty tekstu na ekranie z mówionych zdań (bez AI)', onclick: () => { const x = self.parse(d); d.cards = self.autoCards(x).map((c) => self.t(c.t) + '  ' + c.text).join('\n'); Ideas.render(); } }, '↻ Ułóż karty z mówionego')),
-      h('div', { class: 'fine' }, 'Szkic od AI zużywa ok. 220 neuronów (ok. 2% dziennego limitu 10 000). Zawsze przeczytaj go sam: AI nie zna źródeł.'));
+      h('div', { class: 'fine' }, 'Szkic od AI to 2 do 3 zapytań: ok. 500 do 900 neuronów (5 do 9% dziennego limitu 10 000). Bez klucza Claude pisze Llama: słabsza po polsku, sprawdź każde zdanie. AI zna tylko fakty z tego pomysłu, nie szuka źródeł.'));
+    M.append(field('Wskazówki dla AI (opcjonalnie)', inp('hint', { placeholder: 'np. zacznij od mitu o rozciąganiu; ton: żartobliwy; dodaj scenę z siłowni' }), 'Mają pierwszeństwo przed pomysłami AI, ale nie zwalniają z zasad marki.'));
+    if (d.hooks && d.hooks.length > 1) M.append(h('div', { class: 'fld' }, h('label', {}, 'Warianty hooka (kliknij, żeby podmienić)'), h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '6px' } }, ...d.hooks.map((k) => h('button', { class: 'btn' + (k.t === d.hook ? ' pri' : ''), title: (k.f ? 'Formuła: ' + k.f + '. ' : '') + 'Karta na ekran: ' + k.s, onclick: () => self.pickHook(it, k) }, k.t + (k.f ? '  ·  ' + k.f : ''))))));
+    if (d.fixes && d.fixes.length) M.append(h('div', { class: 'fine' }, 'Poprawione automatycznie wg zasad marki: ' + d.fixes.join(', ')));
     if (d.todo && d.todo.length) for (const s of d.todo) M.append(h('div', { class: 'warnrow' }, '⚠ AI prosi o sprawdzenie: ' + s));
     M.append(field('Hook (pierwsze zdanie rolki)', inp('hook', { placeholder: 'max 9 słów' })), field('Mówione (lektor): jedno zdanie w linii', area('spoken', 7, 'Minuta decyduje, czy rozciąganie kradnie ci siłę.\nDo sześćdziesięciu sekund…'), 'Trafia do Audio (prompter) i do scen jako tekst lektora.'),
       field('Tekst na ekranie: czas i tekst, jedna karta w linii', area('cards', 7, '0:00  MINUTA DECYDUJE\n0:04  DO 60 s: SPADEK 1-2%\n0:26  Obserwuj po więcej'), 'Format 0:03  TEKST. Pierwsza karta = okładka rolki, ostatnia = wezwanie do obserwacji; liczby z % dostają dużą kartę.'),
@@ -4336,11 +4591,53 @@ async function reelsDialog() {
   (async () => { let n = 0; for (const j of need) { if (!alive || n++ >= 14) break; try { const u = await reelThumbRender(j.r); if (!alive) break; const rec = { u, sig: j.sig }; await reelThumbSave(j.p, j.r.id, rec); j.th.textContent = ''; j.th.style.backgroundImage = 'url(' + u + ')'; } catch (e) { console.warn('miniatura', e); } await tick(); } })();
 }
 
+/* START (v0.26): strona główna. Minimalna: trzy karty (Rolka, Karuzela, Post), w każdej 4 kroki i wybór tematu z jednym przyciskiem „Zacznij”.
+   Kolory marki są z boku (3 próbki, bez rozbudowanego panelu; pełna Marka to osobna, ostatnia zakładka).
+   Pod kartami terminal (term.js): każdy krok i połączenie z potwierdzeniem ✓/✗ oraz podpisem tego, co jest rozłączone. */
+const Start = {
+  built: false, checked: false, sel: {},
+  show() {
+    if (!this.built) { this.built = true; } this.render();
+    Publish.loadPlan().then(() => { if (S.tab === 'start') this.render(); }).catch(() => {});
+    if (!this.checked) { this.checked = true; setTimeout(() => { Term.check().catch((e) => Term.bad('SYS', errText(e))); }, 350); }
+  },
+  STEPS: {
+    rolka: ['Wybierz temat i kliknij „Zacznij”', 'Sprawdź tekst: hook, lektor, karty (AI pisze szkic, Ty poprawiasz)', 'Wideo: dopracuj montaż, nagraj głos w Audio', 'Publikacja: opis, miniatura, wysyłka'],
+    karuzela: ['Wybierz temat i kliknij „Zacznij”', 'Slajdy układają się z pomysłu (przycisk „Rozwiń z AI” dopisze więcej)', 'Grafiki: popraw tekst i kolory każdego slajdu', 'Eksport PNG i opis w Publikacji'],
+    post: ['Wybierz temat i kliknij „Zacznij”', 'Powstaje jeden slajd z najmocniejszym faktem', 'Grafiki: popraw tekst i kolory', 'Eksport PNG (4:5) i opis w Publikacji'],
+  },
+  render() {
+    const r = $('#m-start'); if (!r || !P.cur) return; r.innerHTML = '';
+    let ideas = []; try { ideas = Ideas.list().filter((x) => !x.held); } catch (e) { Term.bad('SYS', 'lista pomysłów: ' + errText(e)); }
+    const card = (kind, icon, title, hint, go) => {
+      const sel = h('select', { 'aria-label': 'Temat: ' + title, style: { width: '100%' } }), pref = ideas.slice().sort((a, b) => ((a.fmt === kind ? 0 : 1) - (b.fmt === kind ? 0 : 1)) || (kind === 'rolka' ? ((b.cards && b.cards.length ? 1 : 0) - (a.cards && a.cards.length ? 1 : 0)) : 0) || ((a.prio || 3) - (b.prio || 3)));
+      for (const it of pref) sel.append(h('option', { value: it.id }, (it.num ? it.num + ' · ' : '') + it.title + (kind === 'rolka' && it.cards && it.cards.length ? '  (tekst gotowy)' : '')));
+      if (!pref.length) sel.append(h('option', { value: '' }, 'Ładuję tematy…'));
+      if (this.sel[kind] && pref.some((x) => x.id === this.sel[kind])) sel.value = this.sel[kind]; sel.onchange = () => { this.sel[kind] = sel.value; };
+      const btn = h('button', { class: 'btn pri', style: { padding: '9px 14px', fontSize: '14px' }, disabled: !pref.length, onclick: () => { const it = pref.find((x) => x.id === sel.value) || pref[0]; if (it) { Term.info('TOR', kind + ': start z tematu „' + it.title.slice(0, 40) + '”'); go(it); } } }, '▶ Zacznij');
+      return h('div', { class: 'stcard' }, h('h3', {}, icon + ' ' + title), h('div', { class: 'fine' }, hint),
+        h('ol', {}, ...this.STEPS[kind].map((t) => h('li', { html: rich(t) }))), h('div', { style: { flex: 1 } }), h('label', { class: 'fine' }, 'Temat'), sel,
+        h('div', { class: 'row' }, btn, h('button', { class: 'btn sm fix', title: 'Opisz własny pomysł: AI napisze szkic do sprawdzenia', onclick: () => Flow.newFromBrief() }, '✨ Własny pomysł')));
+    };
+    const b = P.cur.brand, detach = () => { if (b.auto) { b.auto = false; try { if (Brand.autoBox) Brand.updCard(); } catch (e) { /* karta marki nie jest jeszcze zbudowana */ } } };
+    const col = (role, short, label) => { const pick = h('input', { type: 'color', value: String(b.colors[role] || '#000000').toLowerCase(), 'aria-label': label, title: label + ': ' + b.colors[role], style: { width: '34px', height: '30px', padding: 0 } }); pick.oninput = () => { b.colors[role] = pick.value.toUpperCase(); detach(); try { Brand.syncPal(b); } catch (e) { /* paleta */ } pick.title = label + ': ' + b.colors[role]; touch(); }; return h('label', { class: 'stcol' }, pick, h('span', { class: 'fine' }, short)); };
+    const side = h('aside', { class: 'stside' }, h('div', { class: 'stbox' }, h('div', { class: 'ph', style: { padding: '0 0 6px' } }, 'Marka', h('span', { class: 'tag ' + (b.auto ? 'ok' : 'off') }, b.auto ? 'z automatu' : 'ręczna')),
+      h('div', { class: 'row', style: { gap: '10px' } }, col('primary', 'tekst', 'Kolor tekstu'), col('background', 'tło', 'Kolor tła'), col('accent', 'akcent', 'Kolor akcentu')),
+      h('div', { class: 'fine', style: { margin: '8px 0 6px' } }, (b.handle || '@trenuj.smialo') + ' · ' + (b.headingFont || '') + ' / ' + (b.bodyFont || '')),
+      h('button', { class: 'btn sm', onclick: () => S.go('brand') }, 'Czcionki, logo, szablony →')),
+      h('div', { class: 'stbox' }, h('div', { class: 'ph', style: { padding: '0 0 6px' } }, 'Projekt'), h('div', { class: 'fine', style: { marginBottom: '6px' } }, P.cur.name + ' · ' + (P.cur.reels || []).length + ' ' + plu((P.cur.reels || []).length, 'rolka', 'rolki', 'rolek')),
+        h('button', { class: 'btn sm', onclick: () => reelsDialog() }, '📂 Moje rolki (Ctrl+O)')));
+    r.append(h('div', { class: 'stwrap' }, h('div', { class: 'stmain' }, h('h2', {}, 'Co dziś tworzysz?'),
+      h('div', { class: 'stgrid' }, card('rolka', '🎬', 'Rolka', 'Pionowe wideo 9:16 z lektorem i napisami', (it) => Flow.open(it)), card('karuzela', '🖼', 'Karuzela', 'Kilka slajdów 4:5 do przesuwania', (it) => { Ideas.selId = it.id; Ideas.makeCarousel(it); }), card('post', '📝', 'Post', 'Jeden obraz 4:5 z jedną myślą', (it) => { Ideas.selId = it.id; Ideas.makePost(it); })),
+      Term.ui()), side));
+  },
+};
+
 /* POWŁOKA: zakładki, menu, projekty, wersje, eksport/import, asystent treści, status integracji, O autorze, Sugestie */
 const S = {
-  tab: 'brand',
-  mods: { brand: Brand, ideas: Ideas, creative: Creative, video: Video, audio: AudioStudio, publish: Publish },
-  names: [['brand', 'Marka'], ['ideas', 'Pomysły'], ['creative', 'Grafiki'], ['audio', 'Audio'], ['video', 'Wideo'], ['publish', 'Publikacja']],
+  tab: 'start',
+  mods: { start: Start, brand: Brand, ideas: Ideas, creative: Creative, video: Video, audio: AudioStudio, publish: Publish },
+  names: [['start', 'Start'], ['ideas', 'Pomysły'], ['creative', 'Grafiki'], ['audio', 'Audio'], ['video', 'Wideo'], ['publish', 'Publikacja'], ['brand', 'Marka']],
   go(tab, force) {
     if (!P.cur) return; if (tab === this.tab && !force) return; const prev = this.mods[this.tab]; if (prev && prev.hide && tab !== this.tab) prev.hide();
     this.tab = tab; $$('.tab').forEach((b) => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab); }); $$('.mod').forEach((m) => m.classList.toggle('on', m.id === 'm-' + tab));
@@ -4549,14 +4846,14 @@ async function boot() {
   $('#btnReels').onclick = reelsDialog; $('#btnIdea').onclick = ideaDialog; $('#btnAI').onclick = () => Flow.newFromBrief(); $('#btnMenu').onclick = (e) => mainMenu(e.currentTarget);
   const nm = $('#projName'); nm.addEventListener('change', () => { if (P.cur) { P.cur.name = nm.value.trim() || 'Projekt'; nm.value = P.cur.name; touch(); } });
   bus.on('project', () => { nm.value = P.cur.name; S.go(S.tab, true); });
-  window.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'o') { e.preventDefault(); reelsDialog(); return; } if ((e.ctrlKey || e.metaKey) && /^[1-6]$/.test(e.key) && !e.target.closest('input,textarea,select')) { e.preventDefault(); S.go(S.names[+e.key - 1][0]); } });
+  window.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'o') { e.preventDefault(); reelsDialog(); return; } if ((e.ctrlKey || e.metaKey) && /^[1-7]$/.test(e.key) && !e.target.closest('input,textarea,select')) { e.preventDefault(); S.go(S.names[+e.key - 1][0]); } });
   document.addEventListener('visibilitychange', () => { if (document.hidden && P.cur && P.dirty) saveNow(); }); window.addEventListener('beforeunload', () => { if (P.cur && P.dirty) saveNow(); });
   window.addEventListener('error', (e) => { if (e.message && !/ResizeObserver/.test(e.message)) toast('Błąd aplikacji (' + APP.ver + '): ' + e.message, 'bad', 9000); }); window.addEventListener('unhandledrejection', (e) => { console.error(e.reason); toast('Błąd (' + APP.ver + '): ' + errText(e.reason), 'bad', 9000); });
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* opcjonalne */ }
   Flow.pullUsage(800); setInterval(() => Flow.pullUsage(), 300000);
   try {
     const last = localStorage.getItem('css-last'), list = await listProjects(); let id = list.find((p) => p.id === last) ? last : (list[0] && list[0].id);
-    if (!id) { await createProject('Mój pierwszy projekt'); toast('Marka i pomysły ładują się same (Drive, Instagram). Zacznij od zakładki Pomysły: wybierz temat i kliknij „▶ Zrób rolkę”.', 'info', 9000); } else await openProject(id);
+    if (!id) { await createProject('Mój pierwszy projekt'); toast('Marka i pomysły ładują się same (Drive, Instagram). Zacznij od zakładki Start: wybierz temat i kliknij „▶ Zacznij”.', 'info', 9000); } else await openProject(id);
   } catch (e) { console.error(e); toast('Nie udało się otworzyć bazy projektów: ' + errText(e) + '. Sprawdź, czy przeglądarka nie blokuje danych witryn (tryb prywatny).', 'bad', 15000); }
 }
 // ── Nowa wersja: strona bywa otwarta godzinami, a poprawki wdrażają się same. Baner „odśwież” (projekt zapisuje się automatycznie) ──

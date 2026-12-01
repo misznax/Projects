@@ -451,25 +451,26 @@ const Video = {
   tlMarks() { $$('.clip', this.inner).forEach((c) => c.classList.toggle('sel', c.dataset.id === this.selId)); },
   clipEl(it, kind, tr, t0, t1, pps, lane, lh, stacked) {
     const el = h('div', { class: 'clip ' + tr + (it.vfx ? ' vfx' : '') + (it.id === this.selId ? ' sel' : ''), title: it.name + ' (' + t0.toFixed(1) + '–' + t1.toFixed(1) + ' s)', style: Object.assign({ left: t0 * pps + 'px', width: Math.max(8, (t1 - t0) * pps) + 'px' }, stacked ? { top: 2 + lane * lh + 'px', height: lh - 4 + 'px', padding: '0 14px', lineHeight: lh - 6 + 'px' } : {}) }, (TRK_ICON[tr] || '') + ' ' + (it.vfx ? '🎙 ' : '') + it.name, h('div', { class: 'eh l' }), h('div', { class: 'eh rr' }));
-    el.dataset.id = it.id; el.style.opacity = it.hide ? 0.45 : 1; el.addEventListener('pointerdown', (e) => this.dragClip(e, it, kind, e.target.classList.contains('l') ? 'l' : e.target.classList.contains('rr') ? 'r' : 'm', el));
+    el.dataset.id = it.id; el.style.opacity = it.hide ? 0.45 : 1; el.addEventListener('pointerdown', (e) => { const edge = e.target.classList.contains('l') ? 'l' : e.target.classList.contains('rr') ? 'r' : 'm'; if (kind === 'audio' && it.link && edge === 'm') { const L = this.reel.layers.find((l) => l.id === it.link), le = L && this.inner.querySelector('.clip[data-id="' + L.id + '"]'); if (le) { this.dragClip(e, L, 'layer', 'm', le, it); return; } } this.dragClip(e, it, kind, edge, el); });
     if (kind === 'audio') { const cv = h('canvas', { width: Math.max(8, Math.round((t1 - t0) * pps)), height: 24 }); el.prepend(cv); this.wave(cv, it); } return el;
   },
   async wave(cv, a) {
     try { const A = await Assets.audio(a.assetId); if (!A) return; const w = cv.width, pk = DSP.peaks(A.chs[0], w, Math.floor(a.in * A.fs), Math.min(A.chs[0].length, Math.floor((a.in + a.dur * (a.tempo || 1)) * A.fs))), x = cv.getContext('2d'); x.fillStyle = 'rgba(255,255,255,.85)'; for (let i = 0; i < w; i++) { const mn = pk[2 * i], mx = pk[2 * i + 1]; x.fillRect(i, 12 - mx * 12, 1, Math.max(1, (mx - mn) * 12)); } } catch (e) { /* brak podglądu fali */ }
   },
   snapT(t, ex) {
-    if (!this.snap) return t; const pps = this.pps(), tol = 8 / pps, pts = [0, this.reel.dur, this.t]; for (const c of this.allClips()) if (c.it !== ex) pts.push(c.t0, c.t1);
+    if (!this.snap) return t; const pps = this.pps(), tol = 8 / pps, pts = [0, this.reel.dur, this.t]; const exs = [].concat(ex); for (const c of this.allClips()) if (!exs.includes(c.it)) pts.push(c.t0, c.t1);
     let best = null; for (const p of pts) { const d = Math.abs(p - t); if (d <= tol && (best == null || d < Math.abs(best - t))) best = p; } return best == null ? t : best;
   },
-  dragClip(e, it, kind, mode, el) {
-    if (e.button !== 0) return; e.preventDefault(); e.stopPropagation(); blurInputs(); this.select(kind, it.id); if (it.lock) return;
+  dragClip(e, it, kind, mode, el, via) { // via: klip dźwięku, za który chwycono sparowane wideo (zaznaczenie zostaje na nim)
+    if (e.button !== 0) return; e.preventDefault(); e.stopPropagation(); blurInputs(); if (via) this.select('audio', via.id); else this.select(kind, it.id); if (it.lock) return;
     const r = this.reel, pps = this.pps(), x0 = e.clientX, y0 = e.clientY, isA = kind === 'audio', o = { t0: it.t0, t1: isA ? it.t0 + it.dur : Math.min(it.t1, r.dur), in: it.in }; let moved = false, tgt = null;
+    const follow = kind === 'layer' && it.type === 'video' && mode === 'm' ? r.audio.filter((a) => a.link === it.id).map((a) => ({ a, t0: a.t0, el: this.inner.querySelector('.clip[data-id="' + a.id + '"]') })) : [], exs = [it, ...follow.map((f) => f.a)];
     const rows = [...this.inner.querySelectorAll('.tl-track')], allowed = isA ? (it.link ? [] : ATRK) : trkAllow(it);
-    const apply = (t0, t1) => { if (isA) { it.t0 = t0; it.dur = Math.max(0.1, t1 - t0); } else { it.t0 = t0; it.t1 = t1; } el.style.left = t0 * pps + 'px'; el.style.width = Math.max(8, (t1 - t0) * pps) + 'px'; };
+    const apply = (t0, t1) => { if (isA) { it.t0 = t0; it.dur = Math.max(0.1, t1 - t0); } else { it.t0 = t0; it.t1 = t1; } el.style.left = t0 * pps + 'px'; el.style.width = Math.max(8, (t1 - t0) * pps) + 'px'; for (const f of follow) { f.a.t0 = Math.max(0, f.t0 + (t0 - o.t0)); if (f.el) f.el.style.left = f.a.t0 * pps + 'px'; } };
     const mv = (ev) => {
       const dx = ev.clientX - x0, dy = ev.clientY - y0, d = dx / pps; if (Math.abs(dx) > 2 || (mode === 'm' && Math.abs(dy) > 5)) moved = true; if (!moved) return;
       if (mode === 'm') {
-        const len = o.t1 - o.t0; let a = Math.max(0, o.t0 + d); const cand = [this.snapT(a, it), this.snapT(a + len, it) - len].filter((x) => Math.abs(x - a) > 1e-9); if (cand.length) a = cand.sort((x, y) => Math.abs(x - a) - Math.abs(y - a))[0]; a = Math.max(0, a); apply(a, a + len);
+        const len = o.t1 - o.t0; let a = Math.max(0, o.t0 + d); const cand = [this.snapT(a, exs), this.snapT(a + len, exs) - len].filter((x) => Math.abs(x - a) > 1e-9); if (cand.length) a = cand.sort((x, y) => Math.abs(x - a) - Math.abs(y - a))[0]; a = Math.max(0, a); apply(a, a + len);
         // pionowo: przeniesienie klipu na inną ścieżkę (np. Wideo → Tło); podświetlamy ścieżkę docelową
         const v = Math.abs(dy) > 5, row = v ? rows.find((rw) => { const q = rw.getBoundingClientRect(); return ev.clientY >= q.top && ev.clientY < q.bottom; }) : null, nt = row ? row.dataset.tr : null; tgt = nt && nt !== it.track && allowed.includes(nt) ? nt : null;
         rows.forEach((rw) => { rw.classList.toggle('drop', !!tgt && rw.dataset.tr === tgt); rw.classList.toggle('deny', !!nt && nt !== it.track && !tgt && rw.dataset.tr === nt); }); el.style.transform = v ? 'translateY(' + dy + 'px)' : ''; el.classList.toggle('drag', v);

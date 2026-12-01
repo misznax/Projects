@@ -8,7 +8,7 @@ const Flow = {
   wc(s) { return (String(s || '').match(/\S+/g) || []).length; },
 
   // ── Lista pomysłów: tematy z rolki.json (z numerami R00x) + pomysły z ideas.json (z gotowym tekstem) w jednej liście ──
-  fmt(t) { const n = String(t.num || ''), f = String(t.format || ''); return /^K/.test(n) || (/karuzel/i.test(f) && !/reel|rolk/i.test(f)) ? 'karuzela' : 'rolka'; },
+  fmt(t) { const n = String(t.num || ''), f = String(t.format || ''); return /^K/.test(n) || (/karuzel/i.test(f) && !/reel|rolk/i.test(f)) ? 'karuzela' : /^P/.test(n) ? 'post' : 'rolka'; },
   norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l').replace(/[^a-z0-9]+/g, ' ').trim(); },
   merge(sy) {
     const topics = (Publish.topics || []).filter((t) => !/^opublikowan/i.test(t.status || '')), used = new Set(), key = (t, i) => { const m = NUM_RE.exec(t.num || ''); return m ? 'RKP'.indexOf(m[1]) * 1e6 + (+m[2]) : 3e6 + i; };
@@ -41,6 +41,7 @@ const Flow = {
     if (/\d/.test(all) && !x.src) add('warn', 'W tekście są liczby, a pole „Źródło” jest puste. Dodaj źródło albo usuń liczby (wiarygodność E-E-A-T).');
     if (!x.caption) add('warn', 'Brak opisu posta: trafi do Publikacji pusty.');
     for (const s of d.todo || []) add('warn', 'AI prosi o sprawdzenie: ' + s);
+    for (const p of Writer.check(x)) add(p.lv, p.text);
     return x;
   },
   autoCards(x) { // karty z mówionych zdań: hook, kilka skrótów, CTA
@@ -69,16 +70,21 @@ const Flow = {
 
   // ── AI: szkic tekstu rolki ──
   async aiDraft(it) {
-    if (this.busy) return; const d = this.draft(it), dur = clamp(+d.dur || 30, 15, 60); this.busy = true; const pr = progressModal('Piszę tekst rolki (AI)'); pr.set(0.25, 'układanie hooka, lektora i kart');
+    if (this.busy) return; const d = this.draft(it), dur = clamp(+d.dur || 30, 15, 60); this.busy = true; const pr = progressModal('Piszę rolkę (AI): plan, skrypt, kontrola'), run = Term.begin('TEKST', 'rolka „' + it.title.slice(0, 32) + '” na ' + dur + ' s'); pr.set(0.06, 'zbieram dane tematu i źródła');
     try {
-      const facts = { tytul: it.title, hook: d.hook || it.hook || '', streszczenie: it.summary || '', zrodlo: d.src || it.src || '', poziom_dowodow: it.level || '', zastrzezenie: d.note || it.note || '', fakty: it.facts || [], punkty: it.items || [] }, words = Math.round(dur * 2.4);
-      const j = await AI.json('Jesteś copywriterem polskiego trenera personalnego (psychologia sportu, nauka o treningu). Piszesz zwięźle, konkretnie, po polsku, bez waty, bez myślników jako ozdobników, bez marketingowego żargonu. Używasz WYŁĄCZNIE faktów z podanych danych: NIE zmyślasz liczb, procentów, nazw badań ani źródeł. Gdy danych brakuje, piszesz mechanizm i praktyczną wskazówkę bez liczb, a w polu "todo" wymieniasz, co autor musi sprawdzić. ' + BRAND_CTX(),
-        `Dane tematu (JSON): ${JSON.stringify(facts)}\nNapisz pionową rolkę na ok. ${dur} s. Zwróć JSON:\n{"hook":"pierwsze zdanie mówione, max 9 słów","spoken":["5 do 8 krótkich zdań lektora, razem ok. ${words} słów, pierwsze = hook"],"cards":[{"t":0,"text":"tekst na ekranie, max 6 słów"}],"caption":"opis posta, 3 do 5 krótkich zdań, pierwsza linia = hook; linię „Źródło: …” dodaj tylko, gdy podano zrodlo","hashtags":["5 hashtagów bez #"],"todo":["co autor musi sprawdzić, np. brak źródła dla liczb"]}\nKart 5 do 7: pierwsza t=0 (hook), ostatnia to wezwanie „Obserwuj po więcej”, czasy w sekundach rosnące, ostatnia przed ${dur - 2} s.`, 2600);
-      const sp = [].concat(j.spoken || []).map((s) => String(s).trim()).filter(Boolean); if (sp.length < 2) throw new Error('Model zwrócił za mało tekstu. Spróbuj jeszcze raz.');
-      const cs = [].concat(j.cards || []).map((c, i, a) => typeof c === 'string' ? { t: Math.round(i * dur / a.length), text: c } : { t: +c.t || 0, text: String(c.text || '').trim() }).filter((c) => c.text);
-      d.hook = String(j.hook || sp[0]).trim(); d.spoken = sp.join('\n'); d.cards = cs.map((c) => this.t(c.t) + '  ' + c.text).join('\n'); d.caption = String(j.caption || '').trim(); d.hashtags = [].concat(j.hashtags || []).map((s) => '#' + String(s).replace(/^#/, '')).filter((s) => s.length > 1).join(' '); d.todo = [].concat(j.todo || []).map(String).slice(0, 5); d.dur = dur; d.ai = true;
-      pr.close(); toast('Szkic gotowy. Przeczytaj go uważnie i popraw, zanim zatwierdzisz.', 'ok', 6000);
-    } catch (e) { pr.close(); toast('AI nie napisało tekstu: ' + errText(e), 'bad', 9000); } finally { this.busy = false; this.pullUsage(2500); if (this.rev === it.id) Ideas.render(); }
+      const r = await Writer.write(it, d, { dur, hint: d.hint, step: (p, txt) => { pr.set(p, txt); Term.info('TEKST', txt); } });
+      if (r.spoken.length < 2) throw new Error('Model zwrócił za mało tekstu. Spróbuj jeszcze raz albo włącz Claude (klucz w Workerze).');
+      d.hook = r.hook; d.hooks = r.hooks; d.kat = r.kat; d.spoken = r.spoken.join('\n'); d.cards = r.cards.map((c) => this.t(c.t) + '  ' + c.text).join('\n'); d.caption = r.caption; d.hashtags = r.hashtags.map((s) => '#' + s).join(' ');
+      d.todo = r.todo; d.fixes = r.fixes; d.dur = dur; d.ai = true; if (!d.src && r.src) d.src = r.src; if (!d.note && r.note) d.note = r.note;
+      const w = Writer.wc(d.spoken), warn = r.short.length ? 'uwaga: ' + r.short.join('; ') : '';
+      run.end(warn ? 'warn' : true, w + ' słów · ' + r.spoken.length + ' zdań · ' + r.cards.length + ' kart' + (r.fixes.length ? ' · poprawki: ' + r.fixes.join(', ') : '') + (warn ? ' · ' + warn : ''));
+      pr.close(); toast(r.short.length ? 'Szkic gotowy, ale krótszy niż zakładałem (' + r.short[0] + '). Dopisz brakujące beaty albo kliknij ponownie z wskazówkami.' : 'Szkic gotowy. Przeczytaj go uważnie, wybierz hook i popraw, zanim zatwierdzisz.', r.short.length ? 'warn' : 'ok', 7000);
+    } catch (e) { run.end(false, errText(e)); pr.close(); toast('AI nie napisało tekstu: ' + errText(e), 'bad', 9000); } finally { this.busy = false; this.pullUsage(2500); if (this.rev === it.id) Ideas.render(); }
+  },
+  pickHook(it, k) { // podmiana hooka: pierwsze zdanie lektora i pierwsza karta
+    const d = this.draft(it), old = d.hook, sp = String(d.spoken || '').split(/\r?\n/); if (sp.length && (!sp[0].trim() || sp[0].trim() === old.trim())) sp[0] = k.t; else sp.unshift(k.t);
+    d.spoken = sp.join('\n'); d.hook = k.t; const cs = String(d.cards || '').split(/\r?\n/); if (cs.length && /^\d{1,2}:\d{2}/.test(cs[0])) cs[0] = cs[0].replace(/^(\d{1,2}:\d{2}(?:[.,]\d+)?)\s+.*$/, '$1  ' + (k.s || k.t)); d.cards = cs.join('\n');
+    Term.ok('TEKST', 'hook: ' + k.t.slice(0, 40) + (k.f ? ' (' + k.f + ')' : '')); Ideas.render();
   },
   async fromDoc(it) { // tekst z dokumentu „Rolki” (Agent John)
     const d = this.draft(it), ta = h('textarea', { rows: 9, placeholder: 'Wklej treść dokumentu „Rolki” (Google Docs: Ctrl+A, Ctrl+C)…', style: { width: '100%' } }), link = h('input', { type: 'text', placeholder: 'albo link do dokumentu udostępnionego linkiem', style: { flex: 1, minWidth: 0 } }), sel = h('select', { style: { marginTop: '6px' } });
@@ -128,7 +134,10 @@ const Flow = {
     for (const c of Ideas.checks(it)) M.append(h('div', { class: 'warnrow ' + c.lv }, '⚠ ' + c.text + ' ', c.url ? h('a', { href: c.url, target: '_blank', rel: 'noopener' }, 'zobacz') : null));
     if (!(it.src || d.src)) M.append(h('div', { class: 'hint', style: { margin: '6px 0' }, html: rich('Ten pomysł nie ma źródła. AI napisze strukturę i mechanizm, a (liczby i badania) wpisz sam z dokumentu źródłowego.') }));
     M.append(h('div', { class: 'row', style: { margin: '10px 0 4px', flexWrap: 'wrap' } }, h('button', { class: 'btn' + (empty ? ' pri' : ''), onclick: () => self.aiDraft(it) }, empty ? '✨ Napisz tekst z AI' : '✨ Przepisz tekst z AI'), h('button', { class: 'btn', onclick: () => self.fromDoc(it) }, '📥 Z dokumentu Agent John'), h('button', { class: 'btn', title: 'Układa karty tekstu na ekranie z mówionych zdań (bez AI)', onclick: () => { const x = self.parse(d); d.cards = self.autoCards(x).map((c) => self.t(c.t) + '  ' + c.text).join('\n'); Ideas.render(); } }, '↻ Ułóż karty z mówionego')),
-      h('div', { class: 'fine' }, 'Szkic od AI zużywa ok. 220 neuronów (ok. 2% dziennego limitu 10 000). Zawsze przeczytaj go sam: AI nie zna źródeł.'));
+      h('div', { class: 'fine' }, 'Szkic od AI to 2 do 3 zapytań: ok. 500 do 900 neuronów (5 do 9% dziennego limitu 10 000). Bez klucza Claude pisze Llama: słabsza po polsku, sprawdź każde zdanie. AI zna tylko fakty z tego pomysłu, nie szuka źródeł.'));
+    M.append(field('Wskazówki dla AI (opcjonalnie)', inp('hint', { placeholder: 'np. zacznij od mitu o rozciąganiu; ton: żartobliwy; dodaj scenę z siłowni' }), 'Mają pierwszeństwo przed pomysłami AI, ale nie zwalniają z zasad marki.'));
+    if (d.hooks && d.hooks.length > 1) M.append(h('div', { class: 'fld' }, h('label', {}, 'Warianty hooka (kliknij, żeby podmienić)'), h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '6px' } }, ...d.hooks.map((k) => h('button', { class: 'btn' + (k.t === d.hook ? ' pri' : ''), title: (k.f ? 'Formuła: ' + k.f + '. ' : '') + 'Karta na ekran: ' + k.s, onclick: () => self.pickHook(it, k) }, k.t + (k.f ? '  ·  ' + k.f : ''))))));
+    if (d.fixes && d.fixes.length) M.append(h('div', { class: 'fine' }, 'Poprawione automatycznie wg zasad marki: ' + d.fixes.join(', ')));
     if (d.todo && d.todo.length) for (const s of d.todo) M.append(h('div', { class: 'warnrow' }, '⚠ AI prosi o sprawdzenie: ' + s));
     M.append(field('Hook (pierwsze zdanie rolki)', inp('hook', { placeholder: 'max 9 słów' })), field('Mówione (lektor): jedno zdanie w linii', area('spoken', 7, 'Minuta decyduje, czy rozciąganie kradnie ci siłę.\nDo sześćdziesięciu sekund…'), 'Trafia do Audio (prompter) i do scen jako tekst lektora.'),
       field('Tekst na ekranie: czas i tekst, jedna karta w linii', area('cards', 7, '0:00  MINUTA DECYDUJE\n0:04  DO 60 s: SPADEK 1-2%\n0:26  Obserwuj po więcej'), 'Format 0:03  TEKST. Pierwsza karta = okładka rolki, ostatnia = wezwanie do obserwacji; liczby z % dostają dużą kartę.'),

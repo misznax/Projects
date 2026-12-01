@@ -1,4 +1,4 @@
-# Creative Studio Social · v0.25
+# Creative Studio Social · v0.26
 
 Studio treści na social media w przeglądarce: marka → grafiki (karuzele) → wideo (rolki 9:16) → audio → publikacja na Instagram, YouTube Shorts, TikTok i Facebook Reels.
 Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projects.michus.workers.dev/06/
@@ -17,6 +17,7 @@ Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projec
 
 | Zakładka | Co robi |
 |---|---|
+| Start | **strona główna**: trzy karty „Rolka / Karuzela / Post”, każda z 4 krokami, wyborem tematu i „▶ Zacznij”; z boku mała Marka (3 kolory) i Projekt; pod spodem **Terminal** (co się łączy, co się pobiera, ✓/✗/!, mapa połączeń) |
 | Marka | karta „Marka z automatu” (kolory, fonty, uchwyt, zasady z repo marki; odśwież / odepnij), ręczna edycja, logo, referencje, 12 szablonów |
 | Pomysły | **start toru rolki**: jedna lista = tematy z `rolki.json` (z numerami R00x) + pomysły z Drive (z gotowym tekstem) + własne; „▶ Zrób rolkę” → weryfikacja tekstu (krok 2) → rolka. Ostrzeżenia o powtórkach, balans formatów, slot „materiał instruktażowy” |
 | Grafiki | karuzele i posty: slajdy, warstwy, tło, usuwanie tła, obrazy AI, eksport PNG/JPG/ZIP |
@@ -43,6 +44,16 @@ Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projec
 
 1. Analiza w przeglądarce (canvas, bez kluczy): poświaty (kolor i pozycja), pasek postępu, stopka, bloki tekstu, zdjęcie, akcenty → „DNA” układu, które steruje wszystkimi szablonami.
 2. Wzorzec domyślny: karuzela „Po kontuzji” (v4). Własny materiał (obrazy lub wideo rolki) nadpisuje DNA w projekcie; rodzaje slajdów są rozpoznawane zgrubnie.
+
+## Zmiany v0.26 (Start, terminal, mocniejszy tekst z AI, magnes w Wideo)
+
+1. **„✨ Napisz tekst z AI” przebudowane** (`src/writer.js`). Przyczyna dwóch linijek: stary prompt miał kilka zdań instrukcji, zero zasad marki, zero wzoru i zero kontroli długości, a bez klucza Claude pisał Llama, która przy słabym prompcie kończy po 2 zdaniach. Teraz: krok 1 plan (kąt, 3 hooki z różnych formuł z 26, fakty wolno użyć, braki), krok 2 pełny skrypt ról HOOK→STAWKA→TREŚĆ→PUENTA→pętla z wzorem rytmu z gotowej rolki, krok 3 kontrola (zdania, słowa, karty, opis) i jedna automatyczna poprawka, potem czyszczenie wg zasad marki (długie myślniki, „naprawdę”, kropki na końcu, karty wielkimi literami, 3 hashtagi, „Źródło:” w opisie).
+2. Zasady i wiedza pochodzą z Agent John (Drive) i skilla ig-reel: fakty tylko z danych tematu, brak liczby = `{{twoja liczba}}` (blokuje zatwierdzenie, dopóki jej nie wpiszesz), źródła tylko te zweryfikowane (np. perfekcjonizm T07).
+3. Weryfikacja tekstu: **warianty hooka** (klik podmienia lektora i pierwszą kartę), pole **„Wskazówki dla AI”**, lista automatycznych poprawek, dodatkowe uwagi (zakazane słowa, antyteza, powitanie, karta >6 słów). Koszt szkicu: 2 do 3 zapytań, ok. 500 do 900 neuronów.
+4. **Start** (nowa strona główna): trzy karty z krokami od zera do gotowego materiału. Rolka → weryfikacja tekstu; Karuzela → slajdy z pomysłu; Post → jeden slajd 4:5 z najmocniejszym faktem (`Ideas.makePost`). Kolory marki z boku (3 próbki), reszta w zakładce Marka (przeniesiona na koniec).
+5. **Terminal** (`src/term.js`): każde zapytanie sieciowe aplikacji (fetch) i każdy zapis dostaje wiersz `TAG komunikat ✓ czas`. Mapa połączeń: Przeglądarka › Worker › AI (Llama, Claude, Whisper, FLUX, Licznik) › Dane (brand, ideas, ig, ref, rolki) › Wyjście (Drive, Metricool). Rozłączone elementy są opisane wprost (np. brak klucza Claude → piszę Llamą, brak skryptu Google → Drive tylko przez link). Przyciski: Sprawdź połączenia (podsumowanie „wynik: N ✓ · M ✗ · K !”), Test AI, Kopiuj, Wyczyść, filtr „tylko ✗ i !”. Log można wkleić jako podstawę testu.
+6. **Wideo, magnes audio ↔ obraz**: poprawione 2 usterki. Dźwięk sparowany z wideo jedzie teraz razem z obrazem już w trakcie przeciągania (wcześniej dopiero po puszczeniu). Chwyt za sparowane audio przesuwa całą parę (wcześniej rozjeżdżało synchro). Przyciąganie do krawędzi sąsiednich klipów działa dla pary, cofnij (Ctrl+Z) przywraca obie części.
+7. Testy: t48 (Start, terminal, Writer, karuzela, post, kolory), t49 (przeciąganie, magnes, zmiana ścieżki, cofnij), t43 do t47 zaktualizowane.
 
 ## Zmiany v0.25 (jeden tor: Pomysł → Tekst → Wideo → Publikacja, licznik AI)
 

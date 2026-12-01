@@ -1,8 +1,8 @@
 /* POWŁOKA: zakładki, menu, projekty, wersje, eksport/import, asystent treści, status integracji, O autorze, Sugestie */
 const S = {
-  tab: 'brand',
-  mods: { brand: Brand, ideas: Ideas, creative: Creative, video: Video, audio: AudioStudio, publish: Publish },
-  names: [['brand', 'Marka'], ['ideas', 'Pomysły'], ['creative', 'Grafiki'], ['audio', 'Audio'], ['video', 'Wideo'], ['publish', 'Publikacja']],
+  tab: 'start',
+  mods: { start: Start, brand: Brand, ideas: Ideas, creative: Creative, video: Video, audio: AudioStudio, publish: Publish },
+  names: [['start', 'Start'], ['ideas', 'Pomysły'], ['creative', 'Grafiki'], ['audio', 'Audio'], ['video', 'Wideo'], ['publish', 'Publikacja'], ['brand', 'Marka']],
   go(tab, force) {
     if (!P.cur) return; if (tab === this.tab && !force) return; const prev = this.mods[this.tab]; if (prev && prev.hide && tab !== this.tab) prev.hide();
     this.tab = tab; $$('.tab').forEach((b) => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab); }); $$('.mod').forEach((m) => m.classList.toggle('on', m.id === 'm-' + tab));
@@ -211,14 +211,14 @@ async function boot() {
   $('#btnReels').onclick = reelsDialog; $('#btnIdea').onclick = ideaDialog; $('#btnAI').onclick = () => Flow.newFromBrief(); $('#btnMenu').onclick = (e) => mainMenu(e.currentTarget);
   const nm = $('#projName'); nm.addEventListener('change', () => { if (P.cur) { P.cur.name = nm.value.trim() || 'Projekt'; nm.value = P.cur.name; touch(); } });
   bus.on('project', () => { nm.value = P.cur.name; S.go(S.tab, true); });
-  window.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'o') { e.preventDefault(); reelsDialog(); return; } if ((e.ctrlKey || e.metaKey) && /^[1-6]$/.test(e.key) && !e.target.closest('input,textarea,select')) { e.preventDefault(); S.go(S.names[+e.key - 1][0]); } });
+  window.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'o') { e.preventDefault(); reelsDialog(); return; } if ((e.ctrlKey || e.metaKey) && /^[1-7]$/.test(e.key) && !e.target.closest('input,textarea,select')) { e.preventDefault(); S.go(S.names[+e.key - 1][0]); } });
   document.addEventListener('visibilitychange', () => { if (document.hidden && P.cur && P.dirty) saveNow(); }); window.addEventListener('beforeunload', () => { if (P.cur && P.dirty) saveNow(); });
   window.addEventListener('error', (e) => { if (e.message && !/ResizeObserver/.test(e.message)) toast('Błąd aplikacji (' + APP.ver + '): ' + e.message, 'bad', 9000); }); window.addEventListener('unhandledrejection', (e) => { console.error(e.reason); toast('Błąd (' + APP.ver + '): ' + errText(e.reason), 'bad', 9000); });
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* opcjonalne */ }
   Flow.pullUsage(800); setInterval(() => Flow.pullUsage(), 300000);
   try {
     const last = localStorage.getItem('css-last'), list = await listProjects(); let id = list.find((p) => p.id === last) ? last : (list[0] && list[0].id);
-    if (!id) { await createProject('Mój pierwszy projekt'); toast('Marka i pomysły ładują się same (Drive, Instagram). Zacznij od zakładki Pomysły: wybierz temat i kliknij „▶ Zrób rolkę”.', 'info', 9000); } else await openProject(id);
+    if (!id) { await createProject('Mój pierwszy projekt'); toast('Marka i pomysły ładują się same (Drive, Instagram). Zacznij od zakładki Start: wybierz temat i kliknij „▶ Zacznij”.', 'info', 9000); } else await openProject(id);
   } catch (e) { console.error(e); toast('Nie udało się otworzyć bazy projektów: ' + errText(e) + '. Sprawdź, czy przeglądarka nie blokuje danych witryn (tryb prywatny).', 'bad', 15000); }
 }
 // ── Nowa wersja: strona bywa otwarta godzinami, a poprawki wdrażają się same. Baner „odśwież” (projekt zapisuje się automatycznie) ──

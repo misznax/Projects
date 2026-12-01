@@ -79,6 +79,13 @@ const Ideas = {
     const plan = this.plan(it, 'karuzela'), fmt = 'post45', slides = this.slidesFrom(plan, fmt); Creative.newPost(fmt, it.title.slice(0, 28), slides); if (plan.caption) { P.cur.publish.caption = (P.cur.publish.caption ? P.cur.publish.caption + '\n\n' : '') + plan.caption; }
     touch(); S.go('creative', true); toast('Karuzela z pomysłu: ' + slides.length + ' ' + plu(slides.length, 'slajd', 'slajdy', 'slajdów') + ' w stylu marki. Edytuj każdy z osobna.', 'ok', 6000);
   },
+  makePost(it) { // post = jeden slajd 4:5: najmocniejszy fakt (liczba, paski) albo myśl przewodnia z pomysłu
+    const plan = this.planCarousel(it), pick = plan.slides.find((s) => s.kind === 'meter' || s.kind === 'stat') || plan.slides.find((s) => s.kind === 'point') || plan.slides[0], one = Object.assign({}, pick, { tag: pick.tag || this.tag(it) });
+    if (one.kind === 'cover' && !one.text && it.hook) one.text = it.hook;
+    const slides = this.slidesFrom({ slides: [one] }, 'post45'); Creative.newPost('post45', it.title.slice(0, 26) + ' (post)', slides);
+    if (plan.caption) P.cur.publish.caption = (P.cur.publish.caption ? P.cur.publish.caption + '\n\n' : '') + plan.caption;
+    touch(); S.go('creative', true); Term.ok('TOR', 'post: 1 slajd (' + one.kind + ') z pomysłu „' + it.title.slice(0, 36) + '”'); toast('Post z pomysłu: jeden slajd w stylu marki. Popraw tekst i kolory, potem eksport i opis w Publikacji.', 'ok', 6500);
+  },
   async aiExpand(it) {
     if (this.busy) return; this.busy = true; const pr = progressModal('Rozwijam pomysł (AI)'); pr.set(0.2, 'układanie slajdów');
     try {
