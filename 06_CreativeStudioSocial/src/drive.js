@@ -15,7 +15,7 @@ const DriveUp = {
     if (st === 429 || c === 'rate') return 'Za dużo zapytań w ostatniej godzinie. Spróbuj za kilka minut.';
     if (c === 'bad_url') return 'To nie jest adres aplikacji internetowej skryptu Google. Powinien zaczynać się od https://script.google.com/macros/s/ i kończyć na /exec.';
     if (c === 'gas_private') return 'Skrypt wymaga logowania. W skrypcie: Wdróż → Zarządzaj wdrożeniami → ołówek → „Kto ma dostęp: Wszyscy” → Wdróż.';
-    if (c === 'gas_html') return 'Skrypt zwrócił stronę zamiast odpowiedzi. Sprawdź adres (koniec /exec) i czy po wklejeniu kodu zrobiłeś nowe wdrożenie.';
+    if (c === 'gas_html') return 'Skrypt Google zwrócił stronę błędu zamiast danych (zwykle „Nie znaleziono funkcji skryptu: doGet”). Przyczyny: kod wklejony do środka „function myFunction()” (krok 3) albo brak nowej wersji wdrożenia (krok 4).';
     if (c === 'net') return 'Brak połączenia ze skryptem Google: ' + ((j && j.msg) || '');
     if (c === 'too_big') return 'Za duży kawałek pliku.';
     if (j && j.error === 'token') return 'Hasło w skrypcie jest inne niż w aplikacji. Skopiuj kod skryptu z okna „Ustawienia Drive” jeszcze raz i wdróż nową wersję.';
@@ -101,25 +101,62 @@ const DriveUp = {
     try { const res = await this.deliver(b, info.name, { sub: reelPath() }); if (res) { modal('Wysłano na Drive', this.resultBox(res), [{ t: 'Zamknij' }]); if (typeof Publish !== 'undefined' && S.tab === 'publish') Publish.render(); } }
     catch (e) { console.error(e); modal('Nie udało się wysłać na Drive', h('div', {}, h('div', { class: 'warnrow bad' }, errText(e)), h('div', { class: 'hint', style: { marginTop: '8px' }, html: rich('Rolka jest zapisana w bibliotece projektu: wyślij ją ponownie z Publikacji (☁ Wyślij na Drive) albo sprawdź (⚙ Ustawienia Drive).') })), [{ t: 'Ustawienia Drive', cls: 'pri', fn: () => { this.setup(); } }, { t: 'Zamknij' }]); }
   },
-  // Okno ustawień: kod skryptu, kroki wdrożenia, adres, test
+  // Okno ustawień (v0.28): kreator w 5 krokach z ikonami, status na żywo i listą „co zrobić, gdy…”.
   setup(after) {
     const c = this.cfg(), code = this.code();
-    const url = h('input', { type: 'text', placeholder: 'https://script.google.com/macros/s/…/exec', value: c ? c.url : '', style: { width: '100%', margin: '6px 0' } });
-    const ta = h('textarea', { readonly: true, rows: 5, style: { width: '100%', fontFamily: 'monospace', fontSize: '11px' } }); ta.value = code;
-    const st = h('div', { class: 'hint', style: { marginTop: '6px' } }), L = (href, t) => h('a', { href, target: '_blank', rel: 'noopener' }, t);
-    const body = h('div', { style: { lineHeight: '1.55' } },
-      h('div', { class: 'hint', html: rich('Po co to jest: dzięki temu przycisk (☁ Wyślij na Drive) w Publikacji wrzuca gotową rolkę z Studio na Twój Drive do folderu rolki (Śmiało – Rolki / Materiały), skąd agent weźmie ją do Metricool. Robisz to raz (ok. 3 minut), bez kluczy. Skrypt działa na Twoim koncie Google i nikt poza Tobą go nie ma. Nie chcesz skryptu? Przeciągnij wyeksportowany plik mp4 na Drive do folderu rolki (Śmiało – Rolki / Materiały) ręcznie, a agent go znajdzie.') }),
-      h('div', { style: { margin: '8px 0' } }, '1. Otwórz ', L('https://script.google.com/home/projects/create', 'script.google.com → Nowy projekt'), ' (to samo konto Google, co Drive).', h('br'), '2. Usuń domyślny kod i wklej poniższy (przycisk obok). Zapisz (Ctrl+S).'),
-      ta, h('div', { class: 'row', style: { marginTop: '6px' } }, h('button', { class: 'btn', onclick: () => navigator.clipboard.writeText(code).then(() => toast('Skopiowano kod skryptu', 'ok')).catch(() => { ta.select(); toast('Zaznaczono kod: skopiuj Ctrl+C', 'warn'); }) }, '📋 Kopiuj kod skryptu')),
-      h('div', { style: { margin: '8px 0' } }, '3. Wdróż → Nowe wdrożenie → typ „Aplikacja internetowa” → Wykonaj jako: (Ja) → Kto ma dostęp: (Wszyscy) → Wdróż. Przy pytaniu o uprawnienia: Autoryzuj dostęp → wybierz konto → (Zaawansowane) → „Przejdź do … (niebezpieczne)” → Zezwól. To Twój własny skrypt.', h('br'), '4. Skopiuj „Adres URL aplikacji internetowej” (kończy się na /exec) i wklej w polu poniżej, potem kliknij (Zapisz i sprawdź). Gotowe: od tej chwili w Publikacji działa (☁ Wyślij na Drive).'),
-      url, st);
-    const run = async (close) => {
-      const u = url.value.trim(); if (!this.urlOk(u)) { st.className = 'warnrow bad'; st.textContent = this.errMsg({ code: 'bad_url' }); return false; }
-      st.className = 'hint'; st.textContent = 'Sprawdzam połączenie…';
-      try { const j = await this.gas({ action: 'ping' }, u, this.token()); this.save({ url: u, token: this.token() }); this._ok = (j.ver || 0) >= this.NEED_VER; if (!this._ok) { st.className = 'warnrow bad'; st.textContent = 'Połączono, ale to stara wersja skryptu (bez folderów Materiały i Opublikowane). Wklej nowy kod z pola wyżej w skrypcie i zrób Wdróż → Zarządzaj wdrożeniami → ołówek → Wersja: Nowa wersja → Wdróż.'; return false; } st.className = 'hint'; st.textContent = ''; toast('Drive połączony. Folder: ' + (j.name || 'Śmiało – Rolki'), 'ok', 6000); if (after) setTimeout(after, 150); return true; }
-      catch (e) { st.className = 'warnrow bad'; st.textContent = errText(e); return false; }
+    const L = (href, t, cls) => h('a', { href, target: '_blank', rel: 'noopener', class: 'btn ' + (cls || '') }, t);
+    const li = (...p) => h('div', { class: 'gli' }, ...p), k = (t) => h('kbd', {}, t), b = (t) => h('b', {}, t);
+    const step = (n, icon, title, ...kids) => h('div', { class: 'gstep' }, h('div', { class: 'gnum' }, String(n)), h('div', { class: 'gbody' }, h('div', { class: 'gtit' }, h('span', { class: 'gic' }, icon), title), ...kids));
+    const url = h('input', { type: 'text', placeholder: 'https://script.google.com/macros/s/…/exec', value: c ? c.url : '', 'aria-label': 'Adres aplikacji internetowej skryptu', style: { width: '100%', margin: '6px 0' } });
+    const ta = h('textarea', { readonly: true, rows: 6, style: { width: '100%', fontFamily: 'monospace', fontSize: '11px' } }); ta.value = code;
+    const stat = h('div', { class: 'gstat' }), fix = h('details', { class: 'gfix' });
+    const setStat = (cls, icon, title, sub) => { stat.className = 'gstat ' + cls; stat.innerHTML = ''; stat.append(h('span', { class: 'gsi' }, icon), h('div', {}, h('b', {}, title), sub ? h('div', { class: 'gsub' }, sub) : null)); };
+    if (c) setStat(this._ok ? 'ok' : 'idle', this._ok ? '✅' : '🔌', this._ok ? 'Połączono z Drive' : 'Adres zapisany, połączenie niesprawdzone', this._ok ? 'Skrypt odpowiada. Przycisk ☁ Wyślij na Drive działa.' : 'Kliknij „Zapisz i sprawdź” na dole.');
+    else setStat('bad', '⛔', 'Drive niepołączony', 'Wysyłka rolek na Drive i zapis pomysłów do arkusza nie działają. Przejdź kroki 1 do 5 (ok. 3 minut, raz).');
+    const row = (msg, what) => h('div', { class: 'gfr' }, h('div', { class: 'gfm' }, msg), h('div', {}, what));
+    fix.append(h('summary', {}, '🛟 Coś nie działa? Najczęstsze komunikaty i co zrobić'),
+      row('„Nie znaleziono funkcji skryptu: doGet” (lub Studio: „Skrypt Google zwrócił stronę błędu”)', li('Kod wklejony ', b('do środka'), ' domyślnej ', k('function myFunction() {'), '. Zrób ', k('Ctrl+A'), ' → ', k('Delete'), ', wklej kod jeszcze raz (krok 3), potem nowa wersja wdrożenia (ramka „Zmieniasz kod?” w kroku 4).')),
+      row('„Skrypt wymaga logowania”', li('Wdróż → Zarządzaj wdrożeniami → ołówek → Kto ma dostęp: ', b('Wszyscy'), ' → Wdróż.')),
+      row('„Hasło w skrypcie jest inne niż w aplikacji”', li('Kliknij „Kopiuj kod skryptu” w kroku 1, wklej do skryptu (krok 3) i zrób nową wersję wdrożenia.')),
+      row('„Stara wersja skryptu”', li('To samo: nowy kod z kroku 1 i Wdróż → Zarządzaj wdrożeniami → ołówek → ', b('Nowa wersja'), ' → Wdróż.')),
+      row('„To nie jest adres aplikacji internetowej”', li('Adres ma zaczynać się od ', k('https://script.google.com/macros/s/'), ' i kończyć na ', k('/exec'), ' (nie na /dev).')));
+    const body = h('div', {},
+      h('div', { class: 'gtl' }, h('b', {}, 'TL;DR: '), 'wklej kod w script.google.com, wdróż jako aplikację internetową (dostęp ', b('Wszyscy'), '), wklej adres ', k('/exec'), ' na dole. Raz, ok. 3 minut.'),
+      stat,
+      h('div', { class: 'gnote' }, '💡 Po co: przycisk ☁ Wyślij na Drive wrzuca gotową rolkę do folderu „Śmiało – Rolki”, skąd agent bierze ją do Metricool. Bez skryptu: przeciągnij plik mp4 na Drive ręcznie do folderu rolki.'),
+      step(1, '📋', 'Skopiuj kod skryptu',
+        h('div', { class: 'row' }, h('button', { class: 'btn pri', onclick: () => navigator.clipboard.writeText(code).then(() => toast('Skopiowano kod skryptu', 'ok')).catch(() => { ta.select(); toast('Zaznaczono kod: skopiuj Ctrl+C', 'warn'); }) }, '📋 Kopiuj kod skryptu')),
+        h('div', { class: 'gnote' }, 'Hasło i folder są już w kodzie. Niczego w nim nie edytujesz.'),
+        h('details', { class: 'gsmall' }, h('summary', {}, 'Pokaż kod'), ta)),
+      step(2, '🌐', 'Otwórz nowy projekt Apps Script',
+        h('div', { class: 'row' }, L('https://script.google.com/home/projects/create', '🌐 script.google.com → Nowy projekt')),
+        h('div', { class: 'gnote' }, 'Zaloguj się na konto, na którym leży folder „Śmiało – Rolki” (smialo.lec@gmail.com).')),
+      step(3, '✂️', 'Wklej kod: najpierw skasuj wszystko',
+        li(b('1.'), ' Kliknij w pole z kodem i naciśnij ', k('Ctrl+A'), ' → ', k('Delete'), ' (znika domyślne ', k('function myFunction() {}'), ').'),
+        li(b('2.'), ' Wklej kod: ', k('Ctrl+V'), '. ', b('3.'), ' Zapisz: ', k('Ctrl+S'), '.'),
+        h('div', { class: 'gwarn' }, '⚠️ ', b('Najczęstszy błąd:'), ' kod wklejony do środka ', k('function myFunction() {'), ' … ', k('}'), '. Pierwsza linia po wklejeniu ma zaczynać się od ', k('/* PO CO TO JEST'), ', a nie od ', k('function'), '.')),
+      step(4, '🚀', 'Wdróż jako aplikację internetową',
+        li(b('1.'), ' Niebieski przycisk ', b('Wdróż'), ' (prawy górny róg) → ', b('Nowe wdrożenie'), '.'),
+        li(b('2.'), ' Koło zębate ⚙ obok „Wybierz typ” → ', b('Aplikacja internetowa'), '.'),
+        li(b('3.'), ' Wykonaj jako: ', b('Ja'), '  ·  Kto ma dostęp: ', b('Wszyscy'), ' → ', b('Wdróż'), '.'),
+        li(b('4.'), ' Okno uprawnień: ', b('Autoryzuj dostęp'), ' → wybierz konto → ', b('Zaawansowane'), ' → „Przejdź do … (niebezpieczne)” → ', b('Zezwól'), '. (To Twój własny skrypt, nikt inny go nie ma.)'),
+        li(b('5.'), ' Skopiuj ', b('Adres URL aplikacji internetowej'), ' (kończy się na ', k('/exec'), ').'),
+        h('details', { class: 'gsmall' }, h('summary', {}, '🔁 Zmieniasz kod w istniejącym skrypcie?'), h('div', { class: 'gli' }, 'Wdróż → ', b('Zarządzaj wdrożeniami'), ' → ołówek ✏️ → Wersja: ', b('Nowa wersja'), ' → Wdróż. Adres ', k('/exec'), ' zostaje ten sam. Bez nowej wersji działa stary kod.'))),
+      step(5, '🔗', 'Wklej adres i sprawdź', url, h('div', { class: 'gnote' }, 'Potem kliknij „Zapisz i sprawdź” na dole. Wynik zobaczysz w ramce na górze.')),
+      fix);
+    const run = async () => {
+      const u = url.value.trim();
+      if (!this.urlOk(u)) { setStat('bad', '⛔', 'Zły adres', this.errMsg({ code: 'bad_url' })); fix.open = true; return false; }
+      setStat('run', '⏳', 'Sprawdzam połączenie…', u.replace(/^(.{40}).*(.{12})$/, '$1…$2'));
+      try {
+        const j = await this.gas({ action: 'ping' }, u, this.token()); this.save({ url: u, token: this.token() }); this._ok = (j.ver || 0) >= this.NEED_VER;
+        if (!this._ok) { setStat('bad', '⚠️', 'Połączono, ale stara wersja skryptu', 'Wklej nowy kod (krok 1 i 3) i zrób Nowa wersja wdrożenia.'); fix.open = true; return false; }
+        setStat('ok', '✅', 'Połączono z Drive', 'Folder: ' + (j.name || 'Śmiało – Rolki') + ' · skrypt v' + (j.ver || '?')); toast('Drive połączony. Folder: ' + (j.name || 'Śmiało – Rolki'), 'ok', 6000); try { Term.add('DRIVE', 'skrypt Google: połączony (v' + (j.ver || '?') + ')', 'ok'); } catch (e) { /* terminal opcjonalny */ }
+        if (after) setTimeout(after, 150); return true;
+      } catch (e) { setStat('bad', '⛔', 'Nie udało się połączyć', errText(e)); fix.open = true; try { Term.bad('DRIVE', 'ustawienia: ' + errText(e)); } catch (e2) { /* terminal opcjonalny */ } return false; }
     };
-    modal('☁ Ustawienia Drive: Śmiało – Rolki', body, [{ t: 'Zapisz i sprawdź', cls: 'pri', fn: run }, ...(c ? [{ t: 'Odłącz', cls: 'bad', fn: () => { try { localStorage.removeItem(this.K); } catch { /* nic */ } toast('Drive odłączony.', 'warn'); } }] : []), { t: 'Zamknij' }]);
+    const m = modal('☁ Ustawienia Drive: Śmiało – Rolki', body, [{ t: 'Zapisz i sprawdź', cls: 'pri', keep: true, fn: async (close) => { if (await run()) setTimeout(close, 1400); return false; } }, ...(c ? [{ t: 'Odłącz', cls: 'bad', fn: () => { try { localStorage.removeItem(this.K); } catch { /* nic */ } this._ok = false; toast('Drive odłączony.', 'warn'); } }] : []), { t: 'Zamknij' }]);
+    m.box.classList.add('gwiz');
   },
 };
 

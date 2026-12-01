@@ -1,4 +1,4 @@
-# Creative Studio Social · v0.27
+# Creative Studio Social · v0.28
 
 Studio treści na social media w przeglądarce: marka → grafiki (karuzele) → wideo (rolki 9:16) → audio → publikacja na Instagram, YouTube Shorts, TikTok i Facebook Reels.
 Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projects.michus.workers.dev/06/
@@ -44,6 +44,15 @@ Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projec
 
 1. Analiza w przeglądarce (canvas, bez kluczy): poświaty (kolor i pozycja), pasek postępu, stopka, bloki tekstu, zdjęcie, akcenty → „DNA” układu, które steruje wszystkimi szablonami.
 2. Wzorzec domyślny: karuzela „Po kontuzji” (v4). Własny materiał (obrazy lub wideo rolki) nadpisuje DNA w projekcie; rodzaje slajdów są rozpoznawane zgrubnie.
+
+## Zmiany v0.28 (czytelny kreator Drive, uporządkowany terminal)
+1. ☁ Ustawienia Drive jako kreator: TL;DR na górze, kolorowy status (⛔ niepołączony / ⏳ sprawdzam / ✅ połączono, wersja skryptu), 5 ponumerowanych kroków z ikonami, pogrubieniami i klawiszami (Ctrl+A, Delete, Ctrl+V, Ctrl+S), klikalny link do script.google.com i tabela „🛟 Coś nie działa?” z typowymi komunikatami.
+2. Krok 3 mówi wprost: najpierw skasuj domyślną `function myFunction() {}`. Kod wklejony do jej środka powoduje „Nie znaleziono funkcji skryptu: doGet” (Studio pokazuje to teraz jako „Skrypt Google zwrócił stronę błędu” z przyczyną i numerem kroku).
+3. Przycisk „Zapisz i sprawdź” robi ping skryptu i od razu pokazuje wynik w ramce statusu; po sukcesie okno samo się zamyka, „Odłącz” kasuje konfigurację.
+4. Terminal: kolumny czas · etykieta · opis · wynik, szybkie GET-y scalone w jeden wiersz („GET brand.json, ideas.json, ig.json, ref.json (4 zapytań)”), kroki sprawdzania połączeń zgrupowane (ZAPIS, WORKER, LIMIT, DANE, WERSJA, UWAGI, INFO).
+5. LIMIT AI ma osobny różowy wiersz z paskiem `████░░░░░░ 42%`, liczbą neuronów i godziną resetu. Błędy: czerwone tło, wiersz „↳ szczegóły” pod spodem. Uwagi: bursztynowo, jedna zbiorcza linia. Licznik błędów i uwag w nagłówku, filtr „tylko ✗ i !”.
+6. Naprawa: po przebudowie terminala wypadły style tabeli „Usługi” (wyświetlała się jako goły tekst); przywrócone, terminal ma szerszą kolumnę (1,25 : 1).
+7. Skrypt Drive w wersji 3 (apps-script/Code.gs) bez zmian. Jeśli „Zapisz i sprawdź” mówi „stronę błędu”, to adres /exec należy do projektu ze starym kodem: zrób Nowe wdrożenie w projekcie z kodem v3 i wklej jego adres.
 
 ## Zmiany v0.27 (naprawa „✨ Napisz tekst z AI”, tabela usług obok terminala)
 1. Przyczyna pustego „Mówione”: Worker ucina `system` do 2000 znaków (zasady Pisarza i polecenie „tylko JSON” ginęły), a Llama oddawała JSON z błędami (cudzysłowy, nowe linie, przecinki). Krok 2 padał po cichu.
