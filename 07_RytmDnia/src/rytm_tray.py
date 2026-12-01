@@ -1,8 +1,10 @@
 # -*- coding: utf-8 -*-
 """Ikona w zasobniku systemowym Windows (Shell_NotifyIcon) - czyste ctypes, zero zależności.
 
-Okno-odbiornik komunikatów działa w tym samym wątku co Tk, więc pętla mainloop obsługuje je sama
-(bez wątków i bez odpytywania). Poza Windows TrayIcon.create() zwraca None.
+Okno-odbiornik komunikatów działa w tym samym wątku co Tk, więc pętla mainloop dostarcza do niego komunikaty sama
+(bez wątków). WAŻNE: procedura okna NIE wolno wywoływać Tk (to psuje stan wątku w _tkinter i kończy się fatalnym błędem),
+dlatego tylko odkłada zdarzenia do kolejki, a aplikacja odbiera je przez drain() z własnej pętli after().
+Poza Windows TrayIcon.create() zwraca None.
 Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org
 """
 from __future__ import annotations
@@ -10,6 +12,7 @@ from __future__ import annotations
 import logging
 import os
 import sys
+from collections import deque
 from typing import Callable, Optional
 
 log = logging.getLogger("rytmdnia")
@@ -114,12 +117,13 @@ def find_icon(base: str) -> Optional[str]:
 
 
 class TrayIcon:
-    """Ikona zasobnika: lewy klik = on_left, prawy = menu natywne (items() -> [(id, etykieta) | None]), wybór -> on_command(id)."""
+    """Ikona zasobnika. Lewy klik -> zdarzenie ("left"), prawy -> menu natywne (items() -> [(id, etykieta) | None])
+    i zdarzenie ("cmd", id), prośba drugiej instancji -> ("show"). Zdarzenia odbiera się przez drain()."""
 
-    def __init__(self, tip: str, icon_path: Optional[str], items: Callable[[], list], on_left: Callable[[], None],
-                 on_command: Callable[[int], None], on_show: Callable[[], None]):
+    def __init__(self, tip: str, icon_path: Optional[str], items: Callable[[], list]):
         self.tip, self.icon_path = tip[:127], icon_path
-        self.items, self.on_left, self.on_command, self.on_show = items, on_left, on_command, on_show
+        self.items = items
+        self.events: deque = deque()
         self.hwnd = 0
         self.added = False
         self._hicon = None
@@ -237,12 +241,12 @@ class TrayIcon:
         if msg == WM_TRAY:
             ev = lparam & 0xFFFF
             if ev == WM_LBUTTONUP:
-                self.on_left()
+                self.events.append(("left", None))
             elif ev in (WM_RBUTTONUP, WM_CONTEXTMENU):
                 self._popup()
             return True
         if msg == WM_SHOW_REQUEST:
-            self.on_show()
+            self.events.append(("show", None))
             return True
         if self._tb_msg and msg == self._tb_msg:
             self.add()
@@ -267,4 +271,10 @@ class TrayIcon:
         finally:
             u32.DestroyMenu(menu)
         if cmd:
-            self.on_command(int(cmd))
+            self.events.append(("cmd", int(cmd)))
+
+    def drain(self) -> list:
+        out = []
+        while self.events:
+            out.append(self.events.popleft())
+        return out

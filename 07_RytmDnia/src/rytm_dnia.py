@@ -918,7 +918,7 @@ class RytmApp:
         if smoke:
             self.root.after(200, self.run_smoke)
         else:
-            self.root.after(500, self._hover_poll)
+            self.root.after(500, self._poll)
 
     # -- konfiguracja
     def load_cfg(self):
@@ -1055,18 +1055,16 @@ class RytmApp:
         self.store.set("x", x)
         self.store.set("bottom", y + h)
 
-    # -- auto-zwijanie po zjechaniu myszką (odpytywanie kursora 4x/s, tylko gdy włączone)
-    def _hover_poll(self):
-        delay = 250
+    # -- lekka pętla 5x/s: zdarzenia zasobnika + kursor (auto-zwijanie)
+    def _poll(self):
         try:
+            self._tray_pump()
             if self.autohide and not self.hidden:
                 self._hover_step()
-            else:
-                delay = 1000
         except Exception:
-            core.log.exception("hover")
+            core.log.exception("poll")
         finally:
-            self.root.after(delay, self._hover_poll)
+            self.root.after(200, self._poll)
 
     def _hover_busy(self, now: float) -> bool:
         if self._dragging:
@@ -1092,12 +1090,19 @@ class RytmApp:
 
     def _make_tray(self):
         base = getattr(sys, "_MEIPASS", os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-        after = self.root.after
-        return rytm_tray.TrayIcon.create(
-            APP_NAME, rytm_tray.find_icon(base), self._tray_items,
-            on_left=lambda: after(0, self.toggle_tray),
-            on_command=lambda cid: after(0, self._tray_command, cid),
-            on_show=lambda: after(0, self.show_widget))
+        return rytm_tray.TrayIcon.create(APP_NAME, rytm_tray.find_icon(base), self._tray_items)
+
+    def _tray_pump(self):
+        """Zdarzenia ikony (klik, menu, prośba drugiej instancji) odbieramy z kolejki - procedura okna nie dotyka Tk."""
+        if self.tray is None:
+            return
+        for kind, val in self.tray.drain():
+            if kind == "left":
+                self.toggle_tray()
+            elif kind == "show":
+                self.show_widget()
+            elif kind == "cmd":
+                self._tray_command(val)
 
     def _tray_items(self):
         return [(self.TRAY_TOGGLE, "Pokaż widget" if self.hidden else "Schowaj widget do zasobnika"),
@@ -1475,15 +1480,22 @@ class RytmApp:
                 assert d.winfo_viewable(), "dialog nie pokazał się przy schowanym widgecie"
                 d.close()
                 u32.SendMessageW(hwnd, rytm_tray.WM_TRAY, 0, rytm_tray.WM_LBUTTONUP)   # klik w ikonę (WndProc wywołany synchronicznie)
+                self._tray_pump()
                 self.root.update()
                 assert not self.hidden and self.root.state() == "normal" and self.root.winfo_viewable(), "klik w ikonę nie pokazał widgetu"
                 u32.SendMessageW(hwnd, rytm_tray.WM_TRAY, 0, rytm_tray.WM_LBUTTONUP)
+                self._tray_pump()
                 self.root.update()
                 assert self.hidden, "drugi klik w ikonę nie schował widgetu"
+                # drugie uruchomienie: komunikat POSTOWANY (tak samo przychodzą kliknięcia z zasobnika) musi dojść przez pętlę Tk
                 assert rytm_tray.TrayIcon.signal_existing(), "FindWindow nie znalazł okna zasobnika"
-                u32.SendMessageW(hwnd, rytm_tray.WM_SHOW_REQUEST, 0, 0)               # drugie uruchomienie prosi o pokazanie
-                self.root.update()
-                assert not self.hidden and self.root.winfo_viewable(), "prośba o pokazanie nie zadziałała"
+                for _ in range(40):
+                    self.root.update()
+                    self._tray_pump()
+                    if not self.hidden:
+                        break
+                    time.sleep(0.05)
+                assert not self.hidden and self.root.winfo_viewable(), "komunikat postowany nie dotarł przez pętlę Tk"
                 items = self._tray_items()
                 assert len(items) == 7 and items[0][1].startswith("Schowaj"), items
                 print("zasobnik OK")
