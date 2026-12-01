@@ -127,7 +127,7 @@ function sse(stream, pick) {
     cancel() { rd.cancel(); },
   });
 }
-async function ask(request, env) {
+async function ask(request, env, ctx) {
   let d; try { d = await request.json(); } catch { return J({ code: 'bad' }, 400); }
   const prompt = String(d.prompt || '');
   if (prompt.length < 20 || prompt.length > 200000) return J({ code: 'bad' }, 400);
@@ -142,6 +142,7 @@ async function ask(request, env) {
   }
   if (env.AI) {
     const s = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', { messages: [{ role: 'user', content: prompt }], stream: true, max_tokens: 2048 });
+    if (ctx) ctx.waitUntil(neuronAdd(env, nLlama(null, prompt.length, 4000)).catch(() => {})); // strumień: szacunek (prompt + ok. 1300 tokenów odpowiedzi)
     return new Response(sse(s, (j) => j.response), { headers: head });
   }
   return J({ code: 'no_sample' }, 501);
@@ -247,6 +248,24 @@ async function rl(request, env, name, max) { // limit żądań na godzinę z jed
   await env.DB.prepare('INSERT INTO ana_rl (h, hr, n) VALUES (?1, ?2, 1) ON CONFLICT(h, hr) DO UPDATE SET n = n + 1').bind(h, hr).run();
   const r = await env.DB.prepare('SELECT n FROM ana_rl WHERE h = ?1 AND hr = ?2').bind(h, hr).first();
   return !r || r.n <= max;
+}
+
+// ── Licznik neuronów Workers AI (szacunek w D1): dobowy darmowy limit 10 000, reset 00:00 UTC. Cloudflare nie ma alertu dla darmowych neuronów, więc ostrzeżenie robi aplikacja (/api/s/usage) ──
+const NEURON_LIMIT = 10000;
+let neuReady = false;
+const nFlux = (steps) => 4 * 4.8 + steps * 9.6; // obraz 1024×1024 = 4 kafle po 4,8 + 9,6 za krok
+const nLlama = (o, inChars, outChars) => { const u = o && o.usage; const i = u && u.prompt_tokens != null ? +u.prompt_tokens : Math.ceil(inChars / 3), c = u && u.completion_tokens != null ? +u.completion_tokens : Math.ceil(outChars / 3); return i * 26668 / 1e6 + c * 204805 / 1e6; };
+const nWhisper = (o, bytes) => { const d = o && o.transcription_info && +o.transcription_info.duration; return (d > 0 ? d : bytes / 16000) / 60 * 46.63; };
+async function neuronAdd(env, n) {
+  if (!env.DB || !(n > 0)) return;
+  if (!neuReady) { await env.DB.prepare('CREATE TABLE IF NOT EXISTS ai_usage (day TEXT PRIMARY KEY, n REAL NOT NULL, calls INTEGER NOT NULL)').run(); neuReady = true; }
+  await env.DB.prepare('INSERT INTO ai_usage (day, n, calls) VALUES (?1, ?2, 1) ON CONFLICT(day) DO UPDATE SET n = n + ?2, calls = calls + 1').bind(new Date().toISOString().slice(0, 10), n).run();
+}
+async function neuronGet(env) {
+  if (!env.DB) return { code: 'no_db' };
+  if (!neuReady) { await env.DB.prepare('CREATE TABLE IF NOT EXISTS ai_usage (day TEXT PRIMARY KEY, n REAL NOT NULL, calls INTEGER NOT NULL)').run(); neuReady = true; }
+  const day = new Date().toISOString().slice(0, 10), r = await env.DB.prepare('SELECT n, calls FROM ai_usage WHERE day = ?1').bind(day).first(), used = Math.round((r && r.n) || 0), d = new Date(); d.setUTCHours(24, 0, 0, 0);
+  return { day, used, limit: NEURON_LIMIT, pct: Math.min(999, Math.round(used / NEURON_LIMIT * 1000) / 10), calls: (r && r.calls) || 0, resetAt: d.toISOString(), estimate: true };
 }
 
 function secure(res, url) { // nagłówki bezpieczeństwa dla stron i plików statycznych
@@ -358,12 +377,13 @@ export default {
       if (sm) return appState(request, env, sm[1]);
       // 06 Creative Studio Social: status integracji + obrazy AI (FLUX schnell na Workers AI; model nie przyjmuje wymiarów — kadrowanie robi przeglądarka)
       if (url.pathname === '/api/s/status') return J({ ai: { claude: !!env.ANTHROPIC_API_KEY, llama: !!env.AI, stt: !!(env.OPENAI_API_KEY || env.AI || env.GROQ_API_KEY) }, img: { flux: !!env.AI }, ckey: !!env.ANTHROPIC_API_KEY, publish: { metricool: false, meta: false, youtube: false, tiktok: false }, r2: false });
+      if (url.pathname === '/api/s/usage') { const u = await neuronGet(env); return J(u, u.code ? 501 : 200); }
       if (url.pathname === '/api/s/img' && request.method === 'POST') {
         if (!env.AI) return J({ code: 'no_key' }, 501);
         if (!(await rl(request, env, 'img', 40))) return J({ code: 'rate' }, 429);
         let b; try { b = await request.json(); } catch { return J({ code: 'bad' }, 400); }
         const prompt = String(b.prompt || '').slice(0, 2000); if (!prompt) return J({ code: 'bad' }, 400);
-        try { const o = await env.AI.run('@cf/black-forest-labs/flux-1-schnell', { prompt, steps: Math.min(8, Math.max(1, +b.steps || 4)) }); if (!o || !o.image) throw new Error('brak obrazu w odpowiedzi modelu'); return J({ image: o.image, mime: 'image/jpeg' }); }
+        try { const steps = Math.min(8, Math.max(1, +b.steps || 4)), o = await env.AI.run('@cf/black-forest-labs/flux-1-schnell', { prompt, steps }); if (!o || !o.image) throw new Error('brak obrazu w odpowiedzi modelu'); ctx.waitUntil(neuronAdd(env, nFlux(steps)).catch(() => {})); return J({ image: o.image, mime: 'image/jpeg' }); }
         catch (e) { return J({ code: 'ai_error', msg: String(e.message || e).slice(0, 200) }, 502); }
       }
       if (url.pathname === '/api/s/doc') {
@@ -405,7 +425,7 @@ export default {
           if (env.AI) {
             try {
               const u8 = new Uint8Array(await f.arrayBuffer()); let bin = ''; for (let i = 0; i < u8.length; i += 8192) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 8192));
-              return out(await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio: btoa(bin), language: 'pl' }));
+              const o = await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio: btoa(bin), language: 'pl' }); ctx.waitUntil(neuronAdd(env, nWhisper(o, u8.length)).catch(() => {})); return out(o);
             } catch (e) { errs.push(String(e.message || e).slice(0, 160)); }
           }
           return J({ code: 'stt_error', msg: errs.join(' | ') }, 502);
@@ -421,7 +441,7 @@ export default {
           const msgs = [{ role: 'system', content: sys }, { role: 'user', content: String(((b.messages || [])[0] || {}).content || '').slice(0, 60000) }];
           const mt = Math.min(+b.max_tokens || 1800, 3000), errs = [];
           if (env.AI) {
-            try { const o = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', { messages: msgs, max_tokens: mt }); return J({ content: [{ type: 'text', text: o.response || '' }] }); }
+            try { const o = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', { messages: msgs, max_tokens: mt }); ctx.waitUntil(neuronAdd(env, nLlama(o, JSON.stringify(msgs).length, String(o.response || '').length)).catch(() => {})); return J({ content: [{ type: 'text', text: o.response || '' }] }); }
             catch (e) { errs.push(String(e).slice(0, 160)); }
           }
           if (env.GROQ_API_KEY) {
@@ -439,7 +459,7 @@ export default {
         const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify(body) });
         return new Response(r.body, { status: r.status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
       }
-      if (url.pathname === '/api/ask' && request.method === 'POST') return ask(request, env);
+      if (url.pathname === '/api/ask' && request.method === 'POST') return ask(request, env, ctx);
       return J({ code: 'not_found' }, 404);
     }
     const nn = hostApp(url.hostname);

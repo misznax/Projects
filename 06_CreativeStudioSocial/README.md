@@ -1,4 +1,4 @@
-# Creative Studio Social · v0.24
+# Creative Studio Social · v0.25
 
 Studio treści na social media w przeglądarce: marka → grafiki (karuzele) → wideo (rolki 9:16) → audio → publikacja na Instagram, YouTube Shorts, TikTok i Facebook Reels.
 Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projects.michus.workers.dev/06/
@@ -11,20 +11,20 @@ Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projec
 4. Jedna warstwa modelu (tekst, obraz, kształt, wideo, efekt, animacje wejścia/wyjścia/pętla, klatki kluczowe) i jedna funkcja `drawScene` dla edycji, podglądu i eksportu.
 5. Dźwięk: własny silnik DSP w czystym JS (`src/dsp.js`): WSOLA (tempo), zmiana wysokości tonu, redukcja szumu STFT, usuwanie trzasków, korektor, kompresor, de-esser, usuwanie ciszy, głośność BS.1770 (LUFS), true peak, limiter, ducking, miks. Podgląd rolki gra dokładnie ten sam miks, który trafia do eksportu.
 6. Eksport wideo: WebCodecs (H.264 + AAC) + mp4-muxer → MP4. Gdy przeglądarka nie ma własnego AAC (Firefox): wbudowany koder AAC-LC w WASM (`public/aac-worker.js`, ładowany dopiero wtedy); bez WebAssembly: Opus w MP4 z ostrzeżeniem; gdy brak WebCodecs: WebM (MediaRecorder).
-7. AI przez Worker (klucze tylko jako sekrety): `/api/n/claude` (Claude, a bez klucza Llama), `/api/n/stt` (Whisper), `/api/s/img` (FLUX.1 schnell, Workers AI), `/api/s/status` (uczciwy stan integracji), `/api/s/drive/list|get` (folder Google Drive udostępniony linkiem: lista i pobranie plików, bez kluczy), `/api/s/link?url=` (pobranie pliku z linku Drive / GitHub / Dropbox; inne hosty odrzucone, brak otwartego proxy), `/api/s/doc?id=` (tekst Dokumentu Google udostępnionego linkiem, np. „Rolki” z Agent John), `/api/s/gas` i `/api/s/gput` (wysyłka gotowych rolek na Twój Drive: tylko skrypt `script.google.com/macros/s/…/exec` i sesja uploadu `googleapis.com/upload/drive/v3/files…`, inne adresy odrzucone).
+7. AI przez Worker (klucze tylko jako sekrety): `/api/n/claude` (Claude, a bez klucza Llama), `/api/n/stt` (Whisper), `/api/s/img` (FLUX.1 schnell, Workers AI), `/api/s/status` (uczciwy stan integracji), `/api/s/usage` (licznik neuronów Workers AI, ostrzeżenie 90%), `/api/s/drive/list|get` (folder Google Drive udostępniony linkiem: lista i pobranie plików, bez kluczy), `/api/s/link?url=` (pobranie pliku z linku Drive / GitHub / Dropbox; inne hosty odrzucone, brak otwartego proxy), `/api/s/doc?id=` (tekst Dokumentu Google udostępnionego linkiem, np. „Rolki” z Agent John), `/api/s/gas` i `/api/s/gput` (wysyłka gotowych rolek na Twój Drive: tylko skrypt `script.google.com/macros/s/…/exec` i sesja uploadu `googleapis.com/upload/drive/v3/files…`, inne adresy odrzucone).
 
 ## Moduły (zakładki)
 
 | Zakładka | Co robi |
 |---|---|
 | Marka | karta „Marka z automatu” (kolory, fonty, uchwyt, zasady z repo marki; odśwież / odepnij), ręczna edycja, logo, referencje, 12 szablonów |
-| Pomysły | pomysły z Drive + posty z Instagrama → plan rolki lub karuzeli, ostrzeżenia o powtórkach, balans formatów, slot „materiał instruktażowy” (uczenie stylu z karuzeli / rolki) |
+| Pomysły | **start toru rolki**: jedna lista = tematy z `rolki.json` (z numerami R00x) + pomysły z Drive (z gotowym tekstem) + własne; „▶ Zrób rolkę” → weryfikacja tekstu (krok 2) → rolka. Ostrzeżenia o powtórkach, balans formatów, slot „materiał instruktażowy” |
 | Grafiki | karuzele i posty: slajdy, warstwy, tło, usuwanie tła, obrazy AI, eksport PNG/JPG/ZIP |
 | Wideo | oś czasu (10 ścieżek: Tło, Wideo, **Głowa**, Obrazy, Tekst, Grafiki, Animacje, Głos, Muzyka, Efekty dźw.), przyciski ⏮ ▶ ⏸ ⏹ + Spacja nad osią, klipy przeciągane w poziomie (czas) i w pionie (zmiana ścieżki, np. Wideo → Tło), lista **Warstw** z ikonami, ukryj / zablokuj / wyżej / niżej, sceny z szablonów, animacje, klatki kluczowe, napisy z nagrania, miks, eksport MP4; **🗣 Gadająca głowa** (wideo w kole / zaokrąglonym / prostokącie / pełnym ekranie, 4 rozmiary, 9 pozycji w bezpiecznej strefie, ramka, poświata, kadr, lustro, **miękkie krawędzie** i **miękkie przejście** wejścia i wyjścia z płynnym zanikiem dźwięku; po zaznaczeniu wideo pływający panel w lewym marginesie podglądu + te same opcje na górze panelu po prawej; dźwięk idzie na ścieżkę „Głos” i jest miksowany). Kolejność warstw: tła sceny → animowane tła → wideo → reszta (animowane tło nie zasłania już wideo, a pełnoekranowy efekt łapie kliknięcie dopiero, gdy pod kursorem nie ma nic innego); **📥 Rolka z dokumentu (Agent John)**: wklejony tekst dokumentu „Rolki” albo link → rolka z kartami w czasie, skrypt do telepromptera i opis |
 | Import materiałów | jedno okno w każdym miejscu, gdzie dodajesz obraz / wideo / dźwięk: 🗂 biblioteka (też materiały z innych projektów aplikacji), ☁ folder Google Drive (z podfolderami), 🔗 link do pliku (Drive, GitHub, Dropbox), 📁 plik z urządzenia. Materiały z innych czatów i projektów Claude: zapis na Drive → folder udostępniony linkiem → wybór z listy |
 | Audio | import nagrań z telefonu z Google Drive („☁ Z Drive”: folder Creative Studio > Audio Input udostępniony linkiem, link wklejany raz), nagrywanie z teleprompterem (okno rozciągalne i przeciągane, edytowalny tekst, wolne przewijanie w słowach/min, czcionka, szerokość, położenie, lustro, pełny ekran), edycja nieniszcząca (oryginał zostaje), łańcuch obróbki, raport jakości (LUFS, true peak, clipping, DC) |
 | Publikacja | walidacja pod 4 sieci, opisy i hashtagi, bramka zatwierdzenia (6 kroków), FINAL PUBLISH, dziennik, kalendarz (ICS) |
-| Asystent | z jednego pomysłu: koncepcja, hook, scenariusz → rolka lub karuzela + opis |
+| Asystent (✨) | pomysł własnymi słowami → szkic tekstu od AI (hook, lektor, karty, opis, hashtagi) → weryfikacja → rolka (albo karuzela) |
 
 ## Dane z automatu (v0.02): nic nie wgrywasz ręcznie
 
@@ -43,6 +43,16 @@ Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projec
 
 1. Analiza w przeglądarce (canvas, bez kluczy): poświaty (kolor i pozycja), pasek postępu, stopka, bloki tekstu, zdjęcie, akcenty → „DNA” układu, które steruje wszystkimi szablonami.
 2. Wzorzec domyślny: karuzela „Po kontuzji” (v4). Własny materiał (obrazy lub wideo rolki) nadpisuje DNA w projekcie; rodzaje slajdów są rozpoznawane zgrubnie.
+
+## Zmiany v0.25 (jeden tor: Pomysł → Tekst → Wideo → Publikacja, licznik AI)
+
+1. Pasek kroków pod zakładkami: **1 Pomysł › 2 Tekst › 3 Wideo › 4 Publikacja**. Kroki się klikają, ✓ = zrobione. W krokach 3 i 4 widać „komplet”: Wideo, Miniatura, Opis, Hashtagi, Źródło.
+2. „Nowa rolka” (menu ⋯, 📂 Rolki, Wideo) nie tworzy już pustego projektu: prowadzi do listy pomysłów. Pusty projekt tylko świadomie: „＋ Pusta rolka” w Pomysłach.
+3. Lista Pomysłów łączy `rolki.json` (np. R005 Dwa rodzaje perfekcjonizmu) z `ideas.json`; pomysł z gotowym tekstem (np. R007) jest oznaczony „tekst gotowy”, reszta „bez tekstu”. Opublikowane (R001) znikają.
+4. **Weryfikacja tekstu (krok 2)**: hook, lektor, karty `0:03  TEKST`, czas, źródło, opis, hashtagi, podgląd kart, uwagi (hook >9 słów, lektor nie zdąży, liczby bez źródła, powtórka tematu). „✨ Napisz tekst z AI” (bez zmyślania źródeł, braki w „AI prosi o sprawdzenie”), „📥 Z dokumentu Agent John”, „↻ Ułóż karty z mówionego”.
+5. „✓ Zatwierdzam tekst: zbuduj rolkę”: numer i projekt (R005…), sceny z kart, lektor w Audio, opis ze źródłem, hashtagi i miniatura z hooka w Publikacji, przejście do Wideo. Ponowne zatwierdzenie zastępuje rolkę (z pytaniem). W Wideo „✎ Tekst rolki (krok 2)” wraca do tekstu.
+6. **Licznik AI** na pasku (np. „AI 42%”): zużycie dziennego limitu 10 000 neuronów Workers AI (szacunek z Workera: FLUX, Whisper, Llama; tabela `ai_usage` w D1, endpoint `/api/s/usage`). Przy 90% i 100% jednorazowe okno z opcjami (poczekać do resetu 00:00 UTC, oszczędzać, Workers Paid). Cloudflare nie ma alertu dla darmowych neuronów, stąd własny licznik; dokładna liczba: panel Cloudflare → Workers AI.
+7. Usunięte: stare okno „Nowa rolka” z listą tematów, „Asystent treści” (zastąpiony torem), „📥 Rolka z dokumentu” w Wideo (przeniesione do kroku 2).
 
 ## Zmiany v0.24 (Moje rolki: łatwe otwieranie wcześniejszych rolek)
 

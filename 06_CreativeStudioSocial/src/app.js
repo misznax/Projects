@@ -7,6 +7,7 @@ const S = {
     if (!P.cur) return; if (tab === this.tab && !force) return; const prev = this.mods[this.tab]; if (prev && prev.hide && tab !== this.tab) prev.hide();
     this.tab = tab; $$('.tab').forEach((b) => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab); }); $$('.mod').forEach((m) => m.classList.toggle('on', m.id === 'm-' + tab));
     try { this.mods[tab].show(); } catch (e) { console.error(e); toast('Nie udało się otworzyć zakładki: ' + errText(e), 'bad', 9000); }
+    try { Flow.bar(); } catch (e) { console.error(e); }
   },
 };
 
@@ -53,7 +54,7 @@ async function nextNum(typ) {
   try { localStorage.setItem('css-num-' + typ, String(max + 1)); } catch { /* brak pamięci */ }
   return typ + String(max + 1).padStart(3, '0');
 }
-function newReelPrompt() { return newReelDialog(); }
+function newReelPrompt() { return Flow.start(); }
 // Archiwum rolki na Drive: folder „numer-tytuł” w Materiały (albo Opublikowane, gdy rolka już wyszła) ze wszystkim w jednym miejscu:
 // rolka, podkład muzyczny, miniatura, opis i hashtagi, projekt Studia (ZIP ze wszystkimi materiałami). Ponowna archiwizacja nadpisuje pliki o tych samych nazwach.
 async function archiveProject() {
@@ -130,7 +131,7 @@ async function projectsDialog() {
 }
 async function createProject(name) { const p = newProject(name); await DBI.put('projects', p); await openProject(p.id); }
 // Nowa rolka: temat z listy planu (rolki.json → topics) albo pusta rolka. Każda rolka dostaje numer od początku (R001…). Pusty bieżący projekt jest używany ponownie.
-async function startReel(title, topic, typ) {
+async function startReel(title, topic, typ, quiet) {
   await saveNow(); await Publish.loadPlan(); const num = (topic && topic.num) || await nextNum(typ || 'R'), name = num + ' ' + title;
   const list = await listProjects(), inf = await projInfos(list), ci = P.cur && inf[P.cur.id]; let reused = false;
   if (ci && ci.empty) { reused = true; P.cur.name = name; }
@@ -138,7 +139,7 @@ async function startReel(title, topic, typ) {
   const pb = P.cur.publish; pb.planId = topic ? topic.id : ''; pb.title = topic ? topic.title : ''; pb.num = num; pb.done = false; pb.auto = null;
   touch(); await saveNow(); if (reused) bus.emit('project');
   if (DriveUp.cfg()) DriveUp.mkdir(reelPath()).catch((e) => console.warn('Folder rolki na Drive:', e)); // folder od razu: numer jest widoczny na Drive i nie zostanie nadany drugi raz
-  toast(name + ': ' + (reused ? 'użyłem pustego projektu, nie powstał kolejny.' : 'nowy projekt gotowy.'), 'ok', 6000);
+  if (!quiet) toast(name + ': ' + (reused ? 'użyłem pustego projektu, nie powstał kolejny.' : 'nowy projekt gotowy.'), 'ok', 6000);
 }
 // Spontaniczny pomysł na rolkę: 1-2 zdania, zapis jako nowy wiersz (status „pomysł”) w arkuszu „Lista rolek” na Drive; okno zostaje otwarte na kolejny pomysł
 function ideaDialog() {
@@ -158,31 +159,8 @@ function ideaDialog() {
     } }, { t: 'Zamknij' }]);
   setTimeout(() => ta.focus(), 40);
 }
-async function newReelDialog() {
-  await saveNow(); await Publish.loadPlan(); const topics = Publish.topics || [], list = await listProjects(), inf = await projInfos(list), cur = P.cur, curEmpty = !!(cur && inf[cur.id] && inf[cur.id].empty), by = {};
-  for (const p of list) { const k = inf[p.id].planId; if (k && !by[k]) by[k] = p; }
-  let m; const go = async (title, topic, typ) => { m.close(); await startReel(title, topic, typ); };
-  const nm = h('input', { type: 'text', value: 'Rolka bez tematu ' + new Date().toLocaleDateString('pl-PL'), style: { flex: 1, minWidth: 0 } });
-  const typ = h('select', { title: 'Typ: numer to litera typu i 3 cyfry' }, h('option', { value: 'R' }, 'Rolka (R)'), h('option', { value: 'K' }, 'Karuzela (K)'), h('option', { value: 'P' }, 'Post (P)'));
-  const box = h('div', { style: { maxHeight: '50vh', overflow: 'auto' } });
-  for (const [pr, ttl] of [[1, 'Priorytet 1 (pierwsze 4 tygodnie)'], [2, 'Priorytet 2 (rezerwa)'], [3, 'Partia 2 (dowody w ig-04)']]) {
-    const key = (t, i) => { const m = NUM_RE.exec(t.num || ''); return m ? 'RKP'.indexOf(m[1]) * 1e6 + (+m[2]) : 3e6 + i; }, ts = topics.map((t, i) => [t, key(t, i)]).filter(([t]) => (t.prio || 3) === pr).sort((x, y) => x[1] - y[1]).map(([t]) => t); if (!ts.length) continue; const z = h('div', { class: 'zebra' }); box.append(h('h3', {}, ttl), z);
-    for (const t of ts) {
-      const ex = by[t.id], isCur = ex && cur && ex.id === cur.id, done = /^opublikowan/.test(t.status || ''), held = t.status === 'wstrzymane';
-      let act;
-      if (ex && !isCur) act = h('button', { class: 'btn sm', onclick: async () => { m.close(); await saveNow(); await openProject(ex.id); } }, 'Otwórz projekt');
-      else if (isCur) act = h('span', { class: 'fine' }, 'bieżący projekt');
-      else if (done) act = h('span', { class: 'fine' }, 'opublikowana');
-      else if (t.num) act = h('button', { class: 'btn sm pri', onclick: () => go(t.title, t) }, held ? 'Wybierz mimo to' : 'Wybierz');
-      else act = h('span', { style: { display: 'flex', gap: '4px' }, title: 'Temat nie ma jeszcze numeru (format do ustalenia). Wybierz format, a numer nada się od razu.' }, h('button', { class: 'btn sm pri', onclick: () => go(t.title, t, 'R') }, 'jako rolka'), h('button', { class: 'btn sm', onclick: () => go(t.title, t, 'K') }, 'jako karuzela'));
-      z.append(h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', padding: '7px 10px' } }, h('div', { style: { flex: 1, minWidth: 0 } }, h('div', { style: { fontWeight: 600 } }, (t.num || 'bez numeru') + ' · ' + t.title), h('div', { class: 'fine' }, [t.format, (held || done) ? t.status : '', 'bank ' + t.id, t.note].filter(Boolean).join(' · ')), t.hook ? h('div', { class: 'fine', style: { fontStyle: 'italic' } }, '„' + t.hook + '”') : null), act));
-    }
-  }
-  if (!topics.length) box.append(h('div', { class: 'warnrow' }, 'Lista tematów (rolki.json) się nie wczytała. Użyj pustej rolki.'));
-  m = modal('Nowa rolka', h('div', {}, h('div', { class: 'hint', style: { marginBottom: '8px' } }, curEmpty ? 'Bieżący projekt „' + cur.name + '” jest pusty, więc użyję go ponownie (nie powstanie kolejny).' : 'Bieżący projekt „' + (cur ? cur.name : '') + '” zostaje zapisany w przeglądarce (⋯ → Projekty…).'),
-    h('div', { class: 'fld' }, h('label', {}, 'Pusta rolka, bez tematu (numer nadaje się od razu, kolejny wolny)'), h('div', { class: 'row', style: { gap: '8px' } }, typ, nm, h('button', { class: 'btn', onclick: () => go(nm.value.trim() || 'Rolka bez tematu', null, typ.value) }, 'Pusta rolka'))),
-    h('div', { class: 'fld' }, h('label', {}, 'Albo wybierz temat z listy (hooki to propozycje robocze)')), box), [{ t: '💡 Spontaniczny pomysł', fn: () => { setTimeout(ideaDialog, 0); } }, { t: 'Anuluj' }]);
-}
+// Nowa rolka zawsze zaczyna się od pomysłu (tor: Pomysł → Tekst → Wideo → Publikacja), nie od pustego projektu
+async function newReelDialog() { return Flow.start(); }
 async function versionsDialog() {
   await snapshot('ręczna migawka'); const vs = (await DBI.byIndex('versions', 'pid', P.cur.id)).sort((a, b) => b.ts - a.ts), box = h('div', { class: 'zebra' });
   const m = modal('Wersje projektu', h('div', {}, h('div', { class: 'hint', html: rich('Migawki powstają automatycznie co 10 minut zmian, przy duplikacji i po kliknięciu tego okna. (Przywrócenie zachowuje bieżący stan jako nową migawkę.) Przechowuję 30 ostatnich.') }), box), [{ t: 'Zamknij' }]);
@@ -209,22 +187,6 @@ async function integrationsFill(body, force) {
   try { const est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null, per = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted() : null; if (est) body.append(h('div', { class: 'hint', style: { marginTop: '8px' }, html: rich('Pamięć przeglądarki: (' + fmtSize(est.usage || 0) + ' z ' + fmtSize(est.quota || 0) + '), trwałość: ' + (per ? 'tak' : 'nie gwarantowana') + '.') })); } catch (e) { /* brak API */ }
 }
 
-// ── Asystent treści ──
-function assistantDialog() {
-  const brief = h('textarea', { rows: 4, placeholder: 'np. „Rolka: 3 błędy w przysiadzie, które niszczą kolana. Pokazuję poprawną technikę.”' }), dur = h('select', {}, [15, 30, 45, 60, 90].map((v) => h('option', { value: v, selected: v === 30 }, v + ' s'))), style = h('select', {}, [['dynamic', 'Dynamiczny'], ['calm', 'Spokojny'], ['punchy', 'Mocny']].map(([v, n]) => h('option', { value: v }, n))), out = h('div', {});
-  const m = modal('Asystent treści', h('div', {}, h('div', { class: 'fld' }, h('label', {}, 'Pomysł / temat'), brief), h('div', { class: 'row' }, h('div', { class: 'fld' }, h('label', {}, 'Długość rolki'), dur), h('div', { class: 'fld' }, h('label', {}, 'Styl animacji'), style)), h('div', { class: 'hint', html: rich('Z jednego pomysłu powstaje (koncepcja, hook, sceny, tekst lektora, opis i hashtagi, karuzela). Każdy element możesz potem przerobić ręcznie.') }), out),
-    [{ t: 'Zaplanuj', cls: 'pri', keep: true, fn: async () => {
-      if (!brief.value.trim()) { toast('Wpisz pomysł.', 'warn'); return false; } out.innerHTML = ''; out.append(h('div', { class: 'hint' }, 'AI układa plan… (do 30 s)'));
-      try {
-        const plan = await assistantPlan(brief.value.trim(), { dur: +dur.value }); out.innerHTML = ''; if (!plan || !Array.isArray(plan.scenes) || !plan.scenes.length) throw new Error('Model nie zwrócił scen.');
-        out.append(h('div', { class: 'card', style: { marginTop: '10px' } }, h('div', { html: rich('Koncepcja: ' + (plan.concept || '—')) }), h('div', { html: rich('Hook: „' + (plan.hook || '—') + '”') }), h('table', { class: 'qc', style: { marginTop: '8px' } }, ...plan.scenes.map((s, i) => h('tr', {}, h('td', {}, (i + 1) + '.'), h('td', {}, (s.dur || 4) + ' s'), h('td', {}, h('b', {}, s.title || ''), s.voice ? h('div', { class: 'fine' }, 'Lektor: ' + s.voice) : null))))), plan.music ? h('div', { class: 'hint', html: rich('Muzyka: ' + plan.music) }) : null,
-          h('div', { class: 'row', style: { marginTop: '10px' } }, h('button', { class: 'btn pri', onclick: async () => { m.close(); const r = await Video.fromPlan(plan, { style: style.value }); S.go('video', true); toast('Utworzono rolkę „' + r.name + '”. Skrypt lektora czeka w zakładce Audio.', 'ok', 7000); } }, 'Utwórz rolkę'), plan.carousel && plan.carousel.length ? h('button', { class: 'btn', onclick: () => { m.close(); const sl = plan.carousel.map((c, i) => { const kind = TPL_KINDS.some((k) => k[0] === c.kind) ? c.kind : (i === 0 ? 'cover' : i === plan.carousel.length - 1 ? 'cta' : 'point'), sc = makeScene(kind, Object.assign({}, c, { total: plan.carousel.length, idx: i, num: i }), 'post45', i); sc.id = uid('s'); return sc; }); Creative.newPost('post45', (plan.concept || 'Karuzela').slice(0, 28), sl); S.go('creative', true); toast('Utworzono karuzelę (' + sl.length + ' slajdów).', 'ok'); } }, 'Utwórz karuzelę') : null,
-            h('button', { class: 'btn', onclick: () => { const p = P.cur.publish; if (plan.caption) p.caption = plan.caption; if (plan.hashtags) p.hashtags = [].concat(plan.hashtags).map((x) => '#' + String(x).replace(/^#/, '')).join(' '); if (plan.hook && !p.title) p.title = String(plan.hook).slice(0, 90); touch(); toast('Wstawiono opis i hashtagi do Publikacji.', 'ok'); } }, 'Wstaw opis do Publikacji')));
-      } catch (e) { out.innerHTML = ''; out.append(h('div', { class: 'hint', style: { color: 'var(--bad)' } }, 'Nie udało się: ' + errText(e))); }
-      return false;
-    } }, { t: 'Zamknij' }]);
-}
-
 // ── O autorze / Sugestie / skróty ──
 function aboutDialog() {
   modal('O autorze', h('div', {}, h('div', { style: { fontSize: '20px', fontWeight: 700 } }, APP.name), h('div', { class: 'fine' }, 'Wersja ' + APP.ver), h('p', {}, 'Autor: ' + APP.author), h('p', { class: 'hint', html: rich('Studio do tworzenia treści na Instagram, YouTube, TikTok i Facebook: grafiki, rolki, dźwięk i publikacja w jednym miejscu. (Dane projektów zostają w Twojej przeglądarce.)') }), h('p', { class: 'fine' }, 'Strona: ', h('a', { href: 'https://smialo.org', target: '_blank', rel: 'noopener', style: { color: 'var(--acc2)' } }, 'smialo.org'), ' · kontakt: ' + APP.mail), h('p', { class: 'fine' }, 'Użyte biblioteki: mp4-muxer (MIT). Przetwarzanie dźwięku: własny kod (bez GPL).')), [{ t: 'Zamknij' }]);
@@ -238,7 +200,7 @@ function shortcutsDialog() {
   modal('Skróty klawiszowe', h('table', { class: 'qc' }, ...rows.map(([k, v]) => h('tr', {}, h('td', {}, h('b', {}, k)), h('td', {}, v)))), [{ t: 'Zamknij' }]);
 }
 function mainMenu(anchor) {
-  popMenu(anchor, [{ t: 'Moje rolki… (otwórz wcześniejszą)', i: '📂', fn: reelsDialog }, { t: 'Porządkuj projekty…', i: '📁', fn: projectsDialog }, { t: 'Nowa rolka (temat z listy lub pusta)', i: '＋', fn: newReelDialog }, { t: 'Spontaniczny pomysł na rolkę…', i: '💡', fn: ideaDialog }, { t: 'Duplikuj projekt', i: '⧉', fn: async () => { await duplicateProject(); } }, { t: 'Wersje projektu…', i: '🕘', fn: versionsDialog }, '-',
+  popMenu(anchor, [{ t: 'Moje rolki… (otwórz wcześniejszą)', i: '📂', fn: reelsDialog }, { t: 'Porządkuj projekty…', i: '📁', fn: projectsDialog }, { t: 'Nowa rolka z pomysłu (tor krok po kroku)', i: '＋', fn: newReelDialog }, { t: 'Spontaniczny pomysł na rolkę…', i: '💡', fn: ideaDialog }, { t: 'Duplikuj projekt', i: '⧉', fn: async () => { await duplicateProject(); } }, { t: 'Wersje projektu…', i: '🕘', fn: versionsDialog }, '-',
     { t: 'Archiwizuj rolkę na Drive (folder numer + nazwa)', i: '☁', fn: archiveProject }, { t: 'Eksport projektu (ZIP z zasobami)', i: '📦', fn: exportProject }, { t: 'Import projektu (ZIP)…', i: '📥', fn: async () => { const f = await pickFiles('.zip,application/zip', false); if (f[0]) await importProject(f[0]); } }, '-', { t: 'Status integracji', i: '🔌', fn: integrationsDialog }, { t: 'Skróty klawiszowe', i: '⌨', fn: shortcutsDialog }, { t: 'Sugestie', i: '💡', fn: suggestDialog }, { t: 'O autorze', i: 'ℹ', fn: aboutDialog }]);
 }
 
@@ -246,16 +208,17 @@ function mainMenu(anchor) {
 async function boot() {
   $('#verTag').textContent = APP.ver; document.title = APP.name + ' ' + APP.ver; const main = $('#main'), tabs = $('#tabs');
   for (const [k, n] of S.names) { main.append(h('section', { class: 'mod', id: 'm-' + k })); tabs.append(h('button', { class: 'tab', role: 'tab', 'data-tab': k, onclick: () => S.go(k) }, n)); }
-  $('#btnReels').onclick = reelsDialog; $('#btnIdea').onclick = ideaDialog; $('#btnAI').onclick = assistantDialog; $('#btnMenu').onclick = (e) => mainMenu(e.currentTarget);
+  $('#btnReels').onclick = reelsDialog; $('#btnIdea').onclick = ideaDialog; $('#btnAI').onclick = () => Flow.newFromBrief(); $('#btnMenu').onclick = (e) => mainMenu(e.currentTarget);
   const nm = $('#projName'); nm.addEventListener('change', () => { if (P.cur) { P.cur.name = nm.value.trim() || 'Projekt'; nm.value = P.cur.name; touch(); } });
   bus.on('project', () => { nm.value = P.cur.name; S.go(S.tab, true); });
   window.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'o') { e.preventDefault(); reelsDialog(); return; } if ((e.ctrlKey || e.metaKey) && /^[1-6]$/.test(e.key) && !e.target.closest('input,textarea,select')) { e.preventDefault(); S.go(S.names[+e.key - 1][0]); } });
   document.addEventListener('visibilitychange', () => { if (document.hidden && P.cur && P.dirty) saveNow(); }); window.addEventListener('beforeunload', () => { if (P.cur && P.dirty) saveNow(); });
   window.addEventListener('error', (e) => { if (e.message && !/ResizeObserver/.test(e.message)) toast('Błąd aplikacji (' + APP.ver + '): ' + e.message, 'bad', 9000); }); window.addEventListener('unhandledrejection', (e) => { console.error(e.reason); toast('Błąd (' + APP.ver + '): ' + errText(e.reason), 'bad', 9000); });
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* opcjonalne */ }
+  Flow.pullUsage(800); setInterval(() => Flow.pullUsage(), 300000);
   try {
     const last = localStorage.getItem('css-last'), list = await listProjects(); let id = list.find((p) => p.id === last) ? last : (list[0] && list[0].id);
-    if (!id) { await createProject('Mój pierwszy projekt'); toast('Marka i pomysły ładują się same (Drive, Instagram). Zacznij od zakładki Pomysły: wybierz temat i kliknij „Utwórz w edytorze”.', 'info', 9000); } else await openProject(id);
+    if (!id) { await createProject('Mój pierwszy projekt'); toast('Marka i pomysły ładują się same (Drive, Instagram). Zacznij od zakładki Pomysły: wybierz temat i kliknij „▶ Zrób rolkę”.', 'info', 9000); } else await openProject(id);
   } catch (e) { console.error(e); toast('Nie udało się otworzyć bazy projektów: ' + errText(e) + '. Sprawdź, czy przeglądarka nie blokuje danych witryn (tryb prywatny).', 'bad', 15000); }
 }
 // ── Nowa wersja: strona bywa otwarta godzinami, a poprawki wdrażają się same. Baner „odśwież” (projekt zapisuje się automatycznie) ──

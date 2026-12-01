@@ -5,7 +5,7 @@ const AI = {
   async post(url, body, isForm) {
     let r; try { r = await fetch(url, { method: 'POST', headers: isForm ? undefined : { 'content-type': 'application/json' }, body: isForm ? body : JSON.stringify(body) }); } catch (e) { throw new Error('Brak połączenia z serwerem (' + (navigator.onLine ? 'online' : 'offline') + '): ' + errText(e)); }
     const txt = await r.text(); let j; try { j = JSON.parse(txt); } catch { j = { raw: txt.slice(0, 200) }; }
-    if (!r.ok) throw new Error(({ no_key: 'Brak klucza dostawcy w Workerze (' + url + ')', rate: 'Limit zapytań na godzinę (spróbuj za chwilę)', forbidden: 'Odmowa dostępu (403)', ai_error: 'Błąd modelu: ' + (j.msg || '') }[j.code]) || ('HTTP ' + r.status + ' ' + (j.msg || j.raw || j.code || ''))); return j;
+    if (!r.ok) throw new Error(({ no_key: 'Brak klucza dostawcy w Workerze (' + url + ')', rate: 'Limit zapytań na godzinę (spróbuj za chwilę)', forbidden: 'Odmowa dostępu (403)', ai_error: 'Błąd modelu: ' + (j.msg || '') }[j.code]) || ('HTTP ' + r.status + ' ' + (j.msg || j.raw || j.code || ''))); if (/api\/(n\/claude|n\/stt|s\/img)/.test(url)) { try { Flow.pullUsage(2500); } catch (e) { /* licznik jest dodatkiem */ } } return j;
   },
   async text(system, user, max = 2200, model) { // zwraca tekst; model: 'claude-haiku-5-5' (domyślnie) | 'claude-sonnet-5-5'
     const j = await this.post('api/n/claude', { model: model || 'claude-sonnet-5-5', max_tokens: max, system, messages: [{ role: 'user', content: user }] });

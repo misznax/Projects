@@ -14,7 +14,7 @@ const ideaText = (it) => [it.title, it.hook, it.summary, (it.spoken || []).join(
 
 const Ideas = {
   built: false, selId: null, last: null, busy: false,
-  list() { const sy = (SYNC.ideas && SYNC.ideas.items) || [], loc = (P.cur.ideasLocal || []).map((x) => Object.assign({ local: true }, x)); return [...loc, ...sy]; },
+  list() { const sy = (SYNC.ideas && SYNC.ideas.items) || [], loc = (P.cur.ideasLocal || []).map((x) => Object.assign({ local: true, fmt: 'rolka' }, x)); return [...loc, ...Flow.merge(sy)]; }, // własne + pomysły z Drive + tematy z rolki.json (z numerami) w jednej liście
   posts() { return (SYNC.ig && SYNC.ig.posts) || []; },
   get cur() { return this.list().find((x) => x.id === this.selId) || null; },
 
@@ -79,9 +79,6 @@ const Ideas = {
     const plan = this.plan(it, 'karuzela'), fmt = 'post45', slides = this.slidesFrom(plan, fmt); Creative.newPost(fmt, it.title.slice(0, 28), slides); if (plan.caption) { P.cur.publish.caption = (P.cur.publish.caption ? P.cur.publish.caption + '\n\n' : '') + plan.caption; }
     touch(); S.go('creative', true); toast('Karuzela z pomysłu: ' + slides.length + ' ' + plu(slides.length, 'slajd', 'slajdy', 'slajdów') + ' w stylu marki. Edytuj każdy z osobna.', 'ok', 6000);
   },
-  async makeReel(it) {
-    const plan = this.plan(it, 'rolka'); const r = await Video.fromPlan({ concept: it.title, hook: plan.hook, caption: plan.caption, scenes: plan.scenes }, { style: 'dynamic' }); S.go('video', true); toast('Rolka „' + r.name + '”: ' + plan.scenes.length + ' ' + plu(plan.scenes.length, 'scena', 'sceny', 'scen') + ', skrypt lektora jest w zakładce Audio.', 'ok', 7000);
-  },
   async aiExpand(it) {
     if (this.busy) return; this.busy = true; const pr = progressModal('Rozwijam pomysł (AI)'); pr.set(0.2, 'układanie slajdów');
     try {
@@ -94,7 +91,7 @@ const Ideas = {
   },
 
   // ── UI ──
-  show() { if (!this.built) this.build(); this.render(); },
+  show() { if (!this.built) this.build(); this.render(); const had = (Publish.topics || []).length; Publish.loadPlan().then(() => { if (!had && (Publish.topics || []).length && S.tab === 'ideas') this.render(); }); },
   build() { const root = $('#m-ideas'); root.innerHTML = ''; this.left = h('div', { class: 'panel pad' }); this.main = h('div', { class: 'panel r pad', style: { borderLeft: 0, background: 'var(--bg)' } }); root.append(this.left, this.main); this.built = true; },
   render() {
     this.renderLeft(); this.renderMain();
@@ -103,13 +100,13 @@ const Ideas = {
   renderLeft() {
     const L = this.left; L.innerHTML = ''; const list = this.list();
     L.append(h('div', { class: 'autocard' }, h('div', { style: { fontWeight: 700 } }, 'Dane z automatu'), h('div', { class: 'fine' }, this.syncLine()), h('div', { class: 'fine' }, 'Pomysły i posty ładują się same z Drive i Instagrama (odświeża je zadanie w chmurze), nic nie wgrywasz.'),
-      h('div', { class: 'row', style: { marginTop: '6px' } }, h('button', { class: 'btn sm', onclick: async () => { await syncLoad(true); if (P.cur.brand.auto) { applyAutoBrand(P.cur.brand); touch(); } this.render(); toast('Odświeżono dane z automatu.', 'ok'); } }, 'Odśwież teraz'), h('button', { class: 'btn sm', onclick: () => this.addLocal() }, '＋ Własny pomysł'))));
+      h('div', { class: 'row', style: { marginTop: '6px' } }, h('button', { class: 'btn sm', onclick: async () => { await syncLoad(true); if (P.cur.brand.auto) { applyAutoBrand(P.cur.brand); touch(); } this.render(); toast('Odświeżono dane z automatu.', 'ok'); } }, 'Odśwież teraz'), h('button', { class: 'btn sm', onclick: () => this.addLocal() }, '＋ Własny pomysł'), h('button', { class: 'btn sm', title: 'Rolka bez pomysłu: pusty projekt z numerem, do montażu od zera', onclick: () => Flow.blank() }, '＋ Pusta rolka'))));
     const bal = this.balance(); if (bal) L.append(h('div', { class: 'hint', style: { margin: '8px 0' } }, bal));
     L.append(h('div', { class: 'ph' }, 'Pomysły (' + list.length + ')'));
     const box = h('div', { class: 'ideas' }); for (const it of list) {
       const ck = this.checks(it), has = it.cards && it.cards.length, lv = it.level ? h('span', { class: 'lv fix lv' + it.level, title: ((SYNC.ideas && SYNC.ideas.levels) || {})[it.level] || '' }, it.level) : null;
-      box.append(h('div', { class: 'idea' + (it.id === this.selId ? ' on' : ''), onclick: () => { this.selId = it.id; this.render(); } }, h('div', { style: { display: 'flex', gap: '6px', alignItems: 'flex-start' } }, h('div', { style: { flex: 1, fontWeight: 600 } }, it.title), lv),
-        h('div', { class: 'fine' }, (has ? 'rolka' : it.local ? 'własny' : 'temat') + (it.status ? ' · ' + it.status : '') + (ck.length ? ' · ⚠ ' + ck.length : ''))));
+      box.append(h('div', { class: 'idea' + (it.id === this.selId ? ' on' : ''), onclick: () => { this.selId = it.id; this.render(); } }, h('div', { style: { display: 'flex', gap: '6px', alignItems: 'flex-start' } }, h('div', { style: { flex: 1, fontWeight: 600 } }, (it.num ? it.num + ' · ' : '') + it.title), lv),
+        h('div', { class: 'fine' }, [has ? 'tekst gotowy' : it.local ? 'własny' : 'bez tekstu', it.fmt === 'karuzela' ? 'karuzela' : 'rolka', it.held ? 'wstrzymane' : (it.status && !/^pomys[łl]$/i.test(it.status) ? it.status : ''), ck.length ? '⚠ ' + ck.length : ''].filter(Boolean).join(' · '))));
     } L.append(box);
     L.append(h('div', { class: 'ph', style: { marginTop: '14px' } }, 'Materiał instruktażowy (karuzela / rolka)'), this.learnBox());
   },
@@ -137,14 +134,16 @@ const Ideas = {
   renderMain() {
     const M = this.main; M.innerHTML = ''; const it = this.cur;
     if (!it) { M.append(h('h3', { style: { marginTop: 0 } }, 'Pomysły'), h('div', { class: 'hint', html: rich('Wybierz pomysł z listy. Aplikacja zaproponuje format (rolka albo karuzela), ułoży slajdy w stylu marki i ostrzeże, gdy temat powtarza się z tym, co już wyszło.') }), h('div', { class: 'hint' }, this.syncLine())); return; }
+    if (Flow.rev === it.id) { Flow.reviewView(M, it); return; }
     const lvT = ((SYNC.ideas && SYNC.ideas.levels) || {})[it.level], ck = this.checks(it);
-    M.append(h('h3', { style: { marginTop: 0 } }, it.title), h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } }, it.status ? h('span', { class: 'tag off' }, it.status) : null, it.level ? h('span', { class: 'tag ' + ({ M: 'ok', U: 'warn', O: 'bad', H: 'bad' }[it.level] || 'off') }, 'dowody: ' + (lvT || it.level)) : null, it.doc ? h('a', { class: 'fine', target: '_blank', rel: 'noopener', href: 'https://docs.google.com/document/d/' + it.doc + '/edit' }, 'otwórz w Drive') : null));
+    M.append(h('h3', { style: { marginTop: 0 } }, (it.num ? it.num + ' · ' : '') + it.title), h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } }, it.status ? h('span', { class: 'tag off' }, it.status) : null, it.level ? h('span', { class: 'tag ' + ({ M: 'ok', U: 'warn', O: 'bad', H: 'bad' }[it.level] || 'off') }, 'dowody: ' + (lvT || it.level)) : null, it.doc ? h('a', { class: 'fine', target: '_blank', rel: 'noopener', href: 'https://docs.google.com/document/d/' + it.doc + '/edit' }, 'otwórz w Drive') : null));
     for (const c of ck) M.append(h('div', { class: 'warnrow ' + c.lv }, '⚠ ' + c.text + ' ', c.url ? h('a', { href: c.url, target: '_blank', rel: 'noopener' }, 'zobacz') : null));
-    const hasCards = it.cards && it.cards.length, fmts = hasCards ? ['rolka', 'karuzela'] : ['karuzela', 'rolka'], strip = h('div', { class: 'strip' }), info = h('div', { class: 'hint' }), mode = { v: fmts[0] };
-    const draw = () => { strip.innerHTML = ''; let pl; try { pl = this.plan(it, mode.v); } catch (e) { info.textContent = 'Plan nie powiódł się: ' + errText(e); return; } const reel = mode.v === 'rolka', items = reel ? pl.scenes : pl.slides, n = items.length; info.innerHTML = ''; info.append(h('div', {}, h('b', {}, (reel ? 'Rolka: ' : 'Karuzela: ')), pl.why)); if (n < 5 && !reel) info.append(h('div', { style: { color: 'var(--warn)' } }, 'Mało materiału (' + n + ' ' + plu(n, 'slajd', 'slajdy', 'slajdów') + '). „Rozwiń z AI” doda kroki, schemat i listy.'));
+    const hasCards = it.cards && it.cards.length, fmts = (hasCards || it.fmt === 'rolka') ? ['rolka', 'karuzela'] : ['karuzela', 'rolka'], strip = h('div', { class: 'strip' }), info = h('div', { class: 'hint' }), mode = { v: fmts[0] };
+    const go = h('button', { class: 'btn pri', onclick: () => (mode.v === 'rolka' ? Flow.open(it) : this.makeCarousel(it)) }, '');
+    const draw = () => { go.textContent = mode.v === 'rolka' ? '▶ Zrób rolkę (sprawdź tekst)' : '▶ Zrób karuzelę'; strip.innerHTML = ''; let pl; try { pl = this.plan(it, mode.v); } catch (e) { info.textContent = 'Plan nie powiódł się: ' + errText(e); return; } const reel = mode.v === 'rolka', items = reel ? pl.scenes : pl.slides, n = items.length; info.innerHTML = ''; info.append(h('div', {}, h('b', {}, (reel ? 'Rolka: ' : 'Karuzela: ')), pl.why)); if (reel && !hasCards) info.append(h('div', { style: { color: 'var(--warn)' } }, 'Ten pomysł nie ma jeszcze tekstu. W kroku 2 AI napisze szkic (hook, lektor, karty, opis), a Ty go sprawdzisz i poprawisz.')); if (n < 5 && !reel) info.append(h('div', { style: { color: 'var(--warn)' } }, 'Mało materiału (' + n + ' ' + plu(n, 'slajd', 'slajdy', 'slajdów') + '). „Rozwiń z AI” doda kroki, schemat i listy.'));
       items.forEach((c, i) => { try { const sc = makeScene(c.kind, Object.assign({}, c, { total: reel ? 0 : n, idx: reel ? null : i, num: c.num != null ? c.num : i }), reel ? 'story' : 'post45', i + (hash32(it.id) % 3)); strip.append(h('div', { class: 'card sm' }, thumb(sc, 0, reel ? 150 : 190), h('div', { class: 'cap' }, h('span', {}, (i + 1) + '. ' + (TPL_KINDS.find((k) => k[0] === c.kind) || [0, c.kind])[1])))); } catch (e) { console.warn(e); } }); };
     const seg = h('div', { class: 'seg', style: { margin: '10px 0' } }, fmts.map((f) => h('button', { class: f === mode.v ? 'on' : '', onclick: (e) => { mode.v = f; [...seg.children].forEach((b) => b.classList.remove('on')); e.currentTarget.classList.add('on'); draw(); } }, f === 'rolka' ? 'Rolka (9:16)' : 'Karuzela (4:5)')));
-    M.append(seg, info, strip, h('div', { class: 'row', style: { marginTop: '10px', flexWrap: 'wrap' } }, h('button', { class: 'btn pri', onclick: () => (mode.v === 'rolka' ? this.makeReel(it) : this.makeCarousel(it)) }, 'Utwórz w edytorze'), h('button', { class: 'btn', onclick: () => this.aiExpand(it) }, 'Rozwiń z AI (karuzela)'), h('button', { class: 'btn', onclick: () => { const p = this.plan(it, mode.v); navigator.clipboard.writeText((mode.v === 'rolka' ? p.scenes.map((s) => s.title + (s.text ? ' – ' + s.text : '')) : p.slides.map((s) => s.title || '')).join('\n')).then(() => toast('Skopiowano teksty.', 'ok')); } }, 'Kopiuj teksty')));
+    M.append(seg, info, strip, h('div', { class: 'row', style: { marginTop: '10px', flexWrap: 'wrap' } }, go, h('button', { class: 'btn', onclick: () => this.aiExpand(it) }, 'Rozwiń z AI (karuzela)'), h('button', { class: 'btn', onclick: () => { const p = this.plan(it, mode.v); navigator.clipboard.writeText((mode.v === 'rolka' ? p.scenes.map((s) => s.title + (s.text ? ' – ' + s.text : '')) : p.slides.map((s) => s.title || '')).join('\n')).then(() => toast('Skopiowano teksty.', 'ok')); } }, 'Kopiuj teksty')));
     draw();
     const sec = (t, ...k) => M.append(h('div', { class: 'ph', style: { marginTop: '14px' } }, t), h('div', { class: 'sec' }, ...k));
     if (it.hook) sec('Hook', h('div', {}, it.hook));
