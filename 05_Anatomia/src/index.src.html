@@ -34,12 +34,15 @@
     <div id="views">
       <button id="bodyBtn" class="big" title="Cały człowiek: wybierz obszary ciała (kilka naraz) i układy" aria-label="Cały człowiek"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="4.2" r="2.6" fill="currentColor"/><path d="M12 8c-2.6 0-4.5 1-5.3 2.6L5 15.5l1.6.7 1.5-3V22h2.4v-6.5h3V22h2.4v-9.8l1.5 3 1.6-.7-1.7-4.9C16.5 9 14.6 8 12 8z" fill="currentColor"/></svg></button>
       <span class="sep"></span>
-      <button data-v="prev" title="Obróć widok w lewo: Przód → Bok → Tył → Bok" aria-label="Widok w lewo">◀</button><button data-v="next" title="Obróć widok w prawo" aria-label="Widok w prawo">▶</button><button data-v="top" title="Widok z góry" aria-label="Widok z góry">▲</button>
-      <span id="viewTag" title="Aktualny widok">Przód</span>
+      <div id="joy" role="group" aria-label="Obrót widoku"><button data-j="up" title="Pochyl model w górę (przytrzymaj = płynnie)" aria-label="Pochyl w górę">▲</button><button data-j="left" title="Obróć model w lewo (przytrzymaj = płynnie)" aria-label="Obróć w lewo">◀</button><button data-j="front" class="ctr" title="Widok z przodu" aria-label="Widok z przodu"></button><button data-j="right" title="Obróć model w prawo (przytrzymaj = płynnie)" aria-label="Obróć w prawo">▶</button><button data-j="down" title="Pochyl model w dół (przytrzymaj = płynnie)" aria-label="Pochyl w dół">▼</button></div>
       <span class="sep"></span>
       <button data-v="rot" title="Automatyczny obrót" aria-label="Automatyczny obrót">⟳</button><button data-v="reset" title="Reset widoku, warstw i zaznaczenia" aria-label="Reset">↺</button>
       <span class="sep"></span>
       <button id="anaBtn" title="Analiza objawów: opisz ruch lub ból, a zaznaczę mięśnie, ich udział % i co wzmocnić lub rozciągnąć" aria-label="Analiza objawów">🔎</button><button id="multiBtn" title="Zaznaczanie kilku mięśni naraz: klikaj mięśnie na modelu lub liście (na komputerze także Ctrl + klik)" aria-label="Wiele mięśni">☑</button><button id="panelBtn" title="Warstwy i układy" aria-label="Warstwy">☰</button>
+    </div>
+    <div id="quick">
+      <div id="qvis"><button id="qUndo" title="Cofnij ostatnie ukrycie / odkrycie (Ctrl+Z)" aria-label="Cofnij" disabled>↶ Cofnij</button><button id="qRedo" title="Ponów cofnięte (Ctrl+Y)" aria-label="Ponów" disabled>↷ Ponów</button><button id="qAllMus" title="Pokaż wszystkie mięśnie: zdejmuje ukrywanie, tło i wyróżnienia oraz odznacza wybór (kamera i regiony bez zmian)">👁 Pokaż wszystkie mięśnie</button></div>
+      <div id="qsys" role="group" aria-label="Układy do pokazania"></div>
     </div>
     <div id="layers">
       <label><input type="checkbox" id="lMus" checked> Mięśnie</label>

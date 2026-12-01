@@ -112,7 +112,7 @@ for (const k of Object.keys(G)) {
 const LAYERS0 = () => ({ bones: true, muscles: true, ctx: false, other: false, att: false, joints: false, cap: false, skull: false, lig: false, nerv: false, vess: false });
 const S = {
   regs: new Set(['all']), tab: 'mus', layers: LAYERS0(), side: 'b', vname: 'front',
-  hidden: new Set(), ghosted: new Set(), focused: new Set(), hiddenB: new Set(), undo: [], hov: null, sel: null, // {t:'grp'|'part'|'bone'|'lm'|'joint', id, side?}
+  hidden: new Set(), ghosted: new Set(), focused: new Set(), hiddenB: new Set(), undo: [], redo: [], hov: null, sel: null, // {t:'grp'|'part'|'bone'|'lm'|'joint', id, side?}
   multiMode: false, multi: new Map(), // klucz grupy -> indeks koloru
   ghostBg: true, showPins: false, muscleOpacity: 1, axial: false, trunk: false, leg: false, ana: null,
 };
@@ -372,7 +372,7 @@ function apply() {
       j.mat.opacity = sj ? (isSel ? (j.caps.length ? 0.4 : 0.62) : 0.2) : 0.5;
     }
   }
-  applyHover(); updatePins(); dirty(); POSE.sync();
+  applyHover(); updatePins(); dirty(); POSE.sync(); syncQuick();
 }
 function applyHover() { // najechany mięsień / kość zostaje w pełni widoczny, reszta modelu ma o 40% mniejsze krycie
   const h = S.hov; if (!h) return;
@@ -433,8 +433,21 @@ function flyTo(target, dist, dir, ms = 700) {
   const to = { t: target.clone(), p: target.clone().add(d.multiplyScalar(dist)) };
   anim = { from, to, t0: performance.now(), ms };
 }
+const _sph = new THREE.Spherical(), _off = new THREE.Vector3();
+function orbitBy(dth, dph, ms = 320) { // obrót kamery wokół celu (sferycznie); kolejne stuknięcia sumują się
+  _off.copy(camera.position).sub(controls.target); _sph.setFromVector3(_off);
+  const o = anim && anim.orb ? anim : null, pt = o ? o.th1 - o.thC : 0, pp = o ? o.ph1 - o.phC : 0;
+  anim = { orb: true, tgt: controls.target.clone(), r: _sph.radius, th0: _sph.theta, ph0: _sph.phi, th1: _sph.theta + pt + dth, ph1: THREE.MathUtils.clamp(_sph.phi + pp + dph, 0.05, Math.PI - 0.05), thC: _sph.theta, phC: _sph.phi, t0: performance.now(), ms };
+  dirty();
+}
 function stepAnim(now) {
   if (!anim) return;
+  if (anim.orb) {
+    const a = anim, k = Math.min(1, (now - a.t0) / a.ms), e = 1 - Math.pow(1 - k, 3);
+    a.thC = a.th0 + (a.th1 - a.th0) * e; a.phC = a.ph0 + (a.ph1 - a.ph0) * e;
+    _sph.set(a.r, a.phC, a.thC); camera.position.copy(a.tgt).add(_off.setFromSpherical(_sph));
+    if (k >= 1) anim = null; dirty(); return;
+  }
   let k = Math.min(1, (now - anim.t0) / anim.ms); const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
   controls.target.lerpVectors(anim.from.t, anim.to.t, e); camera.position.lerpVectors(anim.from.p, anim.to.p, e);
   if (k >= 1) anim = null; dirty();
@@ -464,7 +477,7 @@ function viewRegion(dirName, posed) {
 }
 const VNAME = { front: 'Przód', back: 'Tył', lat: 'Bok zewn.', med: 'Bok wewn.', top: 'Góra' }, VORDER = ['front', 'lat', 'back', 'med'];
 function regsBox() { const set = new Set(); for (const r of S.regs) for (const o of regionBox(r)) set.add(o); return [...set]; }
-const animPose = (tg, ms = 900) => POSE.animateTo(poseTarget(tg), ms); // pozy i ruchy NIE zmieniają widoku kamery
+const animPose = (tg, ms = 900) => { stopLoop(); POSE.animateTo(poseTarget(tg), ms); }; // pozy i ruchy NIE zmieniają widoku kamery
 
 /* ---------- wybór ---------- */
 const selSide = (sel) => (sel && sel.side) || defSide();
@@ -554,7 +567,17 @@ canvas.addEventListener('pointerup', (e) => {
   else if (u.kind === 'str') { if (!S.multiMode) select({ t: 'str', id: u.id, side: u.side }); }
 });
 /* ---------- ukrywanie na modelu: Shift+klik, menu PPM / długie przytrzymanie, H, Ctrl+Z ---------- */
-function pushUndo(fn, label) { S.undo.push({ fn, label }); if (S.undo.length > 60) S.undo.shift(); }
+const LAYER_IDS = { muscles: 'lMus', bones: 'lBones', ctx: 'lCtx', other: 'lOther', att: 'lAtt', joints: 'lJoints', cap: 'lCap', skull: 'lSkull', lig: 'lLig', nerv: 'lNerv', vess: 'lVess' };
+const visSnap = () => ({ h: [...S.hidden], g: [...S.ghosted], f: [...S.focused], b: [...S.hiddenB], sel: S.sel, mm: S.multiMode, multi: [...S.multi], lay: { ...S.layers }, ana: S.ana, op: S.muscleOpacity });
+function visRestore(s) {
+  S.hidden.clear(); S.ghosted.clear(); S.focused.clear(); S.hiddenB.clear();
+  s.h.forEach((k) => S.hidden.add(k)); s.g.forEach((k) => S.ghosted.add(k)); s.f.forEach((k) => S.focused.add(k)); s.b.forEach((k) => S.hiddenB.add(k));
+  S.ana = s.ana; S.muscleOpacity = s.op; $('#opa').value = s.op;
+  S.multi.clear(); S.multiMode = !!s.mm; $('#multiBtn').classList.toggle('on', !!s.mm);
+  if (s.mm) { S.multi = new Map(s.multi); S.sel = null; } else S.sel = s.sel;
+  for (const [k, id] of Object.entries(LAYER_IDS)) if (!!S.layers[k] !== !!s.lay[k]) { const el = $('#' + id); el.checked = !!s.lay[k]; el.dispatchEvent(new Event('change')); }
+}
+function pushUndo(label) { S.undo.push({ snap: visSnap(), label }); S.redo.length = 0; if (S.undo.length > 60) S.undo.shift(); } // wołać PRZED zmianą
 function dropFromSel(k) {
   let ch = false;
   if (S.sel && (S.sel.t === 'grp' || S.sel.t === 'part') && grpOf(S.sel) === k) { S.sel = null; ch = true; }
@@ -563,24 +586,42 @@ function dropFromSel(k) {
 }
 function hideMuscle(k) {
   if (!G[k] || S.hidden.has(k)) return;
-  const was = { g: S.ghosted.has(k), f: S.focused.has(k) };
+  pushUndo(`ukrycie: ${G[k].pl}`);
   dropFromSel(k); S.hidden.add(k);
-  pushUndo(() => { S.hidden.delete(k); if (was.g) S.ghosted.add(k); if (was.f) S.focused.add(k); }, G[k].pl);
   afterVisChange(); toast(`Ukryto: ${G[k].pl}`, { label: 'Cofnij', fn: undoVis });
 }
 function hideBone(id) {
   if (S.hiddenB.has(id)) return; const b = BON.get(id);
+  pushUndo(`ukrycie kości: ${b.pl}`);
   if (S.sel && S.sel.t === 'bone' && S.sel.id === id) S.sel = null;
-  S.hiddenB.add(id); pushUndo(() => S.hiddenB.delete(id), b.pl);
+  S.hiddenB.add(id);
   afterVisChange(); toast(`Ukryto kość: ${b.pl}`, { label: 'Cofnij', fn: undoVis });
 }
-function undoVis() { const u = S.undo.pop(); if (!u) { toast('Nie ma czego cofać.'); return; } u.fn(); afterVisChange(); toast(`Przywrócono: ${u.label}`); }
+function undoVis() {
+  const u = S.undo.pop(); if (!u) { toast('Nie ma czego cofać.'); return; }
+  S.redo.push({ snap: visSnap(), label: u.label }); visRestore(u.snap); afterVisChange(); toast(`Cofnięto — ${u.label}`, { label: 'Ponów', fn: redoVis });
+}
+function redoVis() {
+  const u = S.redo.pop(); if (!u) { toast('Nie ma czego ponawiać.'); return; }
+  S.undo.push({ snap: visSnap(), label: u.label }); visRestore(u.snap); afterVisChange(); toast(`Ponowiono — ${u.label}`, { label: 'Cofnij', fn: undoVis });
+}
 function showAllHidden() {
-  const n = S.hidden.size + S.hiddenB.size; if (!n) return; const h = [...S.hidden], hb = [...S.hiddenB];
-  S.hidden.clear(); S.hiddenB.clear(); pushUndo(() => { h.forEach((k) => S.hidden.add(k)); hb.forEach((k) => S.hiddenB.add(k)); }, `${n} ukrytych`);
+  const n = S.hidden.size + S.hiddenB.size; if (!n) return;
+  pushUndo(`pokazanie ukrytych (${n})`); S.hidden.clear(); S.hiddenB.clear();
   afterVisChange(); toast(`Pokazano wszystkie ukryte (${n})`, { label: 'Cofnij', fn: undoVis });
 }
+function showAllMuscles() { // jeden przycisk: wszystkie mięśnie widoczne, bez zmiany regionów i kamery
+  if (!needsAllMus()) { toast('Wszystkie mięśnie są już widoczne.'); return; }
+  pushUndo('pokazanie wszystkich mięśni');
+  S.hidden.clear(); S.ghosted.clear(); S.focused.clear(); S.hiddenB.clear();
+  exitMulti(true); S.sel = null; S.ana = null;
+  if (S.muscleOpacity < 1) { S.muscleOpacity = 1; $('#opa').value = 1; }
+  if (!S.layers.muscles) { const el = $('#lMus'); el.checked = true; el.dispatchEvent(new Event('change')); }
+  afterVisChange(); toast('Pokazano wszystkie mięśnie', { label: 'Cofnij', fn: undoVis });
+}
+const needsAllMus = () => !!(hiddenCount() || S.ghosted.size || S.focused.size || S.sel || S.multi.size || S.ana || !S.layers.muscles || S.muscleOpacity < 1);
 function restoreOne(kind, id) {
+  pushUndo(`pokazanie: ${kind === 'm' ? G[id].pl : BON.get(id).pl}`);
   if (kind === 'm') S.hidden.delete(id); else S.hiddenB.delete(id);
   afterVisChange();
 }
@@ -610,14 +651,15 @@ ctxEl.addEventListener('click', (e) => {
   else if (a === 'hide') hideMuscle(k);
   else if (a === 'ghost') { setVis(k, 'g'); dropFromSel(k) && (apply(), renderInfo()); }
   else if (a === 'focus') setVis(k, 'f');
-  else if (a === 'only') { clearVis(); for (const x of Object.keys(G)) if (x !== k) S.hidden.add(x); S.hiddenB.clear(); afterVisChange(); }
+  else if (a === 'only') { pushUndo(`tylko: ${G[k].pl}`); clearVis(true); for (const x of Object.keys(G)) if (x !== k) S.hidden.add(x); afterVisChange(); }
   else if (a === 'multi') toggleMulti(k);
   else if (a === 'pose') showMusclePose(k);
 });
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#ctx') && e.target !== canvas) closeCtx(); });
 window.addEventListener('keydown', (e) => {
   if (/input|textarea|select/i.test(document.activeElement.tagName)) return;
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undoVis(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redoVis(); else undoVis(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redoVis(); return; }
   if (e.key === 'Escape') { closeCtx(); return; }
   if ((e.key === 'h' || e.key === 'H' || e.key === 'Delete') && !e.ctrlKey && !e.metaKey) {
     if (e.shiftKey && e.key.toLowerCase() === 'h') { showAllHidden(); return; }
@@ -649,8 +691,9 @@ const sdot = (j) => `<i class="sdot" style="background:${SHP[j.shape].c}"></i>`;
 const VIS_OPT = [['v', 'Pokaż'], ['g', 'Tło'], ['f', 'Wyróżnij'], ['h', 'Ukryj']];
 const visOf = (k) => (S.hidden.has(k) ? 'h' : S.ghosted.has(k) ? 'g' : S.focused.has(k) ? 'f' : 'v');
 const visSel = (k) => `<select class="vsel" data-vsel="${k}" data-v="${visOf(k)}" title="Widoczność mięśnia: widoczny / tło (półprzezroczysty) / wyróżniony / ukryty" aria-label="Widoczność mięśnia">${VIS_OPT.map(([x, n]) => `<option value="${x}"${x === visOf(k) ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
-const clearVis = () => { S.hidden.clear(); S.ghosted.clear(); S.focused.clear(); S.hiddenB.clear(); S.undo.length = 0; };
+const clearVis = (keepUndo) => { S.hidden.clear(); S.ghosted.clear(); S.focused.clear(); S.hiddenB.clear(); if (!keepUndo) { S.undo.length = 0; S.redo.length = 0; } };
 function setVis(k, v) {
+  if (visOf(k) !== v) pushUndo(`${({ h: 'ukrycie', g: 'tło', f: 'wyróżnienie', v: 'pokazanie' })[v]}: ${G[k].pl}`);
   S.hidden.delete(k); S.ghosted.delete(k); S.focused.delete(k);
   if (v === 'h') S.hidden.add(k); else if (v === 'g') S.ghosted.add(k); else if (v === 'f') S.focused.add(k);
   syncVis(); apply(); if (PS.wid.on) renderVisPanel(); else layoutPanels();
@@ -865,14 +908,17 @@ function togglePanel(id, v) {
 }
 const showPanel = (id) => { if (!PS[id].on) togglePanel(id, true); else { PS[id].min = false; layoutPanels(); } };
 function updHintTop() { // panele prawe zaczynają się pod paskiem widoków tylko wtedy, gdy by go zasłoniły (wąskie okno)
-  const v = $('#views'); if (!v) return; const h = Math.round(v.offsetHeight + 24) + 'px', zr = $('#zoneR');
+  const v = $('#views'), q = $('#quick'); if (!v) return;
+  if (q) q.style.top = (v.offsetTop + v.offsetHeight + 6) + 'px'; // pasek układów tuż pod paskiem widoków
+  const h = Math.round(Math.max(v.offsetTop + v.offsetHeight, q ? q.offsetTop + q.offsetHeight : 0) + 12) + 'px', zr = $('#zoneR');
   panelsRoot.style.setProperty('--vh', h);
-  const over = zr && innerWidth > 820 && v.getBoundingClientRect().right > zr.getBoundingClientRect().left - 8;
+  const qr = q ? Math.max(0, ...[...q.querySelectorAll('button')].map((b) => b.getBoundingClientRect().right)) : 0;
+  const over = zr && innerWidth > 820 && Math.max(v.getBoundingClientRect().right, qr) > zr.getBoundingClientRect().left - 8;
   panelsRoot.style.setProperty('--vr', over ? h : '12px');
 }
 addEventListener('resize', () => updHintTop());
 const panelsRoot = infoEl;
-new ResizeObserver(updHintTop).observe($('#views'));
+new ResizeObserver(updHintTop).observe($('#views')); new ResizeObserver(updHintTop).observe($('#quick'));
 window.addEventListener('resize', () => layoutPanels());
 infoEl.addEventListener('click', (e) => {
   const b = e.target.closest('[data-pa]'); if (b) { const id = b.closest('.pnl').dataset.p, a = b.dataset.pa, p = PS[id]; if (a === 'min') p.min = !p.min; else if (a === 'zone') p.zone = p.zone === 'r' ? 'l' : 'r'; else if (a === 'off') { togglePanel(id, false); return; } savePanels(); layoutPanels(); return; }
@@ -978,11 +1024,12 @@ infoEl.addEventListener('click', (e) => {
   if (t.closest('#anaFocus')) { anaFly(); return; }
   if (t.closest('#bClear')) { select(null); return; }
   if (t.closest('#bHide')) { const s0 = S.sel; if (s0 && s0.t === 'bone') hideBone(s0.id); else if (s0) hideMuscle(grpOf(s0)); return; }
+  const mvl = t.closest('[data-mvl]'); if (mvl) { const [jid, ruch] = mvl.dataset.mvl.split('|'); moveLoop(jid, ruch); return; }
   const mvj = t.closest('[data-mvj]'); if (mvj) { const [jid, ruch, gk] = mvj.dataset.mvj.split('|'); moveShow(jid, ruch, gk); return; }
   const mjt = t.closest('[data-mjt]'); if (mjt) { const id = mjt.dataset.mjt; if (moveOpen.has(id)) moveOpen.delete(id); else moveOpen.add(id); renderRuchy(); return; }
   if (t.closest('#bPoseJ')) { if (typeof poseOpenJoint === 'function') poseOpenJoint(t.closest('#bPoseJ').dataset.j); return; }
   if (t.closest('#bFocus')) { const s = S.sel; S.sel = null; select(s); return; }
-  if (t.closest('#bIso')) { S.ghostBg = false; S.layers.bones = true; const s = S.sel; $('#ghostBg').checked = false; const gk = grpOf(s); clearVis(); for (const k of Object.keys(G)) if (k !== gk) S.hidden.add(k); renderList(); apply(); return; }
+  if (t.closest('#bIso')) { S.ghostBg = false; S.layers.bones = true; const s = S.sel; $('#ghostBg').checked = false; const gk = grpOf(s); pushUndo('sama kość'); clearVis(true); for (const k of Object.keys(G)) if (k !== gk) S.hidden.add(k); renderList(); apply(); return; }
   if (t.closest('#bAnt')) { const k = grpOf(S.sel); setMulti([[k, 0], ...[...ANT.get(k)].map((a) => [a, 1])]); return; }
   if (t.closest('#bJm')) { const j = JMAP.get(S.sel.id); const m = new Map(); for (const pr of j.pairs) { for (const k of pr[1].filter(isG)) m.set(k, 0); } for (const pr of j.pairs) for (const k of pr[3].filter(isG)) if (!m.has(k)) m.set(k, 1); setMulti([...m]); return; }
   const mv = t.closest('[data-mv]'); if (mv) { const [jid, i] = mv.dataset.mv.split('|'); const pr = JMAP.get(jid).pairs[+i]; const m = new Map(); for (const k of pr[1].filter(isG)) m.set(k, 0); for (const k of pr[3].filter(isG)) if (!m.has(k)) m.set(k, 1); if (m.size) setMulti([...m]); return; }
@@ -1034,7 +1081,7 @@ const fmtDeg = (d, v) => { const a = Math.round(Math.abs(v)); if (a === 0) retur
 const HATCH = 'repeating-linear-gradient(45deg,#272c37,#272c37 3px,#5b6372 3px,#5b6372 5px)';
 function trackBg(d, L) { // zielone = norma, bursztynowe = do maksymalnego zdrowego zakresu, szare = niedostępne w tej pozie, kreska = 0°
   const pc = (x) => ((x - d.min) / (d.max - d.min) * 100).toFixed(2), z = pc(0);
-  const base = `linear-gradient(90deg,#d8a13a ${pc(d.nmin)}%,#4da96a ${pc(d.nmin)}%,#4da96a ${pc(d.nmax)}%,#d8a13a ${pc(d.nmax)}%)`;
+  const base = `linear-gradient(90deg,#ffb020 ${pc(d.nmin)}%,#22e07a ${pc(d.nmin)}%,#22e07a ${pc(d.nmax)}%,#ffb020 ${pc(d.nmax)}%)`;
   const zero = `linear-gradient(90deg,transparent calc(${z}% - 1px),#000c calc(${z}% - 1px),#000c calc(${z}% + 1px),transparent calc(${z}% + 1px))`;
   if (!L) return `${zero},${base}`;
   const lw = Math.max(0, pc(L[0])), rw = Math.max(0, 100 - pc(L[1]));
@@ -1067,12 +1114,12 @@ function syncPoseUI() {
   const rb = $('#pRhythm', root); if (rb) rb.checked = POSE.rhythm;
   layoutPanels();
 }
-infoEl.addEventListener('input', (e) => { const sl = e.target.closest('input.psl'); if (!sl) return; if (LEG_KEYS.includes(sl.dataset.k) && +sl.value !== 0 && !(regEx('podudzie') && S.leg)) legRegion(); POSE.set({ [sl.dataset.k]: +sl.value }); const d = DOF.find((x) => x.k === sl.dataset.k); const v = POSE.vals[d.k]; sl.value = v; const pv = $(`#pv-${d.k}`, pEl.poza); if (pv) pv.textContent = fmtDeg(d, v); });
+infoEl.addEventListener('input', (e) => { const sl = e.target.closest('input.psl'); if (!sl) return; stopLoop(); if (LEG_KEYS.includes(sl.dataset.k) && +sl.value !== 0 && !(regEx('podudzie') && S.leg)) legRegion(); POSE.set({ [sl.dataset.k]: +sl.value }); const d = DOF.find((x) => x.k === sl.dataset.k); const v = POSE.vals[d.k]; sl.value = v; const pv = $(`#pv-${d.k}`, pEl.poza); if (pv) pv.textContent = fmtDeg(d, v); });
 infoEl.addEventListener('change', (e) => { if (e.target.id === 'pRhythm') POSE.setRhythm(e.target.checked); else if (e.target.id === 'pWrap') POSE.setWrap(e.target.checked); });
 infoEl.addEventListener('click', (e) => {
   const t = e.target; const pr = t.closest('[data-preset]');
   if (pr) { const p = PRESETS[+pr.dataset.preset]; const lg = legPose(p[1]), go = () => { animPose(p[1]); toast(p[0]); }; if (lg) legRegion(go); else go(); return; }
-  if (t.closest('#pReset')) { POSE.animateTo({ ...REST }, 700); return; }
+  if (t.closest('#pReset')) { stopLoop(); POSE.animateTo({ ...REST }, 700); return; }
   if (t.closest('#pLat')) { viewRegion('lat'); return; } if (t.closest('#pFront')) { viewRegion('front'); return; }
 });
 /* ---------- panel „Testy”: ruch → pozycja → podejrzane mięśnie przy bólu ---------- */
@@ -1101,7 +1148,7 @@ infoEl.addEventListener('click', (e) => {
   if (z) { testZone = z.dataset.tz; renderTests(); return; }
   const dtl = t.closest('.tcard'); if (dtl) testOpen = dtl.dataset.test;
   const bp = t.closest('[data-tpose]'), bm = t.closest('[data-tmus]');
-  if (bp) { const x = TESTS.find((q) => q.id === bp.dataset.tpose); testMuscles(x, false); POSE.animateTo(poseTarget(x.pose, false), 900); toast(x.n); return; }
+  if (bp) { const x = TESTS.find((q) => q.id === bp.dataset.tpose); testMuscles(x, false); stopLoop(); POSE.animateTo(poseTarget(x.pose, false), 900); toast(x.n); return; }
   if (bm) { testMuscles(TESTS.find((q) => q.id === bm.dataset.tmus), true); return; }
 });
 // powiązanie mięśni i stawów z ruchem: nazwa ruchu → docelowe kąty
@@ -1135,29 +1182,60 @@ function poseDemo(jid, ruch, gk) {
 const moveOpen = new Set(); let ruchyRv = '';
 /* minimalistyczna ilustracja ruchu: kreska przerywana = pozycja wyjściowa, kolorowa = koniec ruchu, łuk = zakres (norma z tabeli DOF) */
 const MV_MAIN = ['Pr', 'hR', 'R', 'gProt', 'gElev', 'wDev', 'wFE', 'aI', 'aF', 'hA', 'A', 'kF', 'hF', 'F', 'E'];
+/* zakresy ruchu: z tabeli DOF (norma = zielone, do maksimum = bursztynowe) lub orientacyjnie (AAOS / Kapandji) dla stawów bez animacji */
+const ROM_EXTRA = { // [regex po normalizacji nazwy ruchu, norma, maks., jednostka]
+  J_cmc1: [[/przeciwst/, 15, 25], [/odstaw/, 20, 30], [/odwodzenie dloniowe/, 70, 80]],
+  J_mcp1: [[/zgiecie/, 50, 60], [/wyprost/, 0, 10]], J_ip1: [[/zgiecie/, 80, 90], [/wyprost/, 20, 25]],
+  J_mcp2: [[/zgiecie/, 90, 100], [/wyprost/, 45, 45], [/odwodzenie/, 20, 25]],
+  J_pip: [[/zgiecie/, 100, 110], [/wyprost/, 0, 5]], J_dip: [[/zgiecie/, 80, 90], [/wyprost/, 0, 10]],
+  J_aoj: [[/boczny|przechyl/, 5, 8], [/odgiecie|wyprost/, 20, 25], [/sklon|zgiecie/, 10, 15]],
+  J_aam: [[/obrot/, 40, 45]], J_aal: [[/obrot/, 40, 45]],
+  J_tmj: [[/opuszcz/, 40, 55, 'mm'], [/wysuni/, 6, 10, 'mm'], [/cofni/, 3, 5, 'mm'], [/boczne/, 8, 12, 'mm']],
+  J_lum: [[/boczny/, 25, 25], [/rotacja/, 5, 5], [/odgiecie|wyprost/, 25, 25], [/sklon|zgiecie/, 60, 60]],
+  J_thor: [[/boczny/, 25, 25], [/rotacja/, 35, 35], [/odgiecie|wyprost/, 25, 25], [/sklon|zgiecie/, 45, 45]],
+  J_cerv: [[/boczny/, 45, 45], [/rotacja/, 60, 80], [/odgiecie|wyprost/, 45, 75], [/sklon|zgiecie/, 45, 60]],
+  J_mtp: [[/zgiecie/, 40, 45], [/wyprost/, 40, 70], [/odwodz/, 10, 20]],
+  J_knee: [[/wewn/, 30, 30], [/zewn/, 40, 40]],
+};
+function romFor(jid, ruch) {
+  const tg = poseMoveFor(jid, ruch);
+  if (tg) { const k = MV_MAIN.find((x) => x in tg), d = k && DOF.find((x) => x.k === k); if (d) { const v = tg[k]; return v > 0 ? { norm: d.nmax, max: d.max } : v < 0 ? { norm: -d.nmin, max: -d.min } : { norm: 0, max: -d.min }; } }
+  const r = norm(ruch); for (const [re, n, m, u] of ROM_EXTRA[jid] || []) if (re.test(r)) return { norm: n, max: m, unit: u || '°', approx: true };
+  return null;
+}
+function romHTML(jid, ruch) {
+  const r = romFor(jid, ruch); if (!r) return '';
+  const u = r.unit || '°', tot = Math.max(r.max, r.norm, 1), gw = r.norm === 0 ? 70 : Math.round(r.norm / tot * 100), aw = 100 - gw;
+  const txt = r.norm === 0 ? `<b class="g">0${u}</b> pełny wyprost${r.max > 0 ? ` · <b class="a">przeprost do ${r.max}${u}</b>` : ''}`
+    : `<b class="g">${r.norm}${u}</b> norma${r.max > r.norm ? ` · <b class="a">${r.max}${u}</b> maks.` : ''}`;
+  return `<div class="rom" title="Zielone = norma (typowy zdrowy dorosły), bursztynowe = do maksymalnego zdrowego zakresu${r.approx ? '. Wartości orientacyjne (AAOS / Kapandji)' : ''}"><span class="rb"><i class="g" style="width:${gw}%"></i><i class="a" style="width:${aw}%"></i></span><span class="rt">${txt}${r.approx ? ' <em>orient.</em>' : ''}</span></div>`;
+}
 function mvIcon(jid, ruch) {
-  const r = norm(ruch), tg = poseMoveFor(jid, ruch);
-  const plane = /rotac|nawroc|odwroc|pronac|supinac|protrak|retrak/.test(r) ? 'tr' : /odwodz|przywodz|promien|lokciow|unoszen|opuszcz|inwersj|ewersj|boczn|opozycj|repozycj/.test(r) ? 'fr' : 'sg';
-  const k = tg && MV_MAIN.find((x) => x in tg), d = k && DOF.find((x) => x.k === k), val = k ? tg[k] : null;
-  const negName = /wyprost|przywodz|opuszcz|ewers|retrak|supin|odwroc|zewn/.test(r);
-  let sgn = d ? (val > 0 ? 1 : val < 0 ? -1 : (negName ? -1 : 1)) : (negName ? -1 : 1);
-  let deg = d ? Math.round(val > 0 ? d.nmax : val < 0 ? -d.nmin : 0) : null;
+  const r = norm(ruch), tg = poseMoveFor(jid, ruch), rom = romFor(jid, ruch);
+  const plane = /rotac|nawroc|odwroc|pronac|supinac|protrak|retrak|obrot/.test(r) ? 'tr' : /odwodz|przywodz|promien|lokciow|unoszen|opuszcz|inwersj|ewersj|boczn|przechyl|opozycj|repozycj/.test(r) ? 'fr' : 'sg';
+  const k = tg && MV_MAIN.find((x) => x in tg), val = k ? tg[k] : null;
+  const negName = /wyprost|odgiecie|przywodz|opuszcz|ewers|retrak|supin|odwroc|zewn/.test(r);
+  const sgn = val > 0 ? 1 : val < 0 ? -1 : (negName ? -1 : 1);
+  const ang = rom && rom.unit !== 'mm' ? rom : null, deg = ang ? Math.round(ang.norm) : null, mx = ang ? Math.round(ang.max) : null;
   const th = deg === null ? 50 : deg === 0 ? 12 : Math.min(deg, 165), ph = sgn * th * Math.PI / 180, f = (x) => x.toFixed(1);
-  const C = 'var(--acc)', G0 = '#6b7690';
+  const C = 'var(--acc)', G0 = '#6b7690', GR = '#22e07a', AM = '#ffb020';
+  const amb = mx !== null && deg > 0 && mx > deg ? [th * Math.PI / 180, Math.min(mx, 172) * Math.PI / 180] : null;
   let g;
   if (plane === 'tr') {
     const cx = 22, cy = 18, L = 12, ex = cx + L * Math.sin(ph), ey = cy - L * Math.cos(ph), ra = 7, ax = cx + ra * Math.sin(ph), ay = cy - ra * Math.cos(ph);
-    g = `<circle cx="${cx}" cy="${cy}" r="14" fill="none" stroke="${G0}" stroke-width="1" opacity=".5"/><line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - L}" stroke="${G0}" stroke-width="1.6" stroke-dasharray="2 2"/><path d="M${cx} ${cy}L${cx} ${cy - ra}A${ra} ${ra} 0 ${th > 180 ? 1 : 0} ${sgn > 0 ? 1 : 0} ${f(ax)} ${f(ay)}Z" fill="${C}" fill-opacity=".22" stroke="${C}" stroke-width="1" stroke-opacity=".7"/><line x1="${cx}" y1="${cy}" x2="${f(ex)}" y2="${f(ey)}" stroke="${C}" stroke-width="2.4" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="2" fill="${C}"/>`;
+    const P = (t, R) => `${f(cx + R * Math.sin(sgn * t))} ${f(cy - R * Math.cos(sgn * t))}`;
+    g = `<circle cx="${cx}" cy="${cy}" r="14" fill="none" stroke="${G0}" stroke-width="1" opacity=".5"/><line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - L}" stroke="${G0}" stroke-width="1.6" stroke-dasharray="2 2"/><path d="M${cx} ${cy}L${cx} ${cy - ra}A${ra} ${ra} 0 ${th > 180 ? 1 : 0} ${sgn > 0 ? 1 : 0} ${f(ax)} ${f(ay)}Z" fill="${GR}" fill-opacity=".38" stroke="${GR}" stroke-width="1" stroke-opacity=".9"/>${amb ? `<path d="M${P(amb[0], 11)}A11 11 0 0 ${sgn > 0 ? 1 : 0} ${P(amb[1], 11)}" fill="none" stroke="${AM}" stroke-width="2.6" stroke-linecap="round"/>` : ''}<line x1="${cx}" y1="${cy}" x2="${f(ex)}" y2="${f(ey)}" stroke="${C}" stroke-width="2.4" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="2" fill="${C}"/>`;
   } else {
     const cx = 22, cy = 17, L = 14, ra = 10, ex = cx + L * Math.sin(ph), ey = cy + L * Math.cos(ph), ax = cx + ra * Math.sin(ph), ay = cy + ra * Math.cos(ph);
-    g = (plane === 'fr' ? `<line x1="${cx}" y1="3" x2="${cx}" y2="${cy}" stroke="${G0}" stroke-width="1.6" stroke-linecap="round"/>` : '') + `<line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy + L}" stroke="${G0}" stroke-width="1.6" stroke-dasharray="2 2"/><path d="M${cx} ${cy}L${cx} ${cy + ra}A${ra} ${ra} 0 ${th > 180 ? 1 : 0} ${sgn > 0 ? 0 : 1} ${f(ax)} ${f(ay)}Z" fill="${C}" fill-opacity=".22" stroke="${C}" stroke-width="1" stroke-opacity=".7"/><line x1="${cx}" y1="${cy}" x2="${f(ex)}" y2="${f(ey)}" stroke="${C}" stroke-width="2.4" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="2" fill="${C}"/>`;
+    const P = (t, R) => `${f(cx + R * Math.sin(sgn * t))} ${f(cy + R * Math.cos(sgn * t))}`;
+    g = (plane === 'fr' ? `<line x1="${cx}" y1="3" x2="${cx}" y2="${cy}" stroke="${G0}" stroke-width="1.6" stroke-linecap="round"/>` : '') + `<line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy + L}" stroke="${G0}" stroke-width="1.6" stroke-dasharray="2 2"/><path d="M${cx} ${cy}L${cx} ${cy + ra}A${ra} ${ra} 0 ${th > 180 ? 1 : 0} ${sgn > 0 ? 0 : 1} ${f(ax)} ${f(ay)}Z" fill="${GR}" fill-opacity=".38" stroke="${GR}" stroke-width="1" stroke-opacity=".9"/>${amb ? `<path d="M${P(amb[0], 13)}A13 13 0 0 ${sgn > 0 ? 0 : 1} ${P(amb[1], 13)}" fill="none" stroke="${AM}" stroke-width="2.6" stroke-linecap="round"/>` : ''}<line x1="${cx}" y1="${cy}" x2="${f(ex)}" y2="${f(ey)}" stroke="${C}" stroke-width="2.4" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="2" fill="${C}"/>`;
   }
-  const tip = `${ruch}${deg !== null ? ` — norma do ok. ${deg}°` : ''} (${plane === 'sg' ? 'widok z boku' : plane === 'fr' ? 'widok z przodu' : 'widok z góry'}; przerywana = pozycja wyjściowa)`;
+  const tip = `${ruch}${deg !== null ? ` — norma ok. ${deg}°${mx > deg ? `, maks. ${mx}°` : ''}` : ''} (${plane === 'sg' ? 'widok z boku' : plane === 'fr' ? 'widok z przodu' : 'widok z góry'}; przerywana = pozycja wyjściowa, zielone = norma, bursztynowe = do maksimum)`;
   return `<span class="mvi" title="${esc(tip)}"><svg viewBox="0 0 44 36" width="56" height="46" role="img" aria-label="${esc(tip)}">${g}</svg>${deg !== null ? `<b>${deg}°</b>` : ''}</span>`;
 }
 const mvChip = (jid, ruch, gk = '') => `<button class="chip mvp" data-mvj="${jid}|${esc(ruch)}|${gk}" title="${poseMoveFor(jid, ruch) ? 'Pokaż ruch na modelu' : 'Pokaż mięśnie wykonujące ruch'}">${poseMoveFor(jid, ruch) ? '▶' : '◎'} ${esc(ruch)} <small>(${esc(JMAP.get(jid).pl)})</small></button>`;
 function movesCatalog() {
-  let h = '<div class="subt">Wszystkie ruchy — rozwiń staw, kliknij ruch</div><p class="small">▶ pokazuje ruch na modelu · ◎ pokazuje mięśnie, które go wykonują.</p>';
+  let h = '<div class="subt">Wszystkie ruchy — rozwiń staw, kliknij ruch</div><p class="small"><b>▶ Włącz</b> = ruch raz · <b>🔁 Pętla</b> = powtarza do zatrzymania · ◎ = tylko mięśnie. Pasek zakresu: <b style="color:#22e07a">zielone = norma</b>, <b style="color:#ffb020">bursztynowe = do maksymalnego zdrowego zakresu</b>.</p>';
   for (const r of REG_ORDER) {
     const js = JN.filter((j) => j.reg === r && j.pairs.length); if (!js.length) continue;
     h += `<div class="mvreg">${esc(REGION_NAME[r])}</div>`;
@@ -1165,16 +1243,17 @@ function movesCatalog() {
       const open = moveOpen.has(j.id);
       h += `<div class="mvj"><button class="mvh${open ? ' open' : ''}" data-mjt="${j.id}">${open ? '▾' : '▸'} ${esc(j.pl)}</button>`;
       if (open) for (const pr of j.pairs) for (const [ruch, mus] of [[pr[0], pr[1]], [pr[2], pr[3]]]) {
-        h += `<div class="mvr">${mvIcon(j.id, ruch)}<button class="chip mvp" data-mvj="${j.id}|${esc(ruch)}|">${poseMoveFor(j.id, ruch) ? '▶' : '◎'} ${esc(ruch)}</button><div class="mvm">${mus.map((k) => (isG(k) ? gchip(k) : `<span class="small">${esc(k)}</span>`)).join('')}</div></div>`;
+        const can = !!poseMoveFor(j.id, ruch);
+        h += `<div class="mvr">${mvIcon(j.id, ruch)}<div class="mvc"><b class="mvn">${esc(ruch)}</b><div class="mvb"><button class="chip mvp" data-mvj="${j.id}|${esc(ruch)}|" title="${can ? 'Pokaż ruch na modelu (jednorazowo)' : 'Pokaż mięśnie wykonujące ruch'}">${can ? '▶ Włącz' : '◎ Pokaż mięśnie'}</button>${can ? `<button class="chip mvp mvlp" data-mvl="${j.id}|${esc(ruch)}" title="Powtarzaj ruch w pętli (kliknij ponownie = stop)">🔁 Pętla</button>` : ''}</div>${romHTML(j.id, ruch)}</div><div class="mvm">${mus.map((k) => (isG(k) ? gchip(k) : `<span class="small">${esc(k)}</span>`)).join('')}</div></div>`;
       }
       h += '</div>';
     }
   }
   return h;
 }
-const renderRuchy = (opts = {}) => setPanel('ruchy', (ruchyRv || '') + movesCatalog(), { keep: opts.keep !== false, quiet: true });
-function setRuchy(rv) { ruchyRv = rv || ''; setPanel('ruchy', ruchyRv + movesCatalog(), { quiet: true }); }
-async function moveShow(jid, ruch, gk) {
+const renderRuchy = (opts = {}) => { setPanel('ruchy', (ruchyRv || '') + movesCatalog(), { keep: opts.keep !== false, quiet: true }); markLoop(); };
+function setRuchy(rv) { ruchyRv = rv || ''; setPanel('ruchy', ruchyRv + movesCatalog(), { quiet: true }); markLoop(); }
+async function moveShow(jid, ruch, gk, opts = {}) {
   const j = JMAP.get(jid), pr = j && j.pairs.find((p) => p[0] === ruch || p[2] === ruch); if (!pr) return;
   const first = pr[0] === ruch, ag = (first ? pr[1] : pr[3]).filter(isG), dof = poseMoveFor(jid, ruch);
   if (dof && gk && G[gk]) { poseDemo(jid, ruch, gk); return; }
@@ -1190,8 +1269,28 @@ async function moveShow(jid, ruch, gk) {
   await Promise.all([regs.has('tulow') || regs.has('podudzie') ? ensureTrunk() : null, regs.has('podudzie') ? ensureLeg() : null, regs.has('glowa') ? ensureAxial() : null]);
   const hasSel = !!(dof && ((S.multiMode && S.multi.size) || (S.sel && (S.sel.t === 'grp' || S.sel.t === 'part'))));
   if (ag.length && !hasSel) setMulti(ag.map((k) => [k, 0]), !dof); else if (hasSel) toast(`${ruch} — zaznaczone mięśnie zostają`);
-  if (dof) { showPanel('poza'); renderPose(); animPose(dof); apply(); }
+  if (dof) { showPanel('poza'); renderPose(); if (!opts.noAnim) animPose(dof); apply(); }
 }
+/* pętla ruchu: tło ↔ cel, aż do zatrzymania (ponowne kliknięcie, suwak, poza, reset lub inny ruch) */
+let loopId = 0, loopOn = null;
+function markLoop() {
+  const root = pEl.ruchy; if (!root) return;
+  $$('[data-mvl]', root).forEach((b) => { const on = !!loopOn && b.dataset.mvl === loopOn.key; b.classList.toggle('on', on); const t = on ? '⏹ Stop' : '🔁 Pętla'; if (b.textContent !== t) b.textContent = t; });
+}
+function stopLoop() { if (!loopOn) return; loopId++; loopOn = null; if (POSE.st.anim) POSE.st.anim = null; markLoop(); } // zatrzymanie zamraża pozę tam, gdzie jest
+async function moveLoop(jid, ruch) {
+  const key = `${jid}|${ruch}`, tg = poseMoveFor(jid, ruch);
+  if (loopOn && loopOn.key === key) { stopLoop(); toast('Pętla zatrzymana'); return; }
+  if (!tg) { toast('Ten ruch nie ma jeszcze animacji — pętla działa dla ruchów z przyciskiem ▶ Włącz.'); return; }
+  stopLoop(); const id = ++loopId; loopOn = { key }; markLoop();
+  await moveShow(jid, ruch, '', { noAnim: true });
+  if (id !== loopId) return;
+  const mk = MV_MAIN.find((x) => x in tg), d = DOF.find((x) => x.k === mk), end = tg[mk], base = end === 0 ? Math.round(d.nmax * 0.7) : 0;
+  toast(`🔁 Pętla: ${ruch} (${JMAP.get(jid).pl})`, { label: 'Stop', fn: stopLoop });
+  const run = (toEnd) => { if (id !== loopId) return; POSE.animateTo(poseTarget(toEnd ? tg : { ...tg, [mk]: base }), toEnd ? 1300 : 1100, () => { if (id === loopId) setTimeout(() => run(!toEnd), 350); }); };
+  run(true);
+}
+
 function poseOpenJoint(jid) {
   showPanel('poza'); renderPose();
   const g = ({ J_ghj: 'Staw ramienny', J_lok: 'Łokieć', J_hu: 'Łokieć', J_hr: 'Łokieć', J_pru: 'Przedramię', J_dru: 'Przedramię', J_rcj: 'Nadgarstek', J_mcj: 'Nadgarstek', J_scj: 'Obręcz barkowa', J_acj: 'Obręcz barkowa', J_hip: 'Staw biodrowy', J_knee: 'Kolano', J_ankle: 'Kostka i stopa', J_stj: 'Kostka i stopa' })[jid];
@@ -1207,8 +1306,8 @@ function renderVisPanel() {
   const row = (kind, id, pl, la, col) => `<div class="vrow"><i class="dotc" style="background:${col}"></i><span class="vn">${esc(pl)} <small>(${esc(la)})</small></span><button data-vr="${kind}|${id}" title="Pokaż ponownie">Pokaż</button></div>`;
   const hm = [...S.hidden].sort((a, b) => G[a].pl.localeCompare(G[b].pl, 'pl')), hb = [...S.hiddenB].sort((a, b) => BON.get(a).pl.localeCompare(BON.get(b).pl, 'pl'));
   const gh = [...S.ghosted], fo = [...S.focused];
-  let h = `<p class="small"><b>Shift + klik</b> na modelu ukrywa mięsień pod kursorem — odsłaniasz głębszy. <b>PPM</b> = menu, <b>H</b> ukrywa zaznaczony, <b>Ctrl+Z</b> cofa.</p>`;
-  h += `<div class="btns"><button id="vUndo"${S.undo.length ? '' : ' disabled'}>↶ Cofnij</button><button id="vAll"${hiddenCount() ? '' : ' disabled'}>Pokaż wszystkie ukryte</button><button id="vReset"${hiddenCount() + gh.length + fo.length ? '' : ' disabled'}>Reset widoczności</button></div>`;
+  let h = `<p class="small"><b>Shift + klik</b> na modelu ukrywa mięsień pod kursorem — odsłaniasz głębszy. <b>PPM</b> = menu, <b>H</b> ukrywa zaznaczony, <b>Ctrl+Z</b> cofa, <b>Ctrl+Y</b> ponawia.</p>`;
+  h += `<div class="btns"><button id="vUndo"${S.undo.length ? '' : ' disabled'}>↶ Cofnij</button><button id="vRedo"${S.redo.length ? '' : ' disabled'}>↷ Ponów</button><button id="vAllM">👁 Pokaż wszystkie mięśnie</button><button id="vAll"${hiddenCount() ? '' : ' disabled'}>Pokaż wszystkie ukryte</button><button id="vReset"${hiddenCount() + gh.length + fo.length ? '' : ' disabled'}>Reset widoczności</button></div>`;
   h += `<div class="subt">Ukryte mięśnie (${hm.length})</div>${hm.length ? hm.map((k) => row('m', k, G[k].pl, G[k].la, OTHER.has(k) ? '#d9c39a' : G[k].col)).join('') : '<p class="small">Brak — kliknij mięsień z Shiftem, aby go ukryć.</p>'}`;
   if (hb.length) h += `<div class="subt">Ukryte kości (${hb.length})</div>${hb.map((k) => row('b', k, BON.get(k).pl, BON.get(k).la, '#e9e0c9')).join('')}`;
   if (gh.length) h += `<div class="subt">Tło — półprzezroczyste (${gh.length})</div><div class="chips">${gh.map((k) => `<button class="chip" data-vset="${k}|v" title="Przywróć">${esc(G[k].pl)} ✕</button>`).join('')}</div>`;
@@ -1218,8 +1317,8 @@ function renderVisPanel() {
 infoEl.addEventListener('click', (e) => {
   const t = e.target; const vr = t.closest('[data-vr]'); if (vr) { const [kind, id] = vr.dataset.vr.split('|'); restoreOne(kind, id); return; }
   const vs = t.closest('[data-vset]'); if (vs) { const [k, v] = vs.dataset.vset.split('|'); setVis(k, v); renderVisPanel(); return; }
-  if (t.closest('#vUndo')) { undoVis(); return; } if (t.closest('#vAll')) { showAllHidden(); return; }
-  if (t.closest('#vReset')) { clearVis(); afterVisChange(); return; }
+  if (t.closest('#vUndo')) { undoVis(); return; } if (t.closest('#vRedo')) { redoVis(); return; } if (t.closest('#vAllM')) { showAllMuscles(); return; } if (t.closest('#vAll')) { showAllHidden(); return; }
+  if (t.closest('#vReset')) { pushUndo('reset widoczności'); clearVis(true); afterVisChange(); return; }
 });
 
 /* ---------- analiza objawów (offline, bez AI) ---------- */
@@ -1379,10 +1478,9 @@ $$('#sides button').forEach((b) => b.classList.toggle('on', b.dataset.s === S.si
 $('#sides').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setSide(b.dataset.s); });
 $('#multiBtn').addEventListener('click', () => { if (S.multiMode) exitMulti(); else { enterMulti(); apply(); renderInfo(); markList(); } });
 $('#views').addEventListener('click', (e) => {
-  const b = e.target.closest('button'); if (!b || b.id === 'panelBtn' || b.id === 'multiBtn' || b.id === 'anaBtn' || b.id === 'bodyBtn') return;
+  const b = e.target.closest('button'); if (!b || b.closest('#joy') || b.id === 'panelBtn' || b.id === 'multiBtn' || b.id === 'anaBtn' || b.id === 'bodyBtn') return;
   const v = b.dataset.v;
   if (v === 'rot') { controls.autoRotate = !controls.autoRotate; b.classList.toggle('on', controls.autoRotate); dirty(); return; }
-  if (v === 'prev' || v === 'next') { const i = Math.max(0, VORDER.indexOf(S.vname)); viewRegion(VORDER[(i + (v === 'next' ? 1 : 3)) % 4]); return; }
   if (v === 'reset') {
     exitMulti(true); S.ana = null; clearVis(); S.sel = null; S.layers = LAYERS0(); S.muscleOpacity = 1; S.ghostBg = true; S.regs = new Set(['all']); syncRegions();
     for (const [i, vv] of [['lBones', 1], ['lMus', 1], ['lCtx', 0], ['lOther', 0], ['lAtt', 0], ['lJoints', 0], ['lCap', 0], ['lSkull', 0], ['lLig', 0], ['lNerv', 0], ['lVess', 0]]) $('#' + i).checked = !!vv;
@@ -1390,6 +1488,38 @@ $('#views').addEventListener('click', (e) => {
   }
   viewRegion(v);
 });
+/* ---------- joystick widoku: 4 strzałki (stuknięcie = krok, przytrzymanie = płynny obrót), środek = przód ---------- */
+const JOY = { right: [-1, 0], left: [1, 0], up: [0, 1], down: [0, -1] }; // kierunek ruchu modelu, jak przy przeciąganiu myszą
+let joyHold = null, joyPress = null;
+function joyLoop(now) {
+  if (!joyHold) return; const dt = Math.min(0.12, (now - joyHold.last) / 1000); joyHold.last = now; anim = null;
+  _off.copy(camera.position).sub(controls.target); _sph.setFromVector3(_off);
+  _sph.theta += joyHold.d[0] * dt * 2.1; _sph.phi = THREE.MathUtils.clamp(_sph.phi + joyHold.d[1] * dt * 1.6, 0.05, Math.PI - 0.05);
+  camera.position.copy(controls.target).add(_off.setFromSpherical(_sph)); dirty(); requestAnimationFrame(joyLoop);
+}
+const joyEl = $('#joy');
+joyEl.addEventListener('pointerdown', (e) => {
+  const b = e.target.closest('button[data-j]'); if (!b || b.dataset.j === 'front') return; e.preventDefault();
+  try { b.setPointerCapture(e.pointerId); } catch (x) {}
+  const st = { d: JOY[b.dataset.j], hold: false }; st.timer = setTimeout(() => { st.hold = true; joyHold = { d: st.d, last: performance.now() }; requestAnimationFrame(joyLoop); }, 230); joyPress = st;
+});
+const joyEnd = () => { const st = joyPress; if (!st) return; joyPress = null; clearTimeout(st.timer); if (st.hold) joyHold = null; else orbitBy(st.d[0] * Math.PI / 4, st.d[1] * Math.PI / 6); };
+joyEl.addEventListener('pointerup', joyEnd); joyEl.addEventListener('pointercancel', joyEnd);
+joyEl.addEventListener('click', (e) => { const b = e.target.closest('button[data-j="front"]'); if (b) viewRegion('front'); });
+/* ---------- szybkie przyciski na ekranie: układy + Cofnij / Ponów / Pokaż wszystkie mięśnie ---------- */
+const QSYS = [['muscles', 'Mięśnie', 'lMus', '#c0504d'], ['bones', 'Kości', 'lBones', '#e9e0c9'], ['joints', 'Stawy', 'lJoints', '#4da3ff'], ['lig', 'Więzadła', 'lLig', STRCSS.lig], ['nerv', 'Nerwy', 'lNerv', STRCSS.nerv], ['vess', 'Naczynia', 'lVess', STRCSS.art], ['ctx', 'Żebra', 'lCtx', '#cfc7b4'], ['skull', 'Czaszka', 'lSkull', '#f2ecd9']];
+$('#qsys').innerHTML = QSYS.map(([k, n, , c]) => `<button data-q="${k}" title="Pokaż / ukryj: ${n}"><i style="background:${c}"></i>${n}</button>`).join('');
+$('#qsys').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-q]'); if (!b) return; const q = QSYS.find((x) => x[0] === b.dataset.q), el = $('#' + q[2]);
+  pushUndo(`${el.checked ? 'wyłączenie' : 'włączenie'}: ${q[1].toLowerCase()}`); el.checked = !el.checked; el.dispatchEvent(new Event('change'));
+});
+$('#qUndo').addEventListener('click', undoVis); $('#qRedo').addEventListener('click', redoVis); $('#qAllMus').addEventListener('click', showAllMuscles);
+function syncQuick() {
+  try {
+    $$('#qsys button').forEach((b) => b.classList.toggle('on', !!S.layers[b.dataset.q]));
+    $('#qUndo').disabled = !S.undo.length; $('#qRedo').disabled = !S.redo.length; $('#qAllMus').classList.toggle('hot', needsAllMus());
+  } catch (e) {}
+}
 const drawer = $('#side');
 function openDrawer() { drawer.classList.add('open'); } function closeDrawer() { drawer.classList.remove('open'); }
 $('#burger').addEventListener('click', () => drawer.classList.toggle('open'));

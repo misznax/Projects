@@ -6,6 +6,13 @@ Interaktywny model 3D **kończyny górnej, głowy i szyi, tułowia, miednicy, ud
 - Technologia: three.js (WebGL) + three-mesh-bvh; jeden `index.html` + pliki GLB i dane pozy (`public/`).
 - Dane: `data/data.json` (nazwy, opisy, przyczepy, pozycje punktów).
 
+## v0.15
+- **Joystick widoku**: okrągły przycisk z 4 strzałkami (stuknięcie = obrót o 45° / pochylenie o 30°, przytrzymanie = płynny obrót), środek = widok z przodu. Zastąpił napis „Przód” i przyciski ◀ ▶ ▲.
+- **Układy na ekranie**: pasek chipów pod widokami (Mięśnie, Kości, Stawy, Więzadła, Nerwy, Naczynia, Żebra, Czaszka) — włącza/wyłącza warstwę jednym kliknięciem, bez panelu.
+- **Cofnij / Ponów** (przyciski + Ctrl+Z / Ctrl+Y): cofa ukrycia, tła, wyróżnienia, zmiany warstw i „Pokaż wszystkie mięśnie” (migawki stanu, także zaznaczenie).
+- **👁 Pokaż wszystkie mięśnie**: jeden przycisk zdejmuje ukrywanie, tło i wyróżnienia, odznacza wybór i włącza warstwę mięśni; kamera i regiony bez zmian.
+- **Ruchy**: przy każdym ruchu **▶ Włącz** (raz) i **🔁 Pętla** (powtarza do zatrzymania; stop = ponowne kliknięcie, suwak, poza, reset lub inny ruch; zatrzymanie zamraża pozę). Pasek zakresu: zielone = norma, bursztynowe = do maksymalnego zdrowego zakresu; ikona ruchu pokazuje oba łuki. Dla stawów bez animacji (palce, kręgosłup, żuchwa…) zakresy orientacyjne (AAOS / Kapandji, oznaczone „orient.”). Suwaki w Pozie w wyrazistszych kolorach.
+
 ## v0.14
 - **Ruchy i pozy nie ruszają kamery**: ▶ w panelu „Ruchy”, gotowe pozy, suwaki i „Pokaż w pozie” zmieniają tylko pozę modelu. Widok zmieniasz sam (przyciski widoku, mysz).
 - **Regiony wielokrotne**: przyciski regionów i sylwetka dodają/odejmują obszary (np. głowa + bark + tułów). Zmiana regionu nie czyści już zaznaczenia ani ukryć.
