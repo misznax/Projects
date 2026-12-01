@@ -254,6 +254,7 @@ async function rl(request, env, name, max) { // limit żądań na godzinę z jed
 const NEURON_LIMIT = 10000;
 let neuReady = false;
 const nFlux = (steps) => 4 * 4.8 + steps * 9.6; // obraz 1024×1024 = 4 kafle po 4,8 + 9,6 za krok
+const aiText = (r) => (r == null ? '' : typeof r === 'string' ? r : JSON.stringify(r)); // Workers AI oddaje poprawny JSON jako obiekt; klient oczekuje tekstu
 const nLlama = (o, inChars, outChars) => { const u = o && o.usage; const i = u && u.prompt_tokens != null ? +u.prompt_tokens : Math.ceil(inChars / 3), c = u && u.completion_tokens != null ? +u.completion_tokens : Math.ceil(outChars / 3); return i * 26668 / 1e6 + c * 204805 / 1e6; };
 const nWhisper = (o, bytes) => { const d = o && o.transcription_info && +o.transcription_info.duration; return (d > 0 ? d : bytes / 16000) / 60 * 46.63; };
 async function neuronAdd(env, n) {
@@ -441,7 +442,7 @@ export default {
             if (!env.AI) return J({ code: 'no_key' }, 501);
             const imgs = m0.filter((c) => c && c.type === 'image' && c.source && c.source.data).slice(0, 6), txt = m0.filter((c) => c && c.type === 'text').map((c) => c.text).join('\n').slice(0, 6000);
             const vm = [{ role: 'system', content: String(b.system || '').slice(0, 2000) }, { role: 'user', content: [{ type: 'text', text: txt }, ...imgs.map((c) => ({ type: 'image_url', image_url: { url: 'data:' + (c.source.media_type || 'image/jpeg') + ';base64,' + c.source.data } }))] }];
-            try { const o = await env.AI.run('@cf/mistralai/mistral-small-3.1-24b-instruct', { messages: vm, max_tokens: Math.min(+b.max_tokens || 1800, 3000) }); const text = o.response || (o.choices && o.choices[0] && o.choices[0].message && o.choices[0].message.content) || ''; ctx.waitUntil(neuronAdd(env, nLlama(o, txt.length + 1500 * imgs.length, String(text).length)).catch(() => {})); return J({ content: [{ type: 'text', text }] }); }
+            try { const o = await env.AI.run('@cf/mistralai/mistral-small-3.1-24b-instruct', { messages: vm, max_tokens: Math.min(+b.max_tokens || 1800, 3000) }); const text = aiText(o.response) || (o.choices && o.choices[0] && o.choices[0].message && o.choices[0].message.content) || ''; ctx.waitUntil(neuronAdd(env, nLlama(o, txt.length + 1500 * imgs.length, String(text).length)).catch(() => {})); return J({ content: [{ type: 'text', text }] }); }
             catch (e) { return J({ code: 'ai_error', msg: String(e.message || e).slice(0, 300) }, 502); }
           }
           if (!env.AI && !env.GROQ_API_KEY) return J({ code: 'no_key' }, 501);
@@ -449,7 +450,7 @@ export default {
           const msgs = [{ role: 'system', content: sys }, { role: 'user', content: String(((b.messages || [])[0] || {}).content || '').slice(0, 60000) }];
           const mt = Math.min(+b.max_tokens || 1800, 3000), errs = [];
           if (env.AI) {
-            try { const o = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', { messages: msgs, max_tokens: mt }); ctx.waitUntil(neuronAdd(env, nLlama(o, JSON.stringify(msgs).length, String(o.response || '').length)).catch(() => {})); return J({ content: [{ type: 'text', text: o.response || '' }] }); }
+            try { const o = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', { messages: msgs, max_tokens: mt }); ctx.waitUntil(neuronAdd(env, nLlama(o, JSON.stringify(msgs).length, aiText(o.response).length)).catch(() => {})); return J({ content: [{ type: 'text', text: aiText(o.response) }] }); }
             catch (e) { errs.push(String(e).slice(0, 160)); }
           }
           if (env.GROQ_API_KEY) {
