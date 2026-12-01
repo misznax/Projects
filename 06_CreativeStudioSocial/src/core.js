@@ -1,5 +1,5 @@
 /* Creative Studio Social — rdzeń: narzędzia, magazyn (IndexedDB), projekt, historia, UI-pomocniki */
-const APP = { name: 'Creative Studio Social', ver: 'v0.23', author: 'Michał Rzekiecki', mail: 'kontakt@smialo.org' };
+const APP = { name: 'Creative Studio Social', ver: 'v0.24', author: 'Michał Rzekiecki', mail: 'kontakt@smialo.org' };
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const uid = (p = 'x') => p + Math.random().toString(36).slice(2, 9);
@@ -139,7 +139,7 @@ const bus = { l: {}, on(e, f) { (this.l[e] = this.l[e] || []).push(f); }, emit(e
 function setSaveState(t, bad) { const e = $('#saveState'); if (e) { e.textContent = t; e.className = bad ? 'bad' : ''; } }
 async function saveNow() {
   if (!P.cur) return; P.cur.updated = Date.now();
-  try { await DBI.put('projects', P.cur); P.dirty = false; setSaveState('Zapisano ' + new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', second: '2-digit' })); } catch (e) { setSaveState('Błąd zapisu: ' + errText(e), true); toast('Nie udało się zapisać projektu: ' + errText(e), 'bad'); }
+  try { await DBI.put('projects', P.cur); P.dirty = false; setSaveState('Zapisano ' + new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })); } catch (e) { setSaveState('Błąd zapisu: ' + errText(e), true); toast('Nie udało się zapisać projektu: ' + errText(e), 'bad'); }
 }
 const saveSoon = debounce(saveNow, 1200);
 function touch() { P.dirty = true; setSaveState('Zmiany…'); saveSoon(); }

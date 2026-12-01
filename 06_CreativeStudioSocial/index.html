@@ -11,10 +11,10 @@
 *{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--bg);color:var(--tx);font:14px/1.45 "Segoe UI",system-ui,Arial,sans-serif;overflow:hidden}
 button,input,select,textarea{font:inherit;color:inherit}
 .par{color:var(--par)}.quo{color:var(--quo)}
-.top{height:52px;display:flex;align-items:center;gap:14px;padding:0 14px;background:var(--p1);border-bottom:1px solid var(--bd)}
+.top{height:52px;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--p1);border-bottom:1px solid var(--bd)}
 .logo{display:flex;align-items:center;gap:8px;font-weight:700;letter-spacing:.2px;white-space:nowrap}.logo b{color:var(--acc);font-size:20px}.logo small{color:var(--mut);font-weight:500}
-#projName{background:transparent;border:1px solid transparent;border-radius:8px;padding:6px 9px;width:200px;font-weight:600}#projName:hover,#projName:focus{border-color:var(--bd);background:var(--p2);outline:none}
-.tabs{display:flex;gap:4px;margin:0 auto}.tab{background:none;border:0;border-radius:9px;padding:8px 15px;cursor:pointer;color:var(--mut);font-weight:600}.tab:hover{background:var(--p2);color:var(--tx)}.tab.on{background:var(--p3);color:var(--acc);box-shadow:inset 0 -2px 0 var(--acc)}
+#projName{background:transparent;border:1px solid transparent;border-radius:8px;padding:6px 9px;width:min(160px,12vw);min-width:90px;font-weight:600}#projName:hover,#projName:focus{border-color:var(--bd);background:var(--p2);outline:none}
+.tabs{display:flex;gap:4px;margin:0 auto}.tab{background:none;border:0;border-radius:9px;padding:8px 12px;cursor:pointer;color:var(--mut);font-weight:600}.tab:hover{background:var(--p2);color:var(--tx)}.tab.on{background:var(--p3);color:var(--acc);box-shadow:inset 0 -2px 0 var(--acc)}
 .right{display:flex;align-items:center;gap:10px}#saveState{color:var(--mut);font-size:12px;white-space:nowrap}#saveState.bad{color:var(--bad)}
 .btn{background:var(--p3);border:1px solid var(--bd);border-radius:8px;padding:7px 12px;cursor:pointer;white-space:nowrap}.btn:hover{border-color:#425057;background:#2a3338}.btn:disabled{opacity:.4;cursor:not-allowed}
 .btn.pri{background:linear-gradient(110deg,#ff5a00 0%,#ffa000 62%,#ffe600 100%);color:#1a0800;border-color:#ff7a1a;font-weight:800}.btn.pri:hover{filter:brightness(1.08)}.btn.sea{background:var(--acc2);color:#0a0620;border-color:var(--acc2);font-weight:700}.btn.bad{background:#3a1f1c;border-color:#6b2c26;color:#ffb3aa}.btn.sm{padding:4px 8px;font-size:12px}.btn.ghost{background:transparent}
@@ -108,6 +108,7 @@ table.qc td{vertical-align:top}
 .take{padding:6px 10px;border-left:3px solid transparent;cursor:pointer;display:flex;justify-content:space-between;gap:6px}.take.on{border-left-color:var(--acc);background:var(--p3)!important}
 /* publish */
 #m-publish{grid-template-columns:1fr 1fr}.netcard{background:var(--p2);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}.netcard h4{margin:0 0 6px;display:flex;align-items:center;justify-content:space-between}.chk{display:flex;gap:8px;align-items:flex-start;padding:5px 8px;border-radius:6px}.chk.ok::before{content:"✔";color:var(--ok)}.chk.warn::before{content:"▲";color:var(--warn)}.chk.bad::before{content:"✖";color:var(--bad)}
+@media(max-width:1200px){#btnReels .lbl{display:none}.logo span{display:none}}
 @media(max-width:1100px){#m-creative{grid-template-columns:150px 1fr 250px}#m-video{grid-template-columns:200px 1fr 250px}#m-audio{grid-template-columns:240px 1fr 280px}.tab{padding:8px 9px}}
 @media(max-width:820px){.top{flex-wrap:wrap;height:auto;padding:6px 10px}#main{height:auto;min-height:calc(100vh - 100px);overflow:auto}body{overflow:auto}.mod.on{display:flex;flex-direction:column;height:auto}.stagehost{min-height:56vh}#m-video{display:flex}}
 
@@ -119,12 +120,13 @@ table.qc td{vertical-align:top}
 .tlg{display:flex;align-items:center;gap:6px;padding:2px 8px 2px 7px;border:1px solid var(--bd);border-radius:9px;background:var(--p2)}.tlgl{font-size:9.5px;letter-spacing:.8px;font-weight:800;color:var(--mut);white-space:nowrap}
 .tlg.snd{border-color:rgba(255,79,163,.5)}.tlg.snd .tlgl{color:var(--vox)}.tlg.cut .tlgl{color:var(--par)}
 .clip.vfx{box-shadow:inset 0 0 0 1.5px var(--vox)}
+.rr{display:flex;gap:10px;align-items:center;padding:8px 10px}.rr:hover{background:var(--p2)}.rr.cur{box-shadow:inset 3px 0 0 var(--ok)}.rr .th{width:48px;height:85px;flex:none;border-radius:6px;background:#0b0d12 center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--mut)}#btnReels{white-space:nowrap}
 </style>
 </head>
 <body>
 <header class="top">
   <div class="logo"><b>◆</b><span>Creative Studio Social</span><small id="verTag"></small></div>
-  <input id="projName" aria-label="Nazwa projektu" spellcheck="false">
+  <input id="projName" aria-label="Nazwa projektu" spellcheck="false"><button class="btn" id="btnReels" title="Wszystkie rolki i projekty zapisane w tej przeglądarce: otwórz wcześniejszą rolkę (Ctrl+O)">📂<span class="lbl"> Rolki</span></button>
   <nav class="tabs" id="tabs"></nav>
   <div class="right"><span id="saveState">—</span><button class="btn" id="btnIdea" title="Spontaniczny pomysł na rolkę: zapis do Listy rolek na Drive">💡 Pomysł</button><button class="btn pri" id="btnAI" title="Pomysł → scenariusz → rolka/karuzela">✨ Asystent</button><button class="btn" id="btnMenu" aria-label="Menu">⋯</button></div>
 </header>
@@ -661,7 +663,7 @@ class AacWasmEncoder {
 }
 
 /* Creative Studio Social — rdzeń: narzędzia, magazyn (IndexedDB), projekt, historia, UI-pomocniki */
-const APP = { name: 'Creative Studio Social', ver: 'v0.23', author: 'Michał Rzekiecki', mail: 'kontakt@smialo.org' };
+const APP = { name: 'Creative Studio Social', ver: 'v0.24', author: 'Michał Rzekiecki', mail: 'kontakt@smialo.org' };
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const uid = (p = 'x') => p + Math.random().toString(36).slice(2, 9);
@@ -801,7 +803,7 @@ const bus = { l: {}, on(e, f) { (this.l[e] = this.l[e] || []).push(f); }, emit(e
 function setSaveState(t, bad) { const e = $('#saveState'); if (e) { e.textContent = t; e.className = bad ? 'bad' : ''; } }
 async function saveNow() {
   if (!P.cur) return; P.cur.updated = Date.now();
-  try { await DBI.put('projects', P.cur); P.dirty = false; setSaveState('Zapisano ' + new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', second: '2-digit' })); } catch (e) { setSaveState('Błąd zapisu: ' + errText(e), true); toast('Nie udało się zapisać projektu: ' + errText(e), 'bad'); }
+  try { await DBI.put('projects', P.cur); P.dirty = false; setSaveState('Zapisano ' + new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })); } catch (e) { setSaveState('Błąd zapisu: ' + errText(e), true); toast('Nie udało się zapisać projektu: ' + errText(e), 'bad'); }
 }
 const saveSoon = debounce(saveNow, 1200);
 function touch() { P.dirty = true; setSaveState('Zmiany…'); saveSoon(); }
@@ -2244,7 +2246,7 @@ const Video = {
   leftPanel() {
     const L = this.left, p = P.cur, r = this.reel, keepTop = L.scrollTop; L.innerHTML = '';
     const sel = h('select', { 'aria-label': 'Rolka', onchange: (e) => { this.pause(); p.curReel = e.target.value; this.t = 0; this.selId = null; this.setHist(); this.mc = null; this.panels(); this.fitBase(); this.tl(); this.stage.fit(); this.ensureVideos(); touch(); } }, p.reels.map((x) => h('option', { value: x.id, selected: x.id === p.curReel }, x.name)));
-    L.append(h('div', { class: 'ph' }, 'Rolka'), h('div', { class: 'sec' }, sel, h('div', { class: 'row', style: { marginTop: '6px' } },
+    L.append(h('div', { class: 'ph' }, 'Rolka'), h('div', { class: 'sec' }, sel, h('button', { class: 'btn sm', style: { width: '100%', marginTop: '6px' }, title: 'Lista wszystkich rolek ze wszystkich projektów zapisanych w tej przeglądarce, z miniaturami (Ctrl+O)', onclick: () => reelsDialog() }, '📂 Otwórz wcześniejszą rolkę…'), h('div', { class: 'row', style: { marginTop: '6px' } },
       h('button', { class: 'btn sm', onclick: () => { const n = newReel('Rolka ' + (p.reels.length + 1)); p.reels.push(n); p.curReel = n.id; touch(); this.show(); } }, '＋ Nowa'),
       h('button', { class: 'btn sm', onclick: () => { const c = jclone(r); c.id = uid('r'); c.name = r.name + ' (wariant)'; c.layers.forEach((l) => { l.id = uid('l'); }); c.audio.forEach((a) => { a.id = uid('au'); }); p.reels.push(c); p.curReel = c.id; touch(); this.show(); toast('Utworzono wariant rolki', 'ok'); } }, 'Duplikuj'),
       h('button', { class: 'btn sm fix', title: 'Zmień nazwę rolki', 'aria-label': 'Zmień nazwę rolki', onclick: async () => { const n = await askText('Nazwa rolki', r.name); if (n) { r.name = n; touch(); this.leftPanel(); } } }, '✎'),
@@ -4086,6 +4088,80 @@ const BrandLib = {
   },
 };
 
+/* Moje rolki (v0.24): jedno okno ze WSZYSTKIMI rolkami ze wszystkich projektów zapisanych w tej przeglądarce.
+   Miniatura, nazwa, czas, stan (wyeksportowana, na Drive), wyszukiwanie, jedno kliknięcie = otwarta rolka w Wideo. */
+const REEL_THUMB_W = 108;
+const whenText = (ts) => {
+  const d = new Date(ts), n = new Date(), hm = d.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }), day0 = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), diff = Math.round((day0(n) - day0(d)) / 864e5);
+  if (diff <= 0) return 'dziś ' + hm; if (diff === 1) return 'wczoraj ' + hm; if (diff < 7) return diff + ' dni temu'; return d.toLocaleDateString('pl-PL');
+};
+const pl = (n, a, b, c) => n + ' ' + (n === 1 ? a : n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14) ? b : c);
+const mmss = (s) => { const t = Math.round(s || 0); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+// podpis treści rolki: gdy się zmieni, miniatura jest rysowana od nowa
+function reelSig(r) { const s = JSON.stringify([r.layers, r.audio, r.dur, r.bg]); let x = 5381; for (let i = 0; i < s.length; i++) x = ((x << 5) + x + s.charCodeAt(i)) | 0; return (r.layers || []).length + ':' + (r.audio || []).length + ':' + x; }
+// moment, w którym widać najwięcej warstw (nie pierwsza klatka, która bywa pusta)
+function reelBestTime(r) {
+  const vis = (r.layers || []).filter((l) => !l.hide && l.type !== 'fx'), cand = new Set([0.6, 1.5, 3, 5]); for (const l of vis) cand.add(+(l.t0 + 0.9).toFixed(2));
+  let best = 0.6, bs = -1; for (const t of [...cand].sort((a, b) => a - b)) { if (t > Math.max(0.1, (r.dur || 5) - 0.05)) continue; const s = vis.filter((l) => t >= l.t0 && t <= l.t1).length; if (s > bs) { bs = s; best = t; } }
+  return Math.min(best, Math.max(0, (r.dur || 5) - 0.05));
+}
+// rysuje miniaturę poza ekranem, z klatką wideo (tymczasowe elementy video, zwalniane po użyciu)
+async function reelThumbRender(r) {
+  const k = REEL_THUMB_W / r.w, c = document.createElement('canvas'); c.width = REEL_THUMB_W; c.height = Math.round(r.h * k); const ts = reelBestTime(r), els = new Map(), urls = [];
+  try {
+    for (const l of (r.layers || []).slice().reverse()) {
+      if (l.type !== 'video' || !l.video || !l.video.assetId || l.hide || ts < l.t0 || ts > l.t1 || els.size >= 3) continue;
+      const b = await Assets.blob(l.video.assetId); if (!b) continue; const u = URL.createObjectURL(b); urls.push(u);
+      const el = document.createElement('video'); el.muted = true; el.playsInline = true; el.preload = 'auto'; el.src = u;
+      await new Promise((res) => { el.onloadeddata = res; el.onerror = res; setTimeout(res, 5000); }); if (!el.videoWidth) continue;
+      const want = Math.max(0, (l.video.in || 0) + (ts - l.t0) * (l.video.speed || 1)), tt = Math.min(want, Math.max(0, (el.duration || want) - 0.05));
+      if (Math.abs(el.currentTime - tt) > 0.02) await new Promise((res) => { el.onseeked = res; setTimeout(res, 3000); el.currentTime = tt; });
+      els.set(l.id, el);
+    }
+    await preloadScene(r); const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); x.scale(k, k); drawScene(x, r, ts, { video: (l) => els.get(l.id) || null });
+  } finally { for (const el of els.values()) { try { el.removeAttribute('src'); el.load(); } catch (e) { /* element i tak znika */ } } urls.forEach((u) => URL.revokeObjectURL(u)); }
+  return c.toDataURL('image/jpeg', 0.62);
+}
+async function reelThumbSave(p, rid, rec) {
+  if (P.cur && P.cur.id === p.id) { (P.cur.thumbs = P.cur.thumbs || {})[rid] = rec; try { await DBI.put('projects', P.cur); } catch (e) { /* zapisze się przy następnym autozapisie */ } return; }
+  const fresh = await DBI.get('projects', p.id); if (!fresh) return; (fresh.thumbs = fresh.thumbs || {})[rid] = rec; await DBI.put('projects', fresh);
+}
+async function openReel(p, r) {
+  await saveNow(); if (!P.cur || P.cur.id !== p.id) await openProject(p.id);
+  if (r && P.cur.reels.some((x) => x.id === r.id)) { P.cur.curReel = r.id; touch(); S.go('video', true); } else S.go(r ? 'video' : 'creative', true);
+}
+async function reelsDialog() {
+  await saveNow(); const list = await listProjects(), inf = await projInfos(list), rows = [];
+  for (const p of list) { const rs = p.reels || []; if (rs.length) for (const r of rs) rows.push({ p, r }); else if ((p.posts || []).length) rows.push({ p, r: null }); }
+  const hiddenN = list.filter((p) => !(p.reels || []).length && !(p.posts || []).length).length; let alive = true;
+  const q = h('input', { type: 'search', placeholder: 'Szukaj rolki po nazwie lub numerze (np. R003)…', 'aria-label': 'Szukaj rolki', style: { width: '100%', marginBottom: '8px' } }), box = h('div', { class: 'zebra rr-list', style: { maxHeight: '56vh', overflow: 'auto' } });
+  let m; const els = [], need = [];
+  for (const { p, r } of rows) {
+    const isCur = P.cur && p.id === P.cur.id && (!r || P.cur.curReel === r.id), i = inf[p.id], rec = r && (p.thumbs || {})[r.id], sig = r ? reelSig(r) : '';
+    const empty = r && !(r.layers || []).length && !(r.audio || []).length, name = r ? (/^Rolka( \d+)?$/.test(r.name) || r.name === p.name ? p.name : p.name + ' · ' + r.name) : p.name;
+    const th = h('div', { class: 'th' }, r ? '🎞' : '🖼'); if (rec && rec.u) { th.textContent = ''; th.style.backgroundImage = 'url(' + rec.u + ')'; }
+    if (r && !empty && (!rec || rec.sig !== sig)) need.push({ p, r, sig, th });
+    const meta = r ? [mmss(r.dur), pl((r.layers || []).length, 'warstwa', 'warstwy', 'warstw'), (r.audio || []).length ? pl((r.audio || []).length, 'dźwięk', 'dźwięki', 'dźwięków') : null].filter(Boolean).join(' · ') : pl((p.posts || []).length, 'grafika', 'grafiki', 'grafik') + ' (karuzela / post)';
+    const badges = [isCur ? '● otwarta' : null, (p.publish || {}).video ? '✔ wyeksportowana' : null, i && i.archived ? '☁ na Drive' : null, empty ? 'pusta' : null].filter(Boolean).join('  ·  ');
+    const el = h('div', { class: 'rr' + (isCur ? ' cur' : ''), 'data-q': (name + ' ' + (r ? r.name : '')).toLowerCase() }, th,
+      h('div', { style: { flex: 1, minWidth: 0 } }, h('div', { style: { fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: name }, name),
+        h('div', { class: 'fine' }, meta), badges ? h('div', { class: 'fine', style: { color: 'var(--ok)' } }, badges) : null, h('div', { class: 'fine' }, 'Zmieniono ' + whenText(p.updated))),
+      h('button', { class: 'btn sm pri', onclick: async () => { m.close(); try { await openReel(p, r); } catch (e) { toast('Nie udało się otworzyć: ' + errText(e), 'bad', 8000); } } }, isCur && S.tab === 'video' ? 'Wróć' : 'Otwórz'));
+    els.push(el); box.append(el);
+  }
+  if (!rows.length) box.append(h('div', { class: 'hint', style: { padding: '14px' } }, 'W tej przeglądarce nie ma jeszcze żadnej rolki.'));
+  q.oninput = () => { const s = q.value.trim().toLowerCase(); for (const e of els) e.style.display = !s || e.dataset.q.includes(s) ? '' : 'none'; };
+  const tip = h('details', { style: { marginTop: '8px' } }, h('summary', { class: 'fine', style: { cursor: 'pointer' } }, 'Nie ma tu rolki, którą robiłeś wcześniej?'),
+    h('div', { class: 'hint', style: { marginTop: '4px' }, html: rich('Studio zapisuje projekty w przeglądarce, w której powstały (ten profil Chrome lub Edge na tym urządzeniu, nie w trybie prywatnym). Rolki z innego urządzenia lub przeglądarki tu nie wejdą. Przenieś je tak: tam (⋯ → Eksport projektu (ZIP)), tutaj „📥 Import ZIP”. Zarchiwizowaną na Drive rolkę też otwierasz importem pliku „projekt Studia.zip”.') }));
+  m = modal('📂 Moje rolki', h('div', {}, q, box, hiddenN ? h('div', { class: 'fine', style: { marginTop: '6px' } }, 'Ukryto puste projekty bez rolek i grafik: ' + hiddenN + ' (usuniesz je w „Porządkuj projekty”).') : null, tip), [
+    { t: '➕ Nowa rolka', cls: 'pri', fn: () => newReelDialog() },
+    { t: '📥 Import ZIP…', fn: async (close) => { close(); const f = await pickFiles('.zip,application/zip', false); if (f[0]) await importProject(f[0]); return false; } },
+    { t: '📁 Porządkuj projekty', fn: () => projectsDialog() }, { t: 'Zamknij' }], () => { alive = false; });
+  setTimeout(() => q.focus(), 50);
+  // miniatury brakujące lub nieaktualne: po kolei, w tle (najpierw najnowsze), bez blokowania okna
+  (async () => { let n = 0; for (const j of need) { if (!alive || n++ >= 14) break; try { const u = await reelThumbRender(j.r); if (!alive) break; const rec = { u, sig: j.sig }; await reelThumbSave(j.p, j.r.id, rec); j.th.textContent = ''; j.th.style.backgroundImage = 'url(' + u + ')'; } catch (e) { console.warn('miniatura', e); } await tick(); } })();
+}
+
 /* POWŁOKA: zakładki, menu, projekty, wersje, eksport/import, asystent treści, status integracji, O autorze, Sugestie */
 const S = {
   tab: 'brand',
@@ -4322,11 +4398,11 @@ function suggestDialog() {
   modal('Sugestie', h('div', {}, t, h('div', { class: 'row', style: { marginTop: '8px' } }, a, h('button', { class: 'btn', onclick: async () => { try { await navigator.clipboard.writeText(t.value); msg.textContent = 'Skopiowano. Wklej w wiadomości na ' + APP.mail + '.'; } catch (e) { t.select(); msg.textContent = 'Zaznaczone — skopiuj (Ctrl/Cmd+C) i wyślij na ' + APP.mail + '.'; } } }, 'Kopiuj')), msg), [{ t: 'Zamknij' }]);
 }
 function shortcutsDialog() {
-  const rows = [['Ctrl+1…6', 'Przełącz zakładki'], ['Ctrl+Z / Ctrl+Y', 'Cofnij / ponów (Grafiki, Wideo)'], ['Spacja', 'Odtwarzaj / pauza (Wideo, Audio)'], ['S', 'Przetnij klip w miejscu kursora (Wideo)'], ['Delete', 'Usuń zaznaczoną warstwę / klip'], ['Ctrl+D', 'Duplikuj warstwę / klip'], ['Strzałki', 'Przesuń warstwę o 1 px (Shift: 10 px); w Wideo: klatka po klatce'], ['Home / End', 'Początek / koniec rolki'], ['Dwuklik na tekście', 'Edytuj tekst warstwy']];
+  const rows = [['Ctrl+O', 'Moje rolki: otwórz wcześniejszą rolkę'], ['Ctrl+1…6', 'Przełącz zakładki'], ['Ctrl+Z / Ctrl+Y', 'Cofnij / ponów (Grafiki, Wideo)'], ['Spacja', 'Odtwarzaj / pauza (Wideo, Audio)'], ['S', 'Przetnij klip w miejscu kursora (Wideo)'], ['Delete', 'Usuń zaznaczoną warstwę / klip'], ['Ctrl+D', 'Duplikuj warstwę / klip'], ['Strzałki', 'Przesuń warstwę o 1 px (Shift: 10 px); w Wideo: klatka po klatce'], ['Home / End', 'Początek / koniec rolki'], ['Dwuklik na tekście', 'Edytuj tekst warstwy']];
   modal('Skróty klawiszowe', h('table', { class: 'qc' }, ...rows.map(([k, v]) => h('tr', {}, h('td', {}, h('b', {}, k)), h('td', {}, v)))), [{ t: 'Zamknij' }]);
 }
 function mainMenu(anchor) {
-  popMenu(anchor, [{ t: 'Projekty…', i: '📁', fn: projectsDialog }, { t: 'Nowa rolka (temat z listy lub pusta)', i: '＋', fn: newReelDialog }, { t: 'Spontaniczny pomysł na rolkę…', i: '💡', fn: ideaDialog }, { t: 'Duplikuj projekt', i: '⧉', fn: async () => { await duplicateProject(); } }, { t: 'Wersje projektu…', i: '🕘', fn: versionsDialog }, '-',
+  popMenu(anchor, [{ t: 'Moje rolki… (otwórz wcześniejszą)', i: '📂', fn: reelsDialog }, { t: 'Porządkuj projekty…', i: '📁', fn: projectsDialog }, { t: 'Nowa rolka (temat z listy lub pusta)', i: '＋', fn: newReelDialog }, { t: 'Spontaniczny pomysł na rolkę…', i: '💡', fn: ideaDialog }, { t: 'Duplikuj projekt', i: '⧉', fn: async () => { await duplicateProject(); } }, { t: 'Wersje projektu…', i: '🕘', fn: versionsDialog }, '-',
     { t: 'Archiwizuj rolkę na Drive (folder numer + nazwa)', i: '☁', fn: archiveProject }, { t: 'Eksport projektu (ZIP z zasobami)', i: '📦', fn: exportProject }, { t: 'Import projektu (ZIP)…', i: '📥', fn: async () => { const f = await pickFiles('.zip,application/zip', false); if (f[0]) await importProject(f[0]); } }, '-', { t: 'Status integracji', i: '🔌', fn: integrationsDialog }, { t: 'Skróty klawiszowe', i: '⌨', fn: shortcutsDialog }, { t: 'Sugestie', i: '💡', fn: suggestDialog }, { t: 'O autorze', i: 'ℹ', fn: aboutDialog }]);
 }
 
@@ -4334,10 +4410,10 @@ function mainMenu(anchor) {
 async function boot() {
   $('#verTag').textContent = APP.ver; document.title = APP.name + ' ' + APP.ver; const main = $('#main'), tabs = $('#tabs');
   for (const [k, n] of S.names) { main.append(h('section', { class: 'mod', id: 'm-' + k })); tabs.append(h('button', { class: 'tab', role: 'tab', 'data-tab': k, onclick: () => S.go(k) }, n)); }
-  $('#btnIdea').onclick = ideaDialog; $('#btnAI').onclick = assistantDialog; $('#btnMenu').onclick = (e) => mainMenu(e.currentTarget);
+  $('#btnReels').onclick = reelsDialog; $('#btnIdea').onclick = ideaDialog; $('#btnAI').onclick = assistantDialog; $('#btnMenu').onclick = (e) => mainMenu(e.currentTarget);
   const nm = $('#projName'); nm.addEventListener('change', () => { if (P.cur) { P.cur.name = nm.value.trim() || 'Projekt'; nm.value = P.cur.name; touch(); } });
   bus.on('project', () => { nm.value = P.cur.name; S.go(S.tab, true); });
-  window.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && /^[1-6]$/.test(e.key) && !e.target.closest('input,textarea,select')) { e.preventDefault(); S.go(S.names[+e.key - 1][0]); } });
+  window.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'o') { e.preventDefault(); reelsDialog(); return; } if ((e.ctrlKey || e.metaKey) && /^[1-6]$/.test(e.key) && !e.target.closest('input,textarea,select')) { e.preventDefault(); S.go(S.names[+e.key - 1][0]); } });
   document.addEventListener('visibilitychange', () => { if (document.hidden && P.cur && P.dirty) saveNow(); }); window.addEventListener('beforeunload', () => { if (P.cur && P.dirty) saveNow(); });
   window.addEventListener('error', (e) => { if (e.message && !/ResizeObserver/.test(e.message)) toast('Błąd aplikacji (' + APP.ver + '): ' + e.message, 'bad', 9000); }); window.addEventListener('unhandledrejection', (e) => { console.error(e.reason); toast('Błąd (' + APP.ver + '): ' + errText(e.reason), 'bad', 9000); });
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* opcjonalne */ }

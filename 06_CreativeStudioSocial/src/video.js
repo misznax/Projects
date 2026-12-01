@@ -169,7 +169,7 @@ const Video = {
   leftPanel() {
     const L = this.left, p = P.cur, r = this.reel, keepTop = L.scrollTop; L.innerHTML = '';
     const sel = h('select', { 'aria-label': 'Rolka', onchange: (e) => { this.pause(); p.curReel = e.target.value; this.t = 0; this.selId = null; this.setHist(); this.mc = null; this.panels(); this.fitBase(); this.tl(); this.stage.fit(); this.ensureVideos(); touch(); } }, p.reels.map((x) => h('option', { value: x.id, selected: x.id === p.curReel }, x.name)));
-    L.append(h('div', { class: 'ph' }, 'Rolka'), h('div', { class: 'sec' }, sel, h('div', { class: 'row', style: { marginTop: '6px' } },
+    L.append(h('div', { class: 'ph' }, 'Rolka'), h('div', { class: 'sec' }, sel, h('button', { class: 'btn sm', style: { width: '100%', marginTop: '6px' }, title: 'Lista wszystkich rolek ze wszystkich projektów zapisanych w tej przeglądarce, z miniaturami (Ctrl+O)', onclick: () => reelsDialog() }, '📂 Otwórz wcześniejszą rolkę…'), h('div', { class: 'row', style: { marginTop: '6px' } },
       h('button', { class: 'btn sm', onclick: () => { const n = newReel('Rolka ' + (p.reels.length + 1)); p.reels.push(n); p.curReel = n.id; touch(); this.show(); } }, '＋ Nowa'),
       h('button', { class: 'btn sm', onclick: () => { const c = jclone(r); c.id = uid('r'); c.name = r.name + ' (wariant)'; c.layers.forEach((l) => { l.id = uid('l'); }); c.audio.forEach((a) => { a.id = uid('au'); }); p.reels.push(c); p.curReel = c.id; touch(); this.show(); toast('Utworzono wariant rolki', 'ok'); } }, 'Duplikuj'),
       h('button', { class: 'btn sm fix', title: 'Zmień nazwę rolki', 'aria-label': 'Zmień nazwę rolki', onclick: async () => { const n = await askText('Nazwa rolki', r.name); if (n) { r.name = n; touch(); this.leftPanel(); } } }, '✎'),

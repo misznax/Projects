@@ -1,4 +1,4 @@
-# Creative Studio Social · v0.23
+# Creative Studio Social · v0.24
 
 Studio treści na social media w przeglądarce: marka → grafiki (karuzele) → wideo (rolki 9:16) → audio → publikacja na Instagram, YouTube Shorts, TikTok i Facebook Reels.
 Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projects.michus.workers.dev/06/
@@ -43,6 +43,14 @@ Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projec
 
 1. Analiza w przeglądarce (canvas, bez kluczy): poświaty (kolor i pozycja), pasek postępu, stopka, bloki tekstu, zdjęcie, akcenty → „DNA” układu, które steruje wszystkimi szablonami.
 2. Wzorzec domyślny: karuzela „Po kontuzji” (v4). Własny materiał (obrazy lub wideo rolki) nadpisuje DNA w projekcie; rodzaje slajdów są rozpoznawane zgrubnie.
+
+## Zmiany v0.24 (Moje rolki: łatwe otwieranie wcześniejszych rolek)
+
+1. Nowe okno **📂 Moje rolki** (przycisk w nagłówku przy nazwie projektu, **Ctrl+O**, menu ⋯, w Wideo przycisk „Otwórz wcześniejszą rolkę…” pod listą Rolka). Pokazuje WSZYSTKIE rolki ze WSZYSTKICH projektów zapisanych w przeglądarce: miniatura, numer i nazwa, czas, liczba warstw i dźwięków, znaczniki „otwarta”, „wyeksportowana”, „na Drive”, kiedy zmieniono. Jedno kliknięcie „Otwórz” przełącza projekt i rolkę i przechodzi do Wideo.
+2. Wyszukiwanie po nazwie lub numerze (np. R003). Puste projekty bez rolek i grafik są ukryte (usuwa je „Porządkuj projekty”). Projekty tylko z grafikami też są na liście (otwierają się w Grafikach).
+3. Miniatury powstają same (starsze rolki też): rysowane w tle z najbogatszej klatki, z klatką z wideo; zapisane w projekcie (`thumbs`), rysowane od nowa tylko po zmianie rolki.
+4. W oknie: ➕ Nowa rolka, 📥 Import ZIP (także „projekt Studia.zip” z archiwum na Drive), 📁 Porządkuj projekty (dawna lista Projekty). Podpowiedź wyjaśnia, że projekty są zapisane w przeglądarce, w której powstały (inny profil, urządzenie lub tryb prywatny = inna lista).
+5. Nagłówek dopasowany do węższych ekranów (do 1024 px): mniejsze odstępy, na ≤1200 px przycisk i logo bez podpisów, czas zapisu bez sekund.
 
 ## Zmiany v0.23 (głos: ton i charyzma, porządek w Wideo)
 

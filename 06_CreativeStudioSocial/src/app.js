@@ -234,11 +234,11 @@ function suggestDialog() {
   modal('Sugestie', h('div', {}, t, h('div', { class: 'row', style: { marginTop: '8px' } }, a, h('button', { class: 'btn', onclick: async () => { try { await navigator.clipboard.writeText(t.value); msg.textContent = 'Skopiowano. Wklej w wiadomości na ' + APP.mail + '.'; } catch (e) { t.select(); msg.textContent = 'Zaznaczone — skopiuj (Ctrl/Cmd+C) i wyślij na ' + APP.mail + '.'; } } }, 'Kopiuj')), msg), [{ t: 'Zamknij' }]);
 }
 function shortcutsDialog() {
-  const rows = [['Ctrl+1…6', 'Przełącz zakładki'], ['Ctrl+Z / Ctrl+Y', 'Cofnij / ponów (Grafiki, Wideo)'], ['Spacja', 'Odtwarzaj / pauza (Wideo, Audio)'], ['S', 'Przetnij klip w miejscu kursora (Wideo)'], ['Delete', 'Usuń zaznaczoną warstwę / klip'], ['Ctrl+D', 'Duplikuj warstwę / klip'], ['Strzałki', 'Przesuń warstwę o 1 px (Shift: 10 px); w Wideo: klatka po klatce'], ['Home / End', 'Początek / koniec rolki'], ['Dwuklik na tekście', 'Edytuj tekst warstwy']];
+  const rows = [['Ctrl+O', 'Moje rolki: otwórz wcześniejszą rolkę'], ['Ctrl+1…6', 'Przełącz zakładki'], ['Ctrl+Z / Ctrl+Y', 'Cofnij / ponów (Grafiki, Wideo)'], ['Spacja', 'Odtwarzaj / pauza (Wideo, Audio)'], ['S', 'Przetnij klip w miejscu kursora (Wideo)'], ['Delete', 'Usuń zaznaczoną warstwę / klip'], ['Ctrl+D', 'Duplikuj warstwę / klip'], ['Strzałki', 'Przesuń warstwę o 1 px (Shift: 10 px); w Wideo: klatka po klatce'], ['Home / End', 'Początek / koniec rolki'], ['Dwuklik na tekście', 'Edytuj tekst warstwy']];
   modal('Skróty klawiszowe', h('table', { class: 'qc' }, ...rows.map(([k, v]) => h('tr', {}, h('td', {}, h('b', {}, k)), h('td', {}, v)))), [{ t: 'Zamknij' }]);
 }
 function mainMenu(anchor) {
-  popMenu(anchor, [{ t: 'Projekty…', i: '📁', fn: projectsDialog }, { t: 'Nowa rolka (temat z listy lub pusta)', i: '＋', fn: newReelDialog }, { t: 'Spontaniczny pomysł na rolkę…', i: '💡', fn: ideaDialog }, { t: 'Duplikuj projekt', i: '⧉', fn: async () => { await duplicateProject(); } }, { t: 'Wersje projektu…', i: '🕘', fn: versionsDialog }, '-',
+  popMenu(anchor, [{ t: 'Moje rolki… (otwórz wcześniejszą)', i: '📂', fn: reelsDialog }, { t: 'Porządkuj projekty…', i: '📁', fn: projectsDialog }, { t: 'Nowa rolka (temat z listy lub pusta)', i: '＋', fn: newReelDialog }, { t: 'Spontaniczny pomysł na rolkę…', i: '💡', fn: ideaDialog }, { t: 'Duplikuj projekt', i: '⧉', fn: async () => { await duplicateProject(); } }, { t: 'Wersje projektu…', i: '🕘', fn: versionsDialog }, '-',
     { t: 'Archiwizuj rolkę na Drive (folder numer + nazwa)', i: '☁', fn: archiveProject }, { t: 'Eksport projektu (ZIP z zasobami)', i: '📦', fn: exportProject }, { t: 'Import projektu (ZIP)…', i: '📥', fn: async () => { const f = await pickFiles('.zip,application/zip', false); if (f[0]) await importProject(f[0]); } }, '-', { t: 'Status integracji', i: '🔌', fn: integrationsDialog }, { t: 'Skróty klawiszowe', i: '⌨', fn: shortcutsDialog }, { t: 'Sugestie', i: '💡', fn: suggestDialog }, { t: 'O autorze', i: 'ℹ', fn: aboutDialog }]);
 }
 
@@ -246,10 +246,10 @@ function mainMenu(anchor) {
 async function boot() {
   $('#verTag').textContent = APP.ver; document.title = APP.name + ' ' + APP.ver; const main = $('#main'), tabs = $('#tabs');
   for (const [k, n] of S.names) { main.append(h('section', { class: 'mod', id: 'm-' + k })); tabs.append(h('button', { class: 'tab', role: 'tab', 'data-tab': k, onclick: () => S.go(k) }, n)); }
-  $('#btnIdea').onclick = ideaDialog; $('#btnAI').onclick = assistantDialog; $('#btnMenu').onclick = (e) => mainMenu(e.currentTarget);
+  $('#btnReels').onclick = reelsDialog; $('#btnIdea').onclick = ideaDialog; $('#btnAI').onclick = assistantDialog; $('#btnMenu').onclick = (e) => mainMenu(e.currentTarget);
   const nm = $('#projName'); nm.addEventListener('change', () => { if (P.cur) { P.cur.name = nm.value.trim() || 'Projekt'; nm.value = P.cur.name; touch(); } });
   bus.on('project', () => { nm.value = P.cur.name; S.go(S.tab, true); });
-  window.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && /^[1-6]$/.test(e.key) && !e.target.closest('input,textarea,select')) { e.preventDefault(); S.go(S.names[+e.key - 1][0]); } });
+  window.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'o') { e.preventDefault(); reelsDialog(); return; } if ((e.ctrlKey || e.metaKey) && /^[1-6]$/.test(e.key) && !e.target.closest('input,textarea,select')) { e.preventDefault(); S.go(S.names[+e.key - 1][0]); } });
   document.addEventListener('visibilitychange', () => { if (document.hidden && P.cur && P.dirty) saveNow(); }); window.addEventListener('beforeunload', () => { if (P.cur && P.dirty) saveNow(); });
   window.addEventListener('error', (e) => { if (e.message && !/ResizeObserver/.test(e.message)) toast('Błąd aplikacji (' + APP.ver + '): ' + e.message, 'bad', 9000); }); window.addEventListener('unhandledrejection', (e) => { console.error(e.reason); toast('Błąd (' + APP.ver + '): ' + errText(e.reason), 'bad', 9000); });
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* opcjonalne */ }
