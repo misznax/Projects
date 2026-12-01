@@ -1,4 +1,4 @@
-# Creative Studio Social · v0.31
+# Creative Studio Social · v0.32
 
 Studio treści na social media w przeglądarce: marka → grafiki (karuzele) → wideo (rolki 9:16) → audio → publikacja na Instagram, YouTube Shorts, TikTok i Facebook Reels.
 Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projects.michus.workers.dev/06/
@@ -44,6 +44,13 @@ Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projec
 
 1. Analiza w przeglądarce (canvas, bez kluczy): poświaty (kolor i pozycja), pasek postępu, stopka, bloki tekstu, zdjęcie, akcenty → „DNA” układu, które steruje wszystkimi szablonami.
 2. Wzorzec domyślny: karuzela „Po kontuzji” (v4). Własny materiał (obrazy lub wideo rolki) nadpisuje DNA w projekcie; rodzaje slajdów są rozpoznawane zgrubnie.
+
+## Zmiany v0.32
+
+1. Checklista tekstu rolki: `CHECKLISTA_TEKSTU.md` (18 punktów: zrozumiałość, wyjaśnione badanie, prawda ze źródła, zaciekawienie, wykonalna prośba, test końcowy) plus dziennik błędów R005.
+2. Pisarz AI (`src/writer.js`): nowe reguły 9-12 w `SYS` (wyjaśnij badanie dla laika, wynik słowami „częściej / tak samo / rzadziej”, wykonalna prośba, nic spoza danych); fakty R005 (`EVID.T07`) przepisane po ludzku, rada autora osobno.
+3. `Writer.check()` ostrzega o języku statystyki („związek słaby”, „korelacja”, „metaanaliza”), kalce „przestanie dbania” i prośbie „sprawdź, która…”.
+4. Tekst R005 w `public/ideas.json` napisany od nowa według checklisty (hook 100/100, 8 linii, ok. 36 s, 8 kart, źródła: Hill i Curran 2016 oraz komunikat prasowy SPSP 2015).
 
 ## Zmiany v0.31
 

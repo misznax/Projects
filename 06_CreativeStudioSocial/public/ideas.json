@@ -28,62 +28,58 @@
    "title": "Dwa rodzaje perfekcjonizmu",
    "status": "do akceptacji",
    "doc": "1m3Lh452Jq35bLLbq-FdFMP1UErtnAQVGOW8Tw8lxDpw",
-   "hook": "Perfekcjonisto, jedna twoja cecha wypala, druga nie",
-   "dur": 33,
+   "hook": "Perfekcjonisto, 43 badania sprawdziły, co cię wypala",
+   "dur": 36,
    "spoken": [
-    "Perfekcjonisto, jedna twoja cecha wypala, druga nie",
-    "Od tego zależy, czy dalej będzie ci się chciało",
-    "Pierwsza to wysokie standardy: chcesz być lepszy niż wczoraj",
-    "Druga to lęk przed błędem i oceną innych",
-    "Zebrano 43 badania, prawie dziesięć tysięcy osób, z pracy, sportu i szkoły",
-    "Wysokie standardy miały z wypaleniem słaby związek albo żaden",
-    "Lęk przed błędem miał związek średni do dużego, w stronę wypalenia",
-    "Wypalenie to cynizm i przestanie dbania",
-    "Zapisz to i sprawdź, która twoja cecha wypala"
+    "Perfekcjonisto, 43 badania sprawdziły, co cię wypala",
+    "Wysokie wymagania wobec siebie czy strach przed błędem?",
+    "Razem niemal 10 tysięcy osób z pracy, sportu i szkoły. Naukowcy porównali, kto się wypala",
+    "Dobra wiadomość: kto stawiał sobie wysokie wymagania, wypalał się tak samo często jak inni albo odrobinę rzadziej",
+    "Zła wiadomość: kto bał się błędu i zawiedzenia innych, wypalał się wyraźnie częściej",
+    "Autor badania tłumaczy: pod takim stresem człowiekowi w końcu przestaje zależeć",
+    "Jego rada: stawiaj cele, które da się osiągnąć, i wybaczaj sobie potknięcia",
+    "Wyślij to perfekcjoniście, który nigdy nie odpuszcza"
    ],
    "cards": [
     {
      "t": 0,
-     "text": "JEDNA CECHA WYPALA, DRUGA NIE"
+     "text": "CO CIĘ WYPALA, PERFEKCJONISTO?"
     },
     {
      "t": 3,
-     "text": "DWA PERFEKCJONIZMY"
+     "text": "WYMAGANIA CZY STRACH PRZED BŁĘDEM?"
     },
     {
-     "t": 7,
-     "text": "WYSOKIE STANDARDY"
-    },
-    {
-     "t": 11,
-     "text": "LĘK PRZED BŁĘDEM"
-    },
-    {
-     "t": 15,
+     "t": 6,
      "text": "43 BADANIA · 9838 OSÓB"
     },
     {
-     "t": 19,
-     "text": "STANDARDY: ZWIĄZEK SŁABY LUB ŻADEN"
+     "t": 12,
+     "text": "WYSOKIE WYMAGANIA: WYPALENIE NIE CZĘŚCIEJ"
     },
     {
-     "t": 23,
-     "text": "LĘK: ZWIĄZEK ŚREDNI DO DUŻEGO"
+     "t": 18,
+     "text": "STRACH PRZED BŁĘDEM: WYPALENIE CZĘŚCIEJ"
     },
     {
-     "t": 27,
-     "text": "WYPALENIE = CYNIZM"
+     "t": 24,
+     "text": "AUTOR: PRZESTAJE CI ZALEŻEĆ"
     },
     {
-     "t": 30,
-     "text": "SPRAWDŹ, KTÓRA WYPALA"
+     "t": 28,
+     "text": "REALNE CELE · WYBACZ SOBIE"
+    },
+    {
+     "t": 33,
+     "text": "WYŚLIJ PERFEKCJONIŚCIE"
     }
    ],
    "shots": [
-    "0:00-0:07 Ty do kamery, ruch od pierwszej klatki (np. odkładasz hantle)",
-    "0:07-0:15 dwie kolumny na ekranie: wysokie standardy i lęk przed błędem",
-    "0:15-0:27 liczby z metaanalizy na ekranie, Ty komentujesz do kamery",
-    "0:27-0:33 do kamery, ostatnia karta, pętla do słowa „wypala”"
+    "0:00-0:03 Ty do kamery, ruch od pierwszej klatki (np. odkładasz hantle), mówisz hook",
+    "0:03-0:11 na ekranie dwie kolumny: „wysokie wymagania” i „strach przed błędem”, Ty komentujesz z boku",
+    "0:11-0:24 plansza 43 badania i 9838 osób, potem zbliżenie do kamery przy „dobra wiadomość” i „zła wiadomość” (inny kadr przy każdej)",
+    "0:24-0:33 Ty do kamery, odliczasz na palcach: realne cele, wybaczanie sobie",
+    "0:33-0:36 do kamery, wskazujesz na kamerę („wyślij”), pętla do słowa „perfekcjonisto”"
    ],
    "facts": [
     {
@@ -99,10 +95,10 @@
      "txt": "9838"
     }
    ],
-   "src": "Hill i Curran 2016, Personality and Social Psychology Review 20(3), DOI 10.1177/1088868315596286; Stoeber i Otto 2006, DOI 10.1207/s15327957pspr1004_2",
+   "src": "Hill i Curran 2016, Personality and Social Psychology Review 20(3), DOI 10.1177/1088868315596286; komunikat prasowy Society for Personality and Social Psychology 2015 (wyjaśnienie i rada autora badania)",
    "level": "U",
-   "note": "Korelacje z pracy, sportu i edukacji, nie dowód przyczyny. Sprawdzono abstrakty, nie pełne teksty.",
-   "caption": "Dwa perfekcjonizmy, dwa różne związki z wypaleniem 🔥 Wysokie standardy miały z wypaleniem związek słaby albo żaden. Lęk przed błędem i oceną innych miał związek średni do dużego. Zebrano 43 badania (9838 osób) z pracy, sportu i szkoły. To korelacje, nie dowód przyczyny. 💬 Wyślij to komuś, kto zawsze chce być bez skazy.\n\nŹródło: Hill i Curran 2016, Personality and Social Psychology Review 20(3), DOI 10.1177/1088868315596286; Stoeber i Otto 2006, DOI 10.1207/s15327957pspr1004_2. Na podstawie abstraktów.",
+   "note": "Zależności z pracy, sportu i edukacji, nie dowód przyczyny. Sprawdzono abstrakt i komunikat prasowy autorów, nie pełny tekst. Wyjaśnienie („przestaje zależeć”) i rada pochodzą od autora badania, nie z liczb.",
+   "caption": "Perfekcjonisto, 43 badania sprawdziły, co cię wypala 🔥\nNaukowcy zebrali razem 43 badania z pracy, sportu i szkoły, niemal 10 tysięcy osób (9838), i porównali, kto się wypala. Kto stawiał sobie wysokie wymagania, wypalał się tak samo często jak inni albo odrobinę rzadziej. Kto bał się błędu i zawiedzenia innych, wypalał się wyraźnie częściej. Autor badania tłumaczy, że pod takim stresem człowiekowi w końcu przestaje zależeć, i radzi stawiać cele, które da się osiągnąć, oraz wybaczać sobie potknięcia. To zależności, nie dowód, że jedno powoduje drugie.\n💬 Wyślij to perfekcjoniście, który nigdy nie odpuszcza.\n\nŹródło: Hill i Curran 2016, Personality and Social Psychology Review 20(3), DOI 10.1177/1088868315596286; komunikat prasowy Society for Personality and Social Psychology 2015 (wyjaśnienie i rada autora). Na podstawie abstraktu i komunikatu, nie pełnego tekstu.",
    "hashtags": [
     "perfekcjonizm",
     "wypalenie",
@@ -111,16 +107,16 @@
    "variants": [
     {
      "label": "Hook B",
-     "hook": "Nikt ci nie mówi o dwóch rodzajach perfekcjonizmu",
+     "hook": "Nikt nie mówi perfekcjonistom, co ich wypala",
      "cards": [
-      "DWA PERFEKCJONIZMY"
+      "NIKT CI TEGO NIE MÓWI"
      ]
     },
     {
      "label": "Hook C",
-     "hook": "Perfekcjonizm i wypalenie: 9838 osób, dwa zupełnie różne wyniki",
+     "hook": "Co wypala perfekcjonistę: wymagania czy strach przed błędem?",
      "cards": [
-      "9838 OSÓB, DWA WYNIKI"
+      "WYMAGANIA CZY STRACH?"
      ]
     }
    ]

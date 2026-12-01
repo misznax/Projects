@@ -721,7 +721,7 @@ class AacWasmEncoder {
 }
 
 /* Creative Studio Social — rdzeń: narzędzia, magazyn (IndexedDB), projekt, historia, UI-pomocniki */
-const APP = { name: 'Creative Studio Social', ver: 'v0.31', author: 'Michał Rzekiecki', mail: 'kontakt@smialo.org' };
+const APP = { name: 'Creative Studio Social', ver: 'v0.32', author: 'Michał Rzekiecki', mail: 'kontakt@smialo.org' };
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const uid = (p = 'x') => p + Math.random().toString(36).slice(2, 9);
@@ -4312,6 +4312,10 @@ const Writer = {
     '6. Bez kropek na końcu zdań w tekście mówionym i na ekranie. Kropki tylko w opisie posta.',
     '7. Nie przedstawiaj autora jako psychologa sportu: psychologia stoi obok treningu. Bez terapii, leczenia, diagnozy bólu i obietnic gwarantowanego efektu.',
     '8. Jedna rolka to jedna myśl.',
+    '9. JASNOŚĆ: najpierw wyjaśnij badanie jednym zdaniem dla laika (kto, ile osób, co porównano; np. „Aż 43 badania i niemal 10 tysięcy osób mówią o tym, że…”), dopiero potem wynik. Wynik przetłumacz ze statystyki na zwykłe zdanie: „wypalali się częściej / tak samo często / rzadziej”. Zakazane w lektorze i na ekranie: „związek słaby / średni / silny”, „korelacja”, „istotny”, „efekt”, „metaanaliza”. Pojęcia definiuj prostym polskim słowem, bez kalk z angielskiego.',
+    '10. Każde zdanie ma być zrozumiałe dla kogoś, kto nie zna psychologii, i odpowiadać na pytanie widza „po co mi to”. Zdanie, którego nie umiałbyś powiedzieć koledze na głos, wyrzuć.',
+    '11. Puenta i prośba muszą być wykonalne dla widza w ciągu dnia, bez narzędzi. Nigdy „sprawdź, która twoja cecha…” ani „zbadaj” bez sposobu. Radę podaj tylko wtedy, gdy jest w DANE (jako rada autorów); inaczej jedna prośba: wyślij komuś albo zapisz.',
+    '12. Nie dopisuj niczego spoza DANE: przyczyn, mechanizmów, „ryzyko rośnie z…”. Zależność opisuj słowami „częściej”, „wiązało się”, nigdy „powoduje”.',
   ].join('\n'),
 
   STRUCT: 'STRUKTURA ROLKI: HOOK (0 do 2 s) → STAWKA (do 0:07, jedno zdanie: co traci lub zyskuje widz) → TREŚĆ (3 do 4 beatów, każdy to jedna myśl z konkretem: liczba, scena, nazwa; co beat zmiana kadru) → PUENTA (spełnia obietnicę hooka + jedna prośba: zapisz, wyślij komuś, obserwuj) → PĘTLA (ostatnia linia wraca do słowa z hooka). Tempo mówienia: 2,5 słowa na sekundę.',
@@ -4321,9 +4325,10 @@ const Writer = {
   // Dowody już zebrane w pracy nad kontem (dokument „IG partia 2 i decyzje 20.11.2026”, sekcje C i D; temat R005 sprawdzony 2026-12-01 na abstraktach).
   // Poziomy: M mocny, U umiarkowany, O ograniczony lub sporny, H ekstrapolacja. Pełnych tekstów nie wczytano: w opisie zaznacz „na podstawie abstraktu”.
   EVID: {
-    T07: { src: 'Stoeber i Otto 2006, Personality and Social Psychology Review 10(4), DOI 10.1207/s15327957pspr1004_2; Hill i Curran 2016, metaanaliza 43 badań (N 9838), DOI 10.1177/1088868315596286', level: 'U',
-      note: 'Korelacje z pracy, sportu i edukacji, nie dowód przyczyny. Sprawdzono abstrakty, nie pełne teksty.',
-      facts: ['Perfekcjonizm ma dwa wymiary: dążenie do doskonałości (wysokie własne standardy) i obawy (lęk przed błędem i oceną innych)', 'Dążenie wiązało się z cechami pozytywnymi, o ile człowiek nie boi się nadmiernie błędów i oceny innych (Stoeber i Otto 2006)', 'Metaanaliza 43 badań (N 9838) z pracy, sportu i edukacji: dążenie miało małe ujemne albo nieistotne związki z wypaleniem, obawy miały związki średnie do dużych dodatnie (Hill i Curran 2016)', 'Wypalenie wiąże się z cynizmem i przestaniem dbania o to, co się robi (opis autorów metaanalizy)'] },
+    T07: { src: 'Hill i Curran 2016, Personality and Social Psychology Review 20(3), DOI 10.1177/1088868315596286; komunikat prasowy Society for Personality and Social Psychology 2015', level: 'U',
+      note: 'Zależności z pracy, sportu i edukacji, nie dowód przyczyny. Sprawdzono abstrakt i komunikat prasowy autorów, nie pełny tekst. Wyjaśnienie i rada pochodzą od autora badania, nie z liczb.',
+      // fakty po ludzku (v0.32): wcześniej były żargonem („związki małe ujemne”), a model je powielał
+      facts: ['Perfekcjonizm ma dwie twarze. Pierwsza: wysokie wymagania wobec siebie, dążenie do doskonałości. Druga: ciągły strach przed błędem i tym, co pomyślą inni', 'Naukowcy zebrali razem 43 badania z pracy, sportu i szkoły, łącznie 9838 osób, i porównali, kto częściej się wypala (Hill i Curran 2016)', 'Kto wymagał od siebie dużo, nie wypalał się częściej niż inni, a czasem nawet odrobinę rzadziej', 'Kto bardzo bał się błędu i oceny innych, wypalał się wyraźnie częściej', 'Wyjaśnienie autora badania: ten stres kończy się wypaleniem, gdy człowiekowi przestaje zależeć', 'Rada autora badania (to nie wynik liczb): stawiać realne cele i wybaczać sobie potknięcia', 'To zależności, nie dowód przyczyny'] },
     T18: { src: 'Soderstrom i Bjork 2015, PMID 25910388', level: 'U', note: 'Przeniesienie na siłownię to ekstrapolacja [H].', facts: ['Dobry wynik w trakcie treningu to nie to samo co nauka: wydajność w trakcie ćwiczenia może nie oznaczać trwałego uczenia się'] },
     T19: { src: 'Czyż 2024, PMID 39205981 (SMD 0,55); Ammar 2024, DOI 10.1007/s10648-024-09892-z (brak istotnej różnicy)', level: 'O', note: 'Temat sporny: pokaż jako spór.', facts: ['Mieszana kolejność ćwiczeń zamiast serii tego samego: jedna metaanaliza SMD 0,55, druga bez istotnej różnicy'] },
     T20: { src: 'Beilock i Carr 2001, badanie 54 początkujących golfistów', level: 'U', note: 'Badanie laboratoryjne.', facts: ['Pod presją psuje wykonanie myślenie o samym ruchu (u początkujących golfistów)'] },
@@ -4370,6 +4375,10 @@ const Writer = {
     const hit = []; for (const [re, name] of this.FORBID) if (re.test(all)) hit.push(name); if (hit.length) out.push({ lv: 'warn', text: 'Zakazane w tej marce: ' + hit.join(', ') + '. Zamień na inne słowo.' });
     if (/(pamiętaj o tym|zapisz się i obserwuj|dowiedz się więcej|to bardzo ważne|jak widać)/i.test(x.spoken.join(' '))) out.push({ lv: 'warn', text: 'Wata w lektorze („pamiętaj o tym”, „obserwuj mnie” itp.): zamień na konkret albo jedną prośbę (zapisz / wyślij komuś).' });
     if (this.ANTI.test(x.spoken.join('. '))) out.push({ lv: 'warn', text: 'Wygląda na antytezę „nie X, tylko Y”. Powiedz wprost, co jest prawdą.' });
+    const say = x.spoken.join(' | ') + ' | ' + x.cards.map((c) => c.text).join(' | ');
+    if (/zwi[ąa]z\p{L}*\s+(s[łl]ab|[śs]redni|silny|nieistotn|du[żz]|ma[łl])|(s[łl]ab|[śs]redni|silny|siln|du[żz]|ma[łl])\p{L}*\s+zwi[ąa]z\p{L}*|korelac|istotn\p{L}*\s+statystyczn|(?<![\p{L}])efekt(em|u)?\s+(ma[łl]|[śs]redni|du[żz])|metaanaliz/iu.test(say)) out.push({ lv: 'warn', text: 'Język statystyki w lektorze lub na ekranie („związek słaby / średni”, „korelacja”, „istotny”, „metaanaliza”). Widz tego nie zrozumie: powiedz, co z tego wynika („wypalali się częściej / tak samo często / rzadziej”).' });
+    if (/przestani[ea]\s+dbani/i.test(say)) out.push({ lv: 'warn', text: 'Kalka z angielskiego („przestanie dbania”). Po polsku: „przestaje ci zależeć”.' });
+    if (/(sprawd[źz]|zbadaj|oce[ńn]|zmierz|okre[śs]l)[,:]?\s+(kt[óo]r\p{L}*|jak\p{L}*|czy|ile|co)\s/iu.test(x.spoken.slice(-2).join(' '))) out.push({ lv: 'warn', text: 'Wezwanie, którego widz nie wykona („sprawdź, która…”: skąd ma to wiedzieć?). Podaj jak, albo zamień na jedną prostą prośbę: wyślij komuś, zapisz.' });
     if (this.HELLO.test(x.hook) || this.HELLO.test(x.spoken[0] || '')) out.push({ lv: 'warn', text: 'Rolka zaczyna się od powitania lub zapowiedzi. Zacznij od zdania, które normalnie padłoby w szóstej sekundzie.' });
     if (/[—–]/.test([x.hook, ...x.spoken, ...x.cards.map((c) => c.text)].join(' '))) out.push({ lv: 'warn', text: 'Długi myślnik w tekście mówionym lub na ekranie: zamień na przecinek.' });
     if ([...x.spoken, ...x.cards.map((c) => c.text)].some((l) => /[.…]$/.test(l))) out.push({ lv: 'warn', text: 'Kropka na końcu zdania w tekście mówionym lub na ekranie (kropki tylko w opisie).' });
