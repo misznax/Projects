@@ -191,6 +191,18 @@ class StoreAndTracker(unittest.TestCase):
         self.assertEqual(self.store.last_meal()[1], "Owsianka")
         self.store.add_checkin(n, 4, "ok")
         self.assertEqual(self.store.last_checkin()[1], 4)
+        # suple: wpis bez ml, liczymy porcje; cofanie po rodzaju
+        self.store.add_drink(n + timedelta(minutes=20), "Suple", 0)
+        self.store.add_drink(n + timedelta(minutes=21), "Suple", 0)
+        self.store.add_drink(n + timedelta(minutes=22), "Kawa", 300)
+        cnt = self.store.drink_counts("2026-11-27")
+        self.assertEqual(cnt["Suple"], (2, 0))
+        self.assertEqual(cnt["Kawa"], (2, 600))
+        self.assertEqual(self.store.undo_last_drink("2026-11-27", "Suple")[2], "Suple")
+        self.assertEqual(self.store.drink_counts("2026-11-27")["Suple"], (1, 0))
+        self.assertEqual(self.store.undo_last_drink("2026-11-27", "Herbata"), None)
+        self.store.undo_last_drink("2026-11-27", "Suple")
+        self.store.undo_last_drink("2026-11-27", "Kawa")
         # zdarzenie o 03:30 należy do poprzedniego dnia logicznego
         self.store.add_drink(dt("2026-11-28 03:30:00"), "Herbata", 300)
         self.assertEqual(self.store.drink_totals("2026-11-27").get("Herbata"), 300)

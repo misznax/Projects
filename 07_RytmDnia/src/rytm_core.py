@@ -21,7 +21,7 @@ from typing import Optional
 
 APP_NAME = "Rytm Dnia"
 APP_TECH = "RytmDnia"
-APP_VERSION = "v0.01"
+APP_VERSION = "v0.02"
 APP_AUTHOR = "Michał Rzekiecki"
 APP_CONTACT = "kontakt@smialo.org"
 
@@ -34,7 +34,7 @@ SNOOZE_MIN = 15
 TS_FMT = "%Y-%m-%d %H:%M:%S"
 MAX_ITEMS_PER_DAY = 5000    # bezpiecznik na tytuły zmieniające się co sekundę
 
-DRINK_KINDS = ("Woda", "Kawa", "Herbata", "Inne")
+DRINK_KINDS = ("Woda", "Kawa", "Herbata", "Suple")   # Suple: wpis bez ml (liczymy porcje)
 MOOD_LABELS = {1: "1 – słabo", 2: "2", 3: "3 – ok", 4: "4", 5: "5 – super"}
 
 DEFAULTS = {
@@ -43,6 +43,7 @@ DEFAULTS = {
     "goal_ml": "2000",
     "idle_min": "5",
     "topmost": "1",
+    "alpha": "92",           # przezroczystość widgetu w % (efekt szkła)
     "compact": "0",
     "autostart": "0",
     "x": "",
@@ -350,9 +351,20 @@ class Store:
         rows = self.db.execute("SELECT kind, SUM(ml) FROM drink WHERE ts>=? AND ts<? GROUP BY kind", (a, b)).fetchall()
         return {k: int(v or 0) for k, v in rows}
 
-    def undo_last_drink(self, day: str):
+    def drink_counts(self, day: str) -> dict[str, tuple[int, int]]:
+        """{rodzaj: (liczba kliknięć, suma ml)}"""
         a, b = day_bounds(day)
-        row = self.db.execute("SELECT id, ts, kind, ml FROM drink WHERE ts>=? AND ts<? ORDER BY id DESC LIMIT 1", (a, b)).fetchone()
+        rows = self.db.execute(
+            "SELECT kind, COUNT(*), COALESCE(SUM(ml),0) FROM drink WHERE ts>=? AND ts<? GROUP BY kind", (a, b)).fetchall()
+        return {k: (int(n), int(ml)) for k, n, ml in rows}
+
+    def undo_last_drink(self, day: str, kind: Optional[str] = None):
+        a, b = day_bounds(day)
+        if kind:
+            row = self.db.execute(
+                "SELECT id, ts, kind, ml FROM drink WHERE ts>=? AND ts<? AND kind=? ORDER BY id DESC LIMIT 1", (a, b, kind)).fetchone()
+        else:
+            row = self.db.execute("SELECT id, ts, kind, ml FROM drink WHERE ts>=? AND ts<? ORDER BY id DESC LIMIT 1", (a, b)).fetchone()
         if row:
             self.db.execute("DELETE FROM drink WHERE id=?", (row[0],))
             self.db.commit()
@@ -510,6 +522,7 @@ def day_summary(store: Store, day: str, tracker: Optional[Tracker] = None) -> di
         "meals": store.meals(day),
         "checkins": store.checkins(day),
         "drinks": totals,
+        "drink_counts": store.drink_counts(day),
         "total_ml": sum(totals.values()),
     }
 
@@ -678,6 +691,43 @@ def enable_dpi_awareness():
             ctypes.windll.user32.SetProcessDPIAware()
         except Exception:
             pass
+
+
+def set_accent(hwnd: int, state: int, tint_abgr: int = 0x66271F14, flags: int = 2) -> bool:
+    """Windows 10/11 (SetWindowCompositionAttribute): state 0 = wyłącz, 3 = rozmycie tła, 4 = Acrylic.
+    tint_abgr = 0xAABBGGRR (odcień nakładany na rozmycie). Zwraca True, gdy API przyjęło wywołanie."""
+    if os.name != "nt":
+        return False
+    import ctypes
+    from ctypes import wintypes
+
+    class ACCENT(ctypes.Structure):
+        _fields_ = [("AccentState", ctypes.c_int), ("AccentFlags", ctypes.c_int),
+                    ("GradientColor", ctypes.c_uint), ("AnimationId", ctypes.c_int)]
+
+    class WCA(ctypes.Structure):
+        _fields_ = [("Attribute", ctypes.c_int), ("Data", ctypes.c_void_p), ("SizeOfData", ctypes.c_size_t)]
+
+    try:
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        fn = user32.SetWindowCompositionAttribute
+        fn.argtypes = [wintypes.HWND, ctypes.POINTER(WCA)]
+        fn.restype = wintypes.BOOL
+        acc = ACCENT(state, flags, tint_abgr, 0)
+        data = WCA(19, ctypes.cast(ctypes.pointer(acc), ctypes.c_void_p), ctypes.sizeof(acc))  # 19 = WCA_ACCENT_POLICY
+        return bool(fn(hwnd, ctypes.byref(data)))
+    except Exception:
+        log.exception("set_accent")
+        return False
+
+
+def top_hwnd(tk_winfo_id: int) -> int:
+    """Uchwyt okna najwyższego poziomu dla widgetu Tk (winfo_id() zwraca okno potomne)."""
+    if os.name != "nt":
+        return 0
+    import ctypes
+
+    return int(ctypes.WinDLL("user32").GetAncestor(ctypes.c_void_p(tk_winfo_id), 2) or tk_winfo_id)
 
 
 def set_autostart(enable: bool) -> None:

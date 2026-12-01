@@ -7,6 +7,7 @@ Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org
 """
 from __future__ import annotations
 
+import math
 import os
 import re
 import sys
@@ -16,6 +17,7 @@ import webbrowser
 from datetime import datetime, timedelta
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
+from tkinter import font as tkfont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rytm_core as core  # noqa: E402
@@ -294,13 +296,14 @@ class CheckinDialog(Dlg):
 
 
 class AskMl(Dlg):
-    def __init__(self, app: "RytmApp"):
+    def __init__(self, app: "RytmApp", kind: str):
         super().__init__(app, "Własna ilość", key="askml")
+        self.kind = kind
         mk_label(self, "Ile ml wypiłeś?", LIME, FONT_H).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 6))
         self.ml = tk.StringVar(value=str(app.cfg["glass_ml"]))
         e = mk_entry(self, self.ml, 8)
         e.grid(row=1, column=0, sticky="w")
-        mk_label(self, f"ml ({app.var_kind.get()})", PAREN).grid(row=1, column=1, sticky="w", padx=6)
+        mk_label(self, f"ml ({kind})", PAREN).grid(row=1, column=1, sticky="w", padx=6)
         self.err = RichLine(self, width=30, fg=WARN)
         self.err.grid(row=2, column=0, columnspan=2, sticky="w", pady=4)
         bf = tk.Frame(self, bg=BG)
@@ -318,7 +321,7 @@ class AskMl(Dlg):
         except ValueError:
             self.err.set("(wpisz liczbę 10–3000)")
             return
-        self.app.add_drink(v)
+        self.app.add_drink(self.kind, v)
         self.close()
 
 
@@ -344,15 +347,20 @@ class SettingsDialog(Dlg):
         )):
             mk_label(self, txt).grid(row=2 + i, column=0, sticky="w", pady=3)
             mk_entry(self, var, w).grid(row=2 + i, column=1, sticky="w", padx=8)
+        self.alpha = tk.IntVar(value=st.get_int("alpha") or 92)
+        mk_label(self, "5. Przezroczystość widgetu (szkło, %):").grid(row=5, column=0, sticky="w", pady=3)
+        tk.Scale(self, from_=50, to=100, orient="horizontal", variable=self.alpha, length=150, bg=BG, fg=FG,
+                 troughcolor=PANEL2, highlightthickness=0, bd=0, activebackground=SEA, font=FONT_S,
+                 command=lambda v: self.app.set_alpha(int(float(v)))).grid(row=5, column=1, columnspan=2, sticky="w", padx=8)
         self.top = tk.IntVar(value=st.get_int("topmost"))
         self.auto = tk.IntVar(value=st.get_int("autostart"))
-        for i, (txt, var) in enumerate((("5. Widget zawsze na wierzchu", self.top), ("6. Uruchamiaj razem z Windows", self.auto))):
+        for i, (txt, var) in enumerate((("6. Widget zawsze na wierzchu", self.top), ("7. Uruchamiaj razem z Windows", self.auto))):
             tk.Checkbutton(self, text=txt, variable=var, bg=BG, fg=FG, selectcolor=PANEL2, activebackground=BG,
-                           activeforeground=FG, font=FONT, bd=0, highlightthickness=0).grid(row=5 + i, column=0, columnspan=3, sticky="w")
+                           activeforeground=FG, font=FONT, bd=0, highlightthickness=0).grid(row=6 + i, column=0, columnspan=3, sticky="w")
         self.msg = RichLine(self, width=52, fg=WARN, lines=2)
-        self.msg.grid(row=7, column=0, columnspan=3, sticky="w", pady=6)
+        self.msg.grid(row=8, column=0, columnspan=3, sticky="w", pady=6)
         bf = tk.Frame(self, bg=BG)
-        bf.grid(row=8, column=0, columnspan=3, sticky="e")
+        bf.grid(row=9, column=0, columnspan=3, sticky="e")
         mk_button(bf, "Anuluj", self.close).pack(side="right")
         mk_button(bf, "Zapisz ustawienia", self.save, accent=True).pack(side="right", padx=8)
         self.present()
@@ -373,6 +381,7 @@ class SettingsDialog(Dlg):
         st.set("goal_ml", goal)
         st.set("idle_min", idle)
         st.set("topmost", self.top.get())
+        st.set("alpha", self.alpha.get())
         try:
             core.set_autostart(bool(self.auto.get()))
             st.set("autostart", self.auto.get())
@@ -383,6 +392,10 @@ class SettingsDialog(Dlg):
         self.app.load_cfg()
         self.app.apply_settings()
         self.close()
+
+    def close(self):  # Anuluj / Esc: wróć do zapisanej przezroczystości
+        self.app.set_alpha(self.app.store.get_int("alpha") or 92)
+        super().close()
 
 
 class SummaryDialog(Dlg):
@@ -465,10 +478,16 @@ class SummaryDialog(Dlg):
         rows([f"{ts[11:16]} – {what}" for ts, what in s["meals"]])
         head("Samopoczucie")
         rows([f"{ts[11:16]} – {mood if mood else '–'}/5" + (f" („{note}”)" if note else "") for ts, mood, note in s["checkins"]])
-        head("Płyny")
+        head("Płyny i suple")
         goal = app.cfg["goal_ml"]
-        parts = " · ".join(f"{k} {v} ml" for k, v in s["drinks"].items()) or "(nic nie zapisano)"
-        rows([f"{parts}", f"Razem: {s['total_ml']} ml (cel {goal} ml)"])
+        dc = s["drink_counts"]
+        lines = []
+        for k in list(core.DRINK_KINDS) + [k for k in dc if k not in core.DRINK_KINDS]:
+            if k in dc:
+                n, ml = dc[k]
+                lines.append(f"{k}: {n}×" + (f" ({ml} ml)" if ml else ""))
+        lines.append(f"Razem płyny: {s['total_ml']} ml (cel {goal} ml)")
+        rows(lines if len(lines) > 1 else ["(nic nie zapisano)", lines[0]])
         t.config(state="disabled")
 
 
@@ -524,7 +543,260 @@ class SuggestDialog(Dlg):
         self.close()
 
 
-# --------------------------------------------------------------------------- główny widget
+# --------------------------------------------------------------------------- szklany widget (Canvas)
+
+KEY = "#010203"                       # kolor przezroczysty: tylko rogi okna (zaokrąglenie)
+W_U, BAR_U, BODY_U, R_U = 300, 28, 284, 12   # wymiary logiczne (mnożone przez skalę DPI)
+GLASS_TOP, GLASS_MID, GLASS_BOT = "#2b5866", "#173843", "#0d1f27"
+BAR_TOP, BAR_BOT = "#10252d", "#091419"
+EDGE = "#6a9aa8"
+DRINK_COLORS = {"Woda": "#4cc3ff", "Kawa": "#d89a5a", "Herbata": "#7fd68a", "Suple": "#c39bff"}
+
+
+def _rgb(c: str):
+    return tuple(int(c[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def mix(a: str, b: str, t: float) -> str:
+    ra, rb = _rgb(a), _rgb(b)
+    return "#%02x%02x%02x" % tuple(round(x + (y - x) * t) for x, y in zip(ra, rb))
+
+
+def glass_at(y: int, body: int) -> str:
+    """Kolor szklanej karty w wierszu y (gradient + połysk u góry)."""
+    if body <= 0:
+        return BAR_TOP
+    t = min(1.0, y / max(1, body - 1))
+    c = mix(GLASS_TOP, GLASS_MID, t / 0.45) if t < 0.45 else mix(GLASS_MID, GLASS_BOT, (t - 0.45) / 0.55)
+    return mix(c, "#ffffff", max(0.0, 1 - y / max(1, 0.25 * body)) * 0.09)
+
+
+def make_glass(w: int, h: int, bar: int, r: int) -> tk.PhotoImage:
+    """Gradient szkła (1 px szerokości, rozciągnięty) + pasek na dole + przezroczyste rogi."""
+    body = h - bar
+    cols = []
+    for y in range(h):
+        if y < body:
+            c = glass_at(y, body)
+        else:
+            c = mix(BAR_TOP, BAR_BOT, (y - body) / max(1, bar - 1))
+            if y == body:
+                c = mix(c, "#ffffff", 0.16)  # cienka linia połysku nad paskiem
+        if y == 0:
+            c = mix(c, "#ffffff", 0.30)      # krawędź górna: odblask
+        cols.append(c)
+    col = tk.PhotoImage(width=1, height=h)
+    col.put(" ".join("{%s}" % c for c in cols))
+    img = col.zoom(w, 1)
+    for y in range(r):                       # rogi: kolor KEY = przezroczysty
+        inset = int(math.ceil(r - math.sqrt(max(0.0, r * r - (r - y - 0.5) ** 2))))
+        if inset > 0:
+            for yy in (y, h - 1 - y):
+                img.put(KEY, to=(0, yy, inset, yy + 1))
+                img.put(KEY, to=(w - inset, yy, w, yy + 1))
+    return img
+
+
+def rrect(cv: tk.Canvas, x1, y1, x2, y2, r, **kw):
+    pts = [x1 + r, y1, x2 - r, y1, x2, y1, x2, y1 + r, x2, y2 - r, x2, y2, x2 - r, y2,
+           x1 + r, y2, x1, y2, x1, y2 - r, x1, y1 + r, x1, y1]
+    return cv.create_polygon(pts, smooth=True, **kw)
+
+
+class Txt:
+    """Tekst na Canvas z kolorami: (nawiasy) jasnoniebieskie, „cudzysłowy" żółte; przycina do szerokości."""
+
+    def __init__(self, cv, font, x, y, fg, maxw, right=False, vcenter=False, tags=("ui",)):
+        self.cv, self.font, self.x, self.y, self.fg, self.maxw = cv, font, x, y, fg, maxw
+        self.right, self.vcenter, self.tags = right, vcenter, tags
+        self.items: list[int] = []
+        self.cur = None
+
+    def set(self, s: str, fg: str | None = None):
+        key = (s, fg)
+        if key == self.cur:
+            return
+        self.cur = key
+        for it in self.items:
+            self.cv.delete(it)
+        self.items = []
+        m = self.font.measure
+        segs = []
+        for part in _RICH.split(s):
+            if part:
+                col = PAREN if part.startswith("(") else (QUOTE if part[0] in "„\"" else (fg or self.fg))
+                segs.append([part, col])
+        if sum(m(t) for t, _ in segs) > self.maxw:
+            room = self.maxw - m("…")
+            out = []
+            for t, col in segs:
+                wt = m(t)
+                if wt <= room:
+                    out.append([t, col])
+                    room -= wt
+                    continue
+                n = len(t)
+                while n > 0 and m(t[:n]) > room:
+                    n -= 1
+                out.append([t[:n].rstrip() + "…", col])
+                break
+            segs = out
+        total = sum(m(t) for t, _ in segs)
+        x = self.x - total if self.right else self.x
+        anchor = "w" if self.vcenter else "nw"
+        for t, col in segs:
+            self.items.append(self.cv.create_text(x, self.y, text=t, anchor=anchor, fill=col, font=self.font, tags=self.tags))
+            x += m(t)
+
+
+class GlassWidget:
+    """Widget rysowany na Canvas: szklana karta, kafelki, 4 przyciski płynów, pasek NA DOLE."""
+
+    def __init__(self, app: "RytmApp"):
+        self.app = app
+        self.root = app.root
+        self.k = app.k
+        self.cv = tk.Canvas(self.root, bg=KEY, bd=0, highlightthickness=0)
+        self.cv.pack(fill="both", expand=True)
+        fam = "Segoe UI"
+        self.f = {
+            "n": tkfont.Font(family=fam, size=9),
+            "b": tkfont.Font(family=fam, size=9, weight="bold"),
+            "s": tkfont.Font(family=fam, size=8),
+            "big": tkfont.Font(family=fam, size=18, weight="bold"),
+        }
+        self.imgs: dict[bool, tk.PhotoImage] = {}
+        self.vals: dict[str, object] = {}
+        self.ids: dict[str, int] = {}
+        self.txt: dict[str, Txt] = {}
+        self.compact = False
+        self.btn_fill: dict[str, str] = {}
+        cv = self.cv
+        cv.tag_bind("ui", "<ButtonPress-1>", app._drag_start)
+        cv.tag_bind("ui", "<B1-Motion>", app._drag_move)
+        cv.tag_bind("ui", "<ButtonRelease-1>", app._drag_end)
+        cv.tag_bind("ui", "<Button-3>", app.show_menu_event)
+
+    def u(self, v: float) -> int:
+        return int(round(v * self.k))
+
+    def size_px(self, compact: bool) -> tuple[int, int]:
+        return self.u(W_U), self.u(BAR_U if compact else BAR_U + BODY_U)
+
+    # -- budowa
+    def build(self, compact: bool):
+        cv, u = self.cv, self.u
+        cv.delete("all")
+        self.ids, self.txt, self.compact = {}, {}, compact
+        w, h = self.size_px(compact)
+        bar, r = u(BAR_U), u(R_U)
+        cv.config(width=w, height=h)
+        if compact not in self.imgs:
+            self.imgs[compact] = make_glass(w, h, bar, r)
+        cv.create_image(0, 0, image=self.imgs[compact], anchor="nw", tags=("ui",))
+        rrect(cv, 0, 0, w - 1, h - 1, r, outline=EDGE, fill="", width=1, tags=("ui",))
+        if not compact:
+            self._draw_body(w, h - bar)
+        self._draw_bar(w, h, bar)
+        for name in list(self.vals):
+            self._apply(name)
+
+    def _draw_body(self, w: int, body: int):
+        cv, u, f = self.cv, self.u, self.f
+        base = glass_at(u(40), body)
+        tile_fill, tile_edge = mix(base, "#ffffff", 0.07), mix(base, "#ffffff", 0.18)
+        for x1, x2, key, col, cap in ((12, 146, "pc", LIME, "czas przy PC"), (154, 288, "web", SEA, "w przeglądarce")):
+            rrect(cv, u(x1), u(12), u(x2), u(72), u(10), fill=tile_fill, outline=tile_edge, tags=("ui",))
+            self.ids[key] = cv.create_text(u(x1 + 12), u(15), text="0:00", anchor="nw", fill=col, font=f["big"], tags=("ui",))
+            cv.create_text(u(x1 + 12), u(48), text=cap, anchor="nw", fill=MUTED, font=f["s"], tags=("ui",))
+        self.txt["app"] = Txt(cv, f["b"], u(16), u(82), FG, u(268))
+        self.txt["tab"] = Txt(cv, f["n"], u(16), u(100), FG, u(268))
+        self.txt["meta"] = Txt(cv, f["s"], u(16), u(118), MUTED, u(268))
+        line = mix(glass_at(u(140), body), "#ffffff", 0.13)
+        cv.create_line(u(14), u(138), u(286), u(138), fill=line, tags=("ui",))
+        cv.create_text(u(16), u(146), text="Płyny dziś", anchor="nw", fill=MUTED, font=f["s"], tags=("ui",))
+        self.txt["hydr"] = Txt(cv, f["b"], u(284), u(144), FG, u(170), right=True)
+        rrect(cv, u(14), u(164), u(286), u(170), u(3), fill=mix(glass_at(u(167), body), "#000000", 0.4), outline="", tags=("ui",))
+        gap, n = 6, len(core.DRINK_KINDS)
+        bw = (272 - gap * (n - 1)) / n
+        for i, kind in enumerate(core.DRINK_KINDS):
+            tag = f"btn_{kind}"
+            x1, x2 = 14 + i * (bw + gap), 14 + i * (bw + gap) + bw
+            y1, y2 = 178, 224
+            fill = mix(glass_at(u(200), body), "#ffffff", 0.09)
+            self.btn_fill[kind] = fill
+            rrect(cv, u(x1), u(y1), u(x2), u(y2), u(9), fill=fill, outline=mix(fill, "#ffffff", 0.2), tags=(tag, tag + "_bg"))
+            cx = u((x1 + x2) / 2)
+            cv.create_line(cx - u(bw / 2 - 12), u(y2 - 6), cx + u(bw / 2 - 12), u(y2 - 6), fill=DRINK_COLORS[kind],
+                           width=max(2, u(3)), capstyle="round", tags=(tag,))
+            cv.create_text(cx, u(y1 + 14), text=kind, anchor="center", fill=FG, font=f["b"], tags=(tag,))
+            self.ids["cnt_" + kind] = cv.create_text(cx, u(y1 + 30), text="0", anchor="center", fill=MUTED, font=f["s"], tags=(tag,))
+            cv.tag_bind(tag, "<Button-1>", lambda e, k=kind: self.app.add_drink(k))
+            cv.tag_bind(tag, "<Button-3>", lambda e, k=kind: self.app.drink_menu(e, k))
+            cv.tag_bind(tag, "<Enter>", lambda e, k=kind: cv.itemconfig(f"btn_{k}_bg", fill=mix(self.btn_fill[k], "#ffffff", 0.10)))
+            cv.tag_bind(tag, "<Leave>", lambda e, k=kind: cv.itemconfig(f"btn_{k}_bg", fill=self.btn_fill[k]))
+        cv.create_line(u(14), u(234), u(286), u(234), fill=line, tags=("ui",))
+        self.txt["meal"] = Txt(cv, f["s"], u(16), u(242), MUTED, u(268))
+        self.txt["mood"] = Txt(cv, f["s"], u(16), u(260), MUTED, u(268))
+
+    def _draw_bar(self, w: int, h: int, bar: int):
+        cv, u, f = self.cv, self.u, self.f
+        mid = h - bar // 2
+        x = w - u(12)
+        for text, cmd in (("✕", self.app.quit), ("Menu", self.app.show_menu_btn),
+                          ("Rozwiń" if self.compact else "Zwiń", self.app.toggle_compact)):
+            it = cv.create_text(x, mid, text=text, anchor="e", fill=MUTED, font=f["s"], tags=("ctl",))
+            cv.tag_bind(it, "<Button-1>", lambda e, c=cmd: c())
+            cv.tag_bind(it, "<Enter>", lambda e, i=it: cv.itemconfig(i, fill=LIME))
+            cv.tag_bind(it, "<Leave>", lambda e, i=it: cv.itemconfig(i, fill=MUTED))
+            x -= f["s"].measure(text) + u(14)
+        font = f["s"] if self.compact else f["b"]
+        self.txt["title"] = Txt(cv, font, u(14), mid, LIME, max(u(40), x - u(14)), vcenter=True)
+
+    # -- wartości
+    def set(self, name: str, value):
+        if self.vals.get(name) == value:
+            return
+        self.vals[name] = value
+        self._apply(name)
+
+    def _apply(self, name: str):
+        v = self.vals.get(name)
+        if v is None:
+            return
+        if name in ("pc", "web"):
+            it = self.ids.get(name)
+            if it:
+                self.cv.itemconfig(it, text=v)
+        elif name in ("app", "tab", "meta", "meal", "mood", "title"):
+            t = self.txt.get(name)
+            if t:
+                t.set(v)
+        elif name == "hydr" and "hydr" in self.txt:
+            counts, total, goal = v
+            u, cv = self.u, self.cv
+            for kind in core.DRINK_KINDS:
+                n, ml = counts.get(kind, (0, 0))
+                text = (f"×{n}" if kind == "Suple" else f"{ml} ml") if n else "0"
+                cv.itemconfig(self.ids["cnt_" + kind], text=text, fill=FG if n else MUTED)
+            old = self.ids.pop("fillbar", None)
+            if old:
+                cv.delete(old)
+            wpx = int(u(272) * min(1.0, total / max(1, goal)))
+            if wpx > 0:
+                wpx = max(wpx, u(6))
+                bar = rrect(cv, u(14), u(164), u(14) + wpx, u(170), u(3), fill=LIME if total >= goal else SEA, outline="", tags=("ui",))
+                self.ids["fillbar"] = bar
+            self.txt["hydr"].set(f"{total} / {goal} ml")
+
+    def flash(self, kind: str):
+        if self.compact or kind not in self.btn_fill:
+            return
+        self.cv.itemconfig(f"btn_{kind}_bg", fill=mix(self.btn_fill[kind], DRINK_COLORS[kind], 0.6))
+        self.root.after(170, lambda: self.cv.itemconfig(f"btn_{kind}_bg", fill=self.btn_fill[kind]))
+
+
+# --------------------------------------------------------------------------- aplikacja
 
 class RytmApp:
     def __init__(self, smoke: bool = False):
@@ -535,7 +807,7 @@ class RytmApp:
         self.sleep_snooze_until: datetime | None = None
         self.sleep_done: str | None = None
         self.last_idle = 0.0
-        self._cache: dict[str, str] = {}
+        self.total_ml = 0
         self.store = core.Store(core.data_dir() / "rytmdnia.db")
         self.probe = core.make_probe()
         now = datetime.now()
@@ -560,15 +832,17 @@ class RytmApp:
             core.log.exception("ikona")
         self.k = max(1.0, self.root.winfo_fpixels("1i") / 96.0)
         self._style()
-        self.var_kind = tk.StringVar(value=self.store.get("kind") if self.store.get("kind") in core.DRINK_KINDS else "Woda")
-        self.var_kind.trace_add("write", lambda *a: self.store.set("kind", self.var_kind.get()))
-        self.var_title = tk.StringVar(value=APP_NAME)
-        self.shown_day = self.tracker.day
-        self._build_main()
+        self.root.overrideredirect(True)
+        self.root.configure(bg=KEY)
+        try:  # Windows: rogi w kolorze KEY są przezroczyste (zaokrąglona karta)
+            self.root.attributes("-transparentcolor", KEY)
+        except tk.TclError:
+            pass
+        self.gw = GlassWidget(self)
+        self.apply_compact(initial=True)
         self.apply_settings()
         self.refresh_hydration()
         self.refresh_last()
-        self._place_window()
         self.root.after(400, self.tick)
         if smoke:
             self.root.after(200, self.run_smoke)
@@ -583,9 +857,15 @@ class RytmApp:
             "idle_limit": max(60, st.get_int("idle_min") * 60),
         }
 
+    def set_alpha(self, pct: int):
+        try:
+            self.root.attributes("-alpha", max(0.4, min(1.0, pct / 100)))
+        except tk.TclError:
+            pass
+
     def apply_settings(self):
         self.root.attributes("-topmost", bool(self.store.get_int("topmost")))
-        self.btn_drink.config(text=f"Dodaj szklankę ({self.cfg['glass_ml']} ml)")
+        self.set_alpha(self.store.get_int("alpha") or 92)
         self.refresh_hydration()
         if self.cfg["interval_min"] <= 0:
             self.set_next_prompt(None)
@@ -610,88 +890,7 @@ class RytmApp:
         r.option_add("*TCombobox*Listbox.foreground", FG)
         r.option_add("*TCombobox*Listbox.selectBackground", SEA_D)
 
-    # -- budowa okna
-    def _link(self, parent, text, cmd):
-        lb = tk.Label(parent, text=text, bg=BAR, fg=MUTED, font=FONT_S, cursor="hand2", padx=6)
-        lb.bind("<Button-1>", lambda e: cmd())
-        lb.bind("<Enter>", lambda e: lb.config(fg=LIME))
-        lb.bind("<Leave>", lambda e: lb.config(fg=MUTED))
-        return lb
-
-    def _build_main(self):
-        r = self.root
-        r.overrideredirect(True)
-        r.configure(bg=BORDER)
-        outer = tk.Frame(r, bg=BG)
-        outer.pack(fill="both", expand=True, padx=1, pady=1)
-        self.bar = tk.Frame(outer, bg=BAR)
-        self.bar.pack(fill="x")
-        self.title_lbl = tk.Label(self.bar, textvariable=self.var_title, bg=BAR, fg=LIME, font=FONT_B, anchor="w", padx=8, pady=3)
-        self.title_lbl.pack(side="left", fill="x", expand=True)
-        self._link(self.bar, "✕", self.quit).pack(side="right")
-        self._link(self.bar, "Menu", self.show_menu_btn).pack(side="right")
-        self.lnk_compact = self._link(self.bar, "Zwiń", self.toggle_compact)
-        self.lnk_compact.pack(side="right")
-        for w in (self.bar, self.title_lbl):
-            w.bind("<ButtonPress-1>", self._drag_start)
-            w.bind("<B1-Motion>", self._drag_move)
-            w.bind("<ButtonRelease-1>", self._drag_end)
-
-        self.body = tk.Frame(outer, bg=BG, padx=10, pady=8)
-        b = self.body
-        stats = tk.Frame(b, bg=BG)
-        stats.pack(fill="x")
-        for i, (cap, color, attr) in enumerate((("czas przy PC", LIME, "lbl_pc"), ("w przeglądarce", SEA, "lbl_web"))):
-            f = tk.Frame(stats, bg=BG)
-            f.pack(side="left", expand=True, fill="x")
-            lb = tk.Label(f, text="0:00", bg=BG, fg=color, font=FONT_BIG, anchor="w")
-            lb.pack(anchor="w")
-            setattr(self, attr, lb)
-            mk_label(f, cap, MUTED, FONT_S, anchor="w").pack(anchor="w")
-        self.lbl_app = mk_label(b, "—", FG, FONT_B, anchor="w")
-        self.lbl_app.pack(fill="x", pady=(8, 0))
-        self.lbl_tab = RichLine(b, width=40)
-        self.lbl_tab.pack(fill="x")
-        self.lbl_meta = RichLine(b, width=40, fg=MUTED)
-        self.lbl_meta.pack(fill="x")
-        tk.Frame(b, bg=BORDER, height=1).pack(fill="x", pady=8)
-
-        kf = tk.Frame(b, bg=BG)
-        kf.pack(fill="x")
-        mk_label(kf, "Płyny:", MUTED, FONT_S).pack(side="left", padx=(0, 4))
-        for kind in core.DRINK_KINDS:
-            tk.Radiobutton(kf, text=kind, variable=self.var_kind, value=kind, indicatoron=0, bg=PANEL2, fg=FG,
-                           selectcolor=SEA_D, activebackground=PANEL, activeforeground=FG, relief="flat", bd=0,
-                           font=FONT_S, padx=7, pady=2, cursor="hand2").pack(side="left", padx=2)
-        self.btn_drink = mk_button(b, "Dodaj szklankę", self.add_drink, accent=True)
-        self.btn_drink.pack(fill="x", pady=(6, 4))
-        self.btn_drink.bind("<Button-3>", self.drink_menu)
-        self.bar_canvas = tk.Canvas(b, width=int(250 * self.k), height=int(6 * self.k), bg=PANEL, bd=0, highlightthickness=0)
-        self.bar_canvas.pack(fill="x")
-        self.lbl_ml = RichLine(b, width=40, fg=FG, lines=2)
-        self.lbl_ml.pack(fill="x", pady=(3, 0))
-        tk.Frame(b, bg=BORDER, height=1).pack(fill="x", pady=8)
-        self.lbl_meal = RichLine(b, width=40, fg=MUTED, lines=2)
-        self.lbl_meal.pack(fill="x")
-        self.lbl_mood = RichLine(b, width=40, fg=MUTED)
-        self.lbl_mood.pack(fill="x")
-        self.body.pack(fill="x")
-        r.bind("<Button-3>", self.show_menu_event)
-        self.apply_compact()
-
-    def _place_window(self):
-        r = self.root
-        r.update_idletasks()
-        w, h = r.winfo_reqwidth(), r.winfo_reqheight()
-        sw, sh = r.winfo_screenwidth(), r.winfo_screenheight()
-        try:
-            x, y = int(self.store.get("x")), int(self.store.get("y"))
-        except ValueError:
-            x, y = sw - w - 24, sh - h - 80
-        x = min(max(0, x), max(0, sw - 60))
-        y = min(max(0, y), max(0, sh - 40))
-        r.geometry(f"+{x}+{y}")
-
+    # -- okno: przeciąganie, zwijanie DO DOŁU (pasek jest na dole, dolna krawędź stoi w miejscu)
     def _drag_start(self, e):
         self._dx, self._dy = e.x_root - self.root.winfo_x(), e.y_root - self.root.winfo_y()
 
@@ -702,23 +901,29 @@ class RytmApp:
         self.store.set("x", self.root.winfo_x())
         self.store.set("y", self.root.winfo_y())
 
-    # -- tryb zwinięty
     def toggle_compact(self):
         self.store.set("compact", 0 if self.store.get_int("compact") else 1)
         self.apply_compact()
 
-    def apply_compact(self):
-        if self.store.get_int("compact"):
-            self.body.pack_forget()
-            self.lnk_compact.config(text="Rozwiń")
+    def apply_compact(self, initial: bool = False):
+        r = self.root
+        compact = bool(self.store.get_int("compact"))
+        w, h = self.gw.size_px(compact)
+        sw, sh = r.winfo_screenwidth(), r.winfo_screenheight()
+        if initial:
+            try:
+                x, y = int(self.store.get("x")), int(self.store.get("y"))
+            except ValueError:
+                x, y = sw - w - 24, sh - h - 80
         else:
-            self.body.pack(fill="x")
-            self.var_title.set(APP_NAME)
-            self.lnk_compact.config(text="Zwiń")
-        self._cache.clear()
-        self.root.update_idletasks()
-        if self.root.winfo_viewable():
-            self._place_window()
+            x, y = r.winfo_x(), r.winfo_y() + r.winfo_height() - h   # dolna krawędź zostaje
+        x = min(max(0, x), max(0, sw - 60))
+        y = min(max(0, y), max(0, sh - 40))
+        self.gw.build(compact)
+        r.geometry(f"{w}x{h}+{x}+{y}")
+        if not initial:
+            self.store.set("x", x)
+            self.store.set("y", y)
 
     # -- menu
     def _menu(self) -> tk.Menu:
@@ -749,20 +954,21 @@ class RytmApp:
             menu.grab_release()
 
     def show_menu_btn(self):
-        self._popup(self._menu(), self.root.winfo_rootx() + self.root.winfo_width() - 150, self.root.winfo_rooty() + 24)
+        r = self.root
+        self._popup(self._menu(), r.winfo_rootx() + r.winfo_width() - 190, r.winfo_rooty() + r.winfo_height() - 250)
 
     def show_menu_event(self, e):
         self._popup(self._menu(), e.x_root, e.y_root)
 
-    def drink_menu(self, e):
+    def drink_menu(self, e, kind: str):
         m = tk.Menu(self.root, tearoff=0, bg=PANEL, fg=FG, activebackground=SEA, activeforeground=BG, bd=0, font=FONT)
-        for ml in (150, 250, 500):
-            m.add_command(label=f"Dodaj {ml} ml ({self.var_kind.get()})", command=lambda v=ml: self.add_drink(v))
-        m.add_command(label="Dodaj własną ilość…", command=lambda: self.open_dialog("askml", AskMl))
-        m.add_separator()
-        m.add_command(label="Cofnij ostatni wpis płynów", command=self.undo_drink)
+        if kind != "Suple":
+            for ml in (150, 500):
+                m.add_command(label=f"Dodaj {ml} ml ({kind})", command=lambda v=ml: self.add_drink(kind, v))
+            m.add_command(label="Dodaj własną ilość…", command=lambda: self.open_dialog("askml", lambda app: AskMl(app, kind)))
+            m.add_separator()
+        m.add_command(label=f"Cofnij ostatni wpis ({kind})", command=lambda: self.undo_drink(kind))
         self._popup(m, e.x_root, e.y_root)
-        return "break"
 
     def open_dialog(self, key, cls):
         d = self.dialogs.get(key)
@@ -774,39 +980,32 @@ class RytmApp:
                 self.dialogs.pop(key, None)
         return cls(self)
 
-    # -- płyny
-    def add_drink(self, ml: int | None = None):
-        ml = int(ml or self.cfg["glass_ml"])
-        self.store.add_drink(datetime.now(), self.var_kind.get(), ml)
+    # -- płyny i suple: jedno kliknięcie = jeden wpis
+    def add_drink(self, kind: str, ml: int | None = None):
+        if ml is None:
+            ml = 0 if kind == "Suple" else self.cfg["glass_ml"]
+        self.store.add_drink(datetime.now(), kind, int(ml))
+        self.gw.flash(kind)
         self.refresh_hydration()
 
-    def undo_drink(self):
-        self.store.undo_last_drink(self.tracker.day)
+    def undo_drink(self, kind: str | None = None):
+        self.store.undo_last_drink(self.tracker.day, kind)
         self.refresh_hydration()
 
     def refresh_hydration(self):
-        totals = self.store.drink_totals(self.tracker.day)
-        total = sum(totals.values())
-        goal = max(1, self.cfg["goal_ml"])
-        self.total_ml = total
-        c = self.bar_canvas
-        c.delete("all")
-        w = max(1, c.winfo_width() if c.winfo_width() > 1 else int(250 * self.k))
-        h = int(6 * self.k)
-        c.create_rectangle(0, 0, int(w * min(1.0, total / goal)), h, fill=SEA if total < goal else LIME, width=0)
-        parts = " · ".join(f"{k} {v}" for k, v in totals.items() if v) or "(jeszcze nic)"
-        self.lbl_ml.set(f"{total} / {goal} ml  ({parts})")
-        self._cache.pop("title", None)
+        counts = self.store.drink_counts(self.tracker.day)
+        self.total_ml = sum(ml for _, ml in counts.values())
+        self.gw.set("hydr", (counts, self.total_ml, self.cfg["goal_ml"]))
 
     def refresh_last(self):
         now = datetime.now()
         lm = self.store.last_meal()
         if lm:
-            self.lbl_meal.set(f"Posiłek: {lm[0][11:16]} „{ell(lm[1], 22)}” ({core.ago(now, lm[0])})")
+            self.gw.set("meal", f"Posiłek: {lm[0][11:16]} ({core.ago(now, lm[0])}) „{lm[1]}”")
         else:
-            self.lbl_meal.set("Posiłek: (brak wpisów)")
+            self.gw.set("meal", "Posiłek: (brak wpisów)")
         lc = self.store.last_checkin()
-        self.lbl_mood.set(f"Samopoczucie: {lc[1]}/5 ({lc[0][11:16]})" if lc else "Samopoczucie: (brak wpisów)")
+        self.gw.set("mood", f"Samopoczucie: {lc[1]}/5 ({lc[0][11:16]})" if lc else "Samopoczucie: (brak wpisów)")
 
     # -- pętla
     def tick(self):
@@ -822,29 +1021,25 @@ class RytmApp:
         now = datetime.now()
         idle = self.probe.idle_seconds()
         self.last_idle = idle
+        day = self.tracker.day
         self.tracker.tick(now, time.monotonic(), self.probe.foreground(), idle, self.cfg["idle_limit"])
-        if self.tracker.day != self.shown_day:
-            self.shown_day = self.tracker.day
+        if self.tracker.day != day:
             self.refresh_hydration()
+            self.refresh_last()
         self.update_stats()
         if not self.smoke:
             self.check_prompts(now, idle)
 
-    def _set(self, key, widget, text, **kw):
-        if self._cache.get(key) != text:
-            self._cache[key] = text
-            widget.config(text=text, **kw)
-
     def update_stats(self):
         tr = self.tracker
+        gw = self.gw
         pc, web = core.fmt_hm(tr.pc), core.fmt_hm(tr.web)
-        if self.store.get_int("compact"):
-            v = f"PC {pc} · Web {web} · {self.total_ml} ml"
-            if self.var_title.get() != v:
-                self.var_title.set(v)
+        if gw.compact:
+            gw.set("title", f"PC {pc} · Web {web} · {self.total_ml} ml")
             return
-        self._set("pc", self.lbl_pc, pc)
-        self._set("web", self.lbl_web, web)
+        gw.set("title", APP_NAME)
+        gw.set("pc", pc)
+        gw.set("web", web)
         act = tr.current
         if act is None:
             app, title, meta = "—", "(brak aktywnego okna)", ""
@@ -853,11 +1048,11 @@ class RytmApp:
             meta = f"(przerwa nie liczy się; ostatnio: {act.app})"
         else:
             app = f"{act.app} · aktywna karta" if act.is_browser else act.app
-            title = ell(act.title, 38)
+            title = act.title
             meta = f"(dziś tutaj: {core.fmt_dur(tr.current_seconds())})"
-        self._set("app", self.lbl_app, app)
-        self.lbl_tab.set(title)
-        self.lbl_meta.set(meta)
+        gw.set("app", app)
+        gw.set("tab", title)
+        gw.set("meta", meta)
 
     def check_prompts(self, now: datetime, idle: float):
         if self.prompt is not None or idle >= 60:
@@ -935,21 +1130,35 @@ class RytmApp:
             print("sonda:", type(real).__name__, "okno:", real.foreground(), "bezczynność:", round(real.idle_seconds(), 1))
             self.probe = real
             self.tick_once()
-            self.add_drink(300)
-            self.add_drink(150)
-            self.var_kind.set("Kawa")
-            self.add_drink()
-            assert self.total_ml == 300 + 150 + self.cfg["glass_ml"], self.total_ml
-            self.undo_drink()
+            # płyny: jedno kliknięcie = jeden wpis
+            self.add_drink("Woda")
+            self.add_drink("Kawa", 150)
+            self.add_drink("Herbata")
+            self.add_drink("Suple")
+            self.add_drink("Suple")
+            g = self.cfg["glass_ml"]
+            assert self.total_ml == g + 150 + g, self.total_ml
+            counts = self.store.drink_counts(self.tracker.day)
+            assert counts["Suple"] == (2, 0) and counts["Woda"][0] == 1, counts
+            self.undo_drink("Suple")
+            assert self.store.drink_counts(self.tracker.day)["Suple"] == (1, 0)
             self.store.add_meal(datetime.now(), "Jajka")
             self.store.add_checkin(datetime.now(), 4, "ok")
             self.refresh_last()
+            # zwijanie DO DOŁU: dolna krawędź stoi w miejscu
+            self.root.update()
+            bottom = self.root.winfo_y() + self.root.winfo_height()
+            h_full = self.root.winfo_height()
             self.toggle_compact()
             self.root.update()
+            assert self.gw.compact and self.root.winfo_height() < h_full, "zwijanie"
+            assert abs(self.root.winfo_y() + self.root.winfo_height() - bottom) <= 2, "dolna krawędź ruszyła"
+            self.update_stats()
             self.toggle_compact()
             self.root.update()
+            assert not self.gw.compact and abs(self.root.winfo_y() + self.root.winfo_height() - bottom) <= 2
             for key, cls in (("summary", SummaryDialog), ("settings", SettingsDialog), ("about", AboutDialog),
-                             ("suggest", SuggestDialog), ("askml", AskMl)):
+                             ("suggest", SuggestDialog), ("askml", lambda a: AskMl(a, "Woda"))):
                 d = self.open_dialog(key, cls)
                 self.root.update()
                 d.close()
