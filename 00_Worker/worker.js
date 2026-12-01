@@ -365,8 +365,11 @@ export default {
     const url = new URL(request.url);
     { const pre = url.pathname.match(/^\/\d\d(\/api\/.*)$/); if (pre) url.pathname = pre[1]; } // aplikacja otwarta pod /NN/ woła api/… względnie
     if (url.pathname.startsWith('/api/')) {
+      if (url.pathname.startsWith('/api/lsa/')) { // 08 LegalSite Audit: dane klientów i skaner → tylko z zweryfikowanym tokenem Access (strict, fail-closed)
+        if (!(await accessOk(request, env, true))) return J({ code: 'forbidden' }, 403);
+        return lsaHandle(request, env, ctx, url);
+      }
       if (!(await accessOk(request, env))) return J({ code: 'forbidden' }, 403);
-      if (url.pathname.startsWith('/api/lsa/')) return lsaHandle(request, env, ctx, url); // 08 LegalSite Audit
       if (['/api/transcript', '/api/ask', '/api/n/claude', '/api/n/stt'].includes(url.pathname) && !(await rl(request, env, 'ai', 120))) return J({ code: 'rate' }, 429);
       if (url.pathname === '/api/transcript') {
         const id = url.searchParams.get('id') || '';
