@@ -1,4 +1,4 @@
-# Creative Studio Social · v0.38
+# Creative Studio Social · v0.39
 
 Studio treści na social media w przeglądarce: marka → grafiki (karuzele) → wideo (rolki 9:16) → audio → publikacja na Instagram, YouTube Shorts, TikTok i Facebook Reels.
 Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projects.michus.workers.dev/06/
@@ -44,6 +44,14 @@ Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projec
 
 1. Analiza w przeglądarce (canvas, bez kluczy): poświaty (kolor i pozycja), pasek postępu, stopka, bloki tekstu, zdjęcie, akcenty → „DNA” układu, które steruje wszystkimi szablonami.
 2. Wzorzec domyślny: karuzela „Po kontuzji” (v4). Własny materiał (obrazy lub wideo rolki) nadpisuje DNA w projekcie; rodzaje slajdów są rozpoznawane zgrubnie.
+
+## Zmiany v0.39 (zakładka „Generowanie”: po akceptacji tekstu jedno kliknięcie → rolka do obejrzenia i zatwierdzenia)
+
+1. Nowa zakładka „Generowanie” (`src/gen.js`) między „Pomysły” a „Grafiki”: wybierasz pomysł z zatwierdzonym tekstem (hook, karty z czasami), klikasz „🎬 Generuj rolkę”, oglądasz podgląd w odtwarzaczu (suwak, start/pauza) i zatwierdzasz („✔ Zatwierdź i przejdź do Publikacji”) albo „✎ Dopracuj w Wideo”.
+2. Zakładka nie ma własnego silnika scen: używa tej samej ścieżki co „Zrób rolkę” (`Flow.approve` → `Ideas.cardsToScenes` → `Video.fromPlan`), czyli ilustracji z v0.38 (pierścień z licznikiem, tłum, siatka ikon, bateria, żarówka, samolocik). Zastępuje poprzednią rolkę z tego pomysłu (z pytaniem), więc „Generuj ponownie” po poprawce tekstu działa tak samo.
+3. Poprawka błędu z v0.38: okładka rolki bez liczby w pierwszej karcie dostawała numer sceny jako „wielką liczbę” (na ekranie pojawiało się wymyślone „0” nad hasłem). `Video.fromPlan` przekazuje teraz `num` okładce tylko wtedy, gdy karta naprawdę zaczyna się od liczby.
+4. Test w Chrome headless na R007 (28 s, 6 scen) i R005 (44 s, 8 scen): rolka buduje się bez otwierania zakładki Wideo, liczby na scenach zgodne z kartami (1-2%, 7,5%, 30), eksport MP4 540×960 28 s bez błędów. Podgląd w „Generowaniu” jest bez dźwięku: głos nagrywasz w Audio, zakończenie i podkład dokłada „⚡ Złóż domyślnie” w Wideo.
+5. Nieprzetestowane na żywo: strona wdrożona i przeglądarka użytkownika (test w Chrome headless na lokalnym serwerze).
 
 ## Zmiany v0.38 (ilustracje w rolce, opis rolki z polem „Obowiązkowo”)
 
