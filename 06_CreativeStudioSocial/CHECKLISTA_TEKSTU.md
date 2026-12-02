@@ -1,6 +1,6 @@
 # Checklista tekstu rolki (przed pokazaniem Michałowi)
 
-Bez przejścia wszystkich punktów (A-G, 23) tekst nie wychodzi. Każde „nie” = poprawka, nie tłumaczenie.
+Bez przejścia wszystkich punktów (A-G, 24) tekst nie wychodzi. Każde „nie” = poprawka, nie tłumaczenie.
 
 ## A. Zrozumiałość
 1. Czy każde zdanie zrozumie osoba, która nie zna psychologii? Czy dałoby się je powiedzieć koledze na głos?
@@ -39,6 +39,7 @@ To jest kilka linijek, więc każde słowo ma pokrycie. Bez przejścia G tekst n
 21. Liczba w tekście = ta sama liczba w danych (nie z numeru DOI, PMID ani roku). Dotyczy też „10 lat”, „2 razy”, „trzy badania”, „połowa”. Nic nie jest pomijane z założenia, że „małe liczby nic nie znaczą”.
 22. Źródła w opisie: co najmniej 3 prace, skrótem po przecinku („Autor Rok (DOI/PMID)”), tylko te, które naprawdę sprawdziliśmy. Jedna meta-analiza liczy się za jedno źródło, choć zawiera dziesiątki badań. Źródło dopisuje kod, nie model.
 23. Ostrzeżenia dla autora mówią, które zdanie, co z nim zrobić i którym przyciskiem. Nigdy surowa prośba modelu („sprawdź liczbę badań”). Pomysły na ujęcia do nagrania to osobna lista, nie ostrzeżenie.
+24. Żadne dwie linie nie mówią tego samego (druga linia nie powtarza hooka innymi słowami). Karty to etykiety do 3 słów albo konkretne zdanie, nie powtórka lektora.
 
 ## Wbudowane w aplikację (v0.34)
 - Punkty 19 i 21: `Writer.numCheck` (liczby ze zbioru faktów i abstraktów, bez DOI/PMID, bez wyjątków) oraz `Writer.verify` (AI wskazuje numery fragmentów, kod podstawia dosłowny tekst, drugie, niezależne wywołanie ocenia, czy zdanie z nich wynika). `Writer.audit` przepisuje zdania bez dowodu z faktów i usuwa te, których nie da się uratować; błędy liczb usuwa zawsze.
@@ -71,3 +72,9 @@ To jest kilka linijek, więc każde słowo ma pokrycie. Bez przejścia G tekst n
 8. „Kosztuje cię 10 lat życia”: wymyślone przez model (Llama), nie ma tego w repozytorium ani w żadnym abstrakcie. Przeszło, bo: (a) stara kontrola liczb pomijała liczby przed „lat” i liczby poniżej 10; (b) pula liczb powstawała z całego JSON-a, więc „10” wzięło się z numeru DOI „10.1177/…”; (c) ocena hooka dawała punkty za cyfry i słowa o stawce (hook miał 100/100), a prompt tego żądał. Naprawa: punkty 19-21 i kod z v0.34.
 9. Ostrzeżenia „AI prosi o sprawdzenie: nagrać scenę z trenerem” to były surowe notatki modelu, nie ostrzeżenia dla autora. Naprawa: punkt 23.
 10. W opisie stało jedno źródło, choć tekst powoływał się na dziesiątki badań. Naprawa: punkt 22.
+
+## Dziennik błędów v0.34 (2 grudnia, wieczór)
+11. Druga linia powtarzała hook innymi słowami („43 badania sprawdziły, co cię wypala” i „43 badania sprawdziły, co powoduje wypalenie u 9838 osób”). Naprawa: punkt 24 i `Writer.dupOf`.
+12. Cztery prawie identyczne ostrzeżenia („Zdanie bez pewnego dowodu…”) zamiast jednego z krokami. Naprawa: punkt 23.
+13. Linia „To pozwala uniknąć wypalenia i żyć pełniej” (skutek spoza źródeł) i linia z „perfekcjonizm to nie tylko wysokie wymagania” nie miały pokrycia w badaniach. Zasada: skutku i rady nie dopisujemy; rada autora badania jest oznaczona jako jego rada.
+14. W faktach tematu było „oceny innych”, czego nie potwierdził komunikat autorów („strach przed błędem i wątpliwości co do własnych wyników”). Zastąpione sformułowaniem ze sprawdzonego źródła.

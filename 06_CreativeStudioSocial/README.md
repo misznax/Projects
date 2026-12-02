@@ -1,4 +1,4 @@
-# Creative Studio Social · v0.34
+# Creative Studio Social · v0.35
 
 Studio treści na social media w przeglądarce: marka → grafiki (karuzele) → wideo (rolki 9:16) → audio → publikacja na Instagram, YouTube Shorts, TikTok i Facebook Reels.
 Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projects.michus.workers.dev/06/
@@ -44,6 +44,14 @@ Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projec
 
 1. Analiza w przeglądarce (canvas, bez kluczy): poświaty (kolor i pozycja), pasek postępu, stopka, bloki tekstu, zdjęcie, akcenty → „DNA” układu, które steruje wszystkimi szablonami.
 2. Wzorzec domyślny: karuzela „Po kontuzji” (v4). Własny materiał (obrazy lub wideo rolki) nadpisuje DNA w projekcie; rodzaje slajdów są rozpoznawane zgrubnie.
+
+## Zmiany v0.35 (porządek po v0.34)
+
+1. Powtórki: gdy druga linia lektora mówiła to samo co hook (np. „43 badania sprawdziły, co cię wypala” i „43 badania sprawdziły, co powoduje wypalenie u 9838 osób”), zostaje pierwsza (`Writer.dupOf`, ten sam rdzeń słów ≥75%, min. 3 wspólne). Zapis w „Poprawione automatycznie”.
+2. Karty-etykiety do 3 słów („WYPALA 43”) nie są oceniane przez recenzenta AI jak zdania: kod sprawdza tylko liczby. Wcześniej recenzent (Llama) oznaczał je jako „bez dowodu”.
+3. Jedno ostrzeżenie zamiast czterech: gdy recenzent nie potwierdził większości zdań, aplikacja nie wypisuje każdego z osobna, tylko pokazuje JEDEN komunikat z krokami (szukaj badań, zaznacz prace, „✓ Sprawdź zdania”, oceń sam w panelu „Dowody”). To samo po kliknięciu „✓ Sprawdź zdania w badaniach”. Zdania z liczbą spoza danych nadal są usuwane zawsze (kod, nie AI).
+4. Dane tematu R005 (`EVID.T07`) i tekst w `public/ideas.json` sprawdzone ponownie 2026-12-02 w abstrakcie (PubMed 26231736), komunikacie prasowym SPSP (EurekAlert 877990) i abstraktach dwóch prac o sportowcach (Madigan i in. 2015, Olsson i in. 2022). Z faktów usunięto sformułowanie „oceny innych”, którego nie potwierdziły te źródła („strach przed błędem i wątpliwości co do własnych wyników”). Opis ma 4 źródła skrótem po przecinku. Status R005: „tekst do akceptacji”.
+5. Nieprzetestowane na żywo (Llama jako recenzent nadal bywa zbyt surowa albo zbyt łagodna); tekst gotowy z agenta jest pewniejszy niż „✨ Przepisz tekst z AI”.
 
 ## Zmiany v0.34 (dowód każdego zdania)
 

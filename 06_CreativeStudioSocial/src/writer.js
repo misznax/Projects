@@ -32,10 +32,10 @@ const Writer = {
   // Dowody już zebrane w pracy nad kontem (dokument „IG partia 2 i decyzje 20.11.2026”, sekcje C i D; temat R005 sprawdzony 2026-12-01 na abstraktach).
   // Poziomy: M mocny, U umiarkowany, O ograniczony lub sporny, H ekstrapolacja. Pełnych tekstów nie wczytano: w opisie zaznacz „na podstawie abstraktu”.
   EVID: {
-    T07: { src: 'Hill i Curran 2016, Personality and Social Psychology Review 20(3), DOI 10.1177/1088868315596286; komunikat prasowy Society for Personality and Social Psychology 2015', level: 'U',
-      note: 'Zależności z pracy, sportu i edukacji, nie dowód przyczyny. Sprawdzono abstrakt i komunikat prasowy autorów, nie pełny tekst. Wyjaśnienie i rada pochodzą od autora badania, nie z liczb.',
-      // fakty po ludzku (v0.32): wcześniej były żargonem („związki małe ujemne”), a model je powielał
-      facts: ['Perfekcjonizm ma dwie twarze. Pierwsza: wysokie wymagania wobec siebie, dążenie do doskonałości. Druga: ciągły strach przed błędem i tym, co pomyślą inni', 'Naukowcy zebrali razem 43 badania z pracy, sportu i szkoły, łącznie 9838 osób, i porównali, kto częściej się wypala (Hill i Curran 2016)', 'Kto wymagał od siebie dużo, nie wypalał się częściej niż inni, a czasem nawet odrobinę rzadziej', 'Kto bardzo bał się błędu i oceny innych, wypalał się wyraźnie częściej', 'Wyjaśnienie autora badania: ten stres kończy się wypaleniem, gdy człowiekowi przestaje zależeć', 'Rada autora badania (to nie wynik liczb): stawiać realne cele i wybaczać sobie potknięcia', 'To zależności, nie dowód przyczyny'] },
+    T07: { src: 'Hill i Curran 2016 (DOI 10.1177/1088868315596286, PMID 26231736), Madigan i in. 2015 (DOI 10.1123/jsep.2014-0266), Olsson i in. 2022 (J Clin Sport Psychol), komunikat SPSP 2015 (wyjaśnienie i rada autora)', level: 'U',
+      note: 'Zależności z pracy, sportu i edukacji, nie dowód przyczyny. Sprawdzono abstrakty i komunikat prasowy autorów, nie pełne teksty. Wyjaśnienie i rada pochodzą od autora badania, nie z liczb. W niektórych analizach wyniki różniły się zależnie od dziedziny (praca, sport, szkoła).',
+      // fakty po ludzku, każdy sprawdzony 2026-12-02 w abstrakcie (PubMed 26231736, kar.kent.ac.uk/48051, Olsson i in.) albo w komunikacie prasowym SPSP (EurekAlert 877990)
+      facts: ['Perfekcjonizm ma dwie twarze. Pierwsza: wysokie wymagania wobec siebie. Druga: strach przed błędem i wątpliwości co do własnych wyników', 'Naukowcy zebrali razem 43 badania z pracy, sportu i szkoły, łącznie 9838 osób, i porównali, kto częściej się wypala (Hill i Curran 2016)', 'Kto wymagał od siebie dużo, wypalał się tak samo często jak inni albo odrobinę rzadziej', 'Kto bał się błędu i wątpił w swoje wyniki, wypalał się wyraźnie częściej', 'Wyjaśnienie autora badania: taki stres kończy się wypaleniem, czyli momentem, gdy człowiekowi przestaje zależeć', 'Rada autora badania (to nie wynik liczb): stawiać realne cele, traktować porażkę jak lekcję i wybaczać sobie potknięcia', 'W trzymiesięcznej obserwacji młodych sportowców strach przed błędem zapowiadał wzrost wypalenia, a wysokie wymagania jego spadek (Madigan i in. 2015)', 'U 256 dorosłych sportowców wypalenie szło w parze ze strachem przed błędem, a przy wysokich wymaganiach było rzadsze albo bez związku; pośredniczył w tym odczuwany stres (Olsson i in. 2022)', 'To zależności, nie dowód przyczyny. W niektórych analizach wyniki różniły się zależnie od dziedziny (praca, sport, szkoła)'] },
     T18: { src: 'Soderstrom i Bjork 2015, PMID 25910388', level: 'U', note: 'Przeniesienie na siłownię to ekstrapolacja [H].', facts: ['Dobry wynik w trakcie treningu to nie to samo co nauka: wydajność w trakcie ćwiczenia może nie oznaczać trwałego uczenia się'] },
     T19: { src: 'Czyż 2024, PMID 39205981 (SMD 0,55); Ammar 2024, DOI 10.1007/s10648-024-09892-z (brak istotnej różnicy)', level: 'O', note: 'Temat sporny: pokaż jako spór.', facts: ['Mieszana kolejność ćwiczeń zamiast serii tego samego: jedna metaanaliza SMD 0,55, druga bez istotnej różnicy'] },
     T20: { src: 'Beilock i Carr 2001, badanie 54 początkujących golfistów', level: 'U', note: 'Badanie laboratoryjne.', facts: ['Pod presją psuje wykonanie myślenie o samym ruchu (u początkujących golfistów)'] },
@@ -141,6 +141,10 @@ const Writer = {
     return [...new Set(out)];
   },
   nrm(s) { return String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); },
+  dupOf(a, b) { // czy dwie linie mówią to samo (te same rdzenie słów): chroni przed powtórką hooka w kolejnej linii
+    const tk = (x) => this.nrm(x).split(' ').filter((w) => w.length >= 2).map((w) => w.slice(0, 5)), A = new Set(tk(a)), B = new Set(tk(b)); if (!A.size || !B.size) return false;
+    let n = 0; A.forEach((w) => { if (B.has(w)) n++; }); return n >= 3 && n / Math.min(A.size, B.size) >= 0.75;
+  },
   snips(data) { // fragmenty DANE z numerami (fakty, streszczenie, zdania abstraktów): dowodem jest zawsze dosłowny fragment, wskazany po numerze
     const out = [], add = (id, text, from) => { const t = String(text || '').replace(/\s+/g, ' ').trim(); if (t.length > 2) out.push({ id, t: t.slice(0, 420), from }); }, s = (x) => (typeof x === 'string' ? x : JSON.stringify(x));
     (data.fakty || []).forEach((x, i) => add('F' + (i + 1), s(x), 'fakty tematu')); (data.punkty || []).forEach((x, i) => add('P' + (i + 1), s(x), 'fakty tematu')); add('S1', data.streszczenie, 'fakty tematu'); add('N1', data.notatka, 'fakty tematu');
@@ -178,13 +182,15 @@ const Writer = {
     } catch (e) { console.warn('uproszczenie języka statystyki nie wyszło', e); return { spoken, cards }; }
   },
   async audit(r, data, o) { // r: {spoken[], cards[{t,text}], caption}; o: {step, hook (już sprawdzony: pomijany), dry (tylko ocena, bez zmian), keep0 (nie usuwaj 1. zdania)} → {spoken, cards, caption, removed, weak, lines, n, ok, fixed, unchecked, mass}
-    const step = o.step || (() => {}), hookN = this.nrm(o.hook || ''), items = [], push = (x) => { const t = x.vt || x.t; if (this.wc(t) >= 2 && this.nrm(t) !== hookN) items.push(x); };
+    const step = o.step || (() => {}), hookN = this.nrm(o.hook || ''), items = [], push = (x) => { const t = x.vt || x.t; if (this.wc(t) >= 2 && this.nrm(t) !== hookN) { if (x.k === 'c' && this.wc(t) < 4) x.local = true; items.push(x); } }; // karta do 3 słów to etykieta: sprawdzam tylko liczby, bez recenzenta
     r.spoken.forEach((t, i) => push({ k: 's', i, t })); r.cards.forEach((c, i) => push({ k: 'c', i, t: c.text }));
     const skip = (ln) => /^\s*(źr[oó]d[łl]\p{L}*\s*:|#)/iu.test(ln), capL = String(r.caption || '').split('\n').map((ln) => (skip(ln) ? [ln] : ln.split(/(?<=[.!?])\s+/)));
     capL.forEach((a, li) => { if (a.length === 1 && skip(a[0])) return; a.forEach((sn, si) => { const vt = sn.replace(/[\p{Extended_Pictographic}️‍]/gu, '').trim(); if (this.wc(vt) >= 4) push({ k: 'p', li, si, t: sn, vt }); }); });
     const run = async (arr) => { let out = []; for (let i = 0; i < arr.length; i += 20) out = out.concat(await this.verify(arr.slice(i, i + 20).map((x) => x.vt || x.t), data)); return out; };
     let unchecked = false, fixed = 0;
-    try { const v = await run(items); items.forEach((x, i) => { x.v = v[i]; }); } catch (e) { console.warn('kontrola prawdy: AI nie odpowiedziało', e); unchecked = true; items.forEach((x) => { const nb = this.numCheck(x.vt || x.t, data); x.v = nb.length ? { st: 'no', hard: true, why: 'liczba „' + nb[0] + '” nie występuje w badaniach', q: [], from: '' } : { st: 'weak', why: 'kontrola AI nie odpowiedziała', q: [], from: '' }; }); }
+    items.filter((x) => x.local).forEach((x) => { const nb = this.numCheck(x.t, data); x.v = nb.length ? { st: 'no', hard: true, why: 'liczba „' + nb[0] + '” nie występuje w badaniach', q: [], from: '' } : { st: 'ok', why: 'krótka etykieta: sprawdzono tylko liczby', q: [], from: '' }; });
+    const jr = items.filter((x) => !x.local);
+    try { const v = await run(jr); jr.forEach((x, i) => { x.v = v[i]; }); } catch (e) { console.warn('kontrola prawdy: AI nie odpowiedziało', e); unchecked = true; jr.forEach((x) => { const nb = this.numCheck(x.vt || x.t, data); x.v = nb.length ? { st: 'no', hard: true, why: 'liczba „' + nb[0] + '” nie występuje w badaniach', q: [], from: '' } : { st: 'weak', why: 'kontrola AI nie odpowiedziała', q: [], from: '' }; }); }
     const bad = items.filter((x) => x.v.st !== 'ok');
     if (bad.length && !unchecked && !o.dry) {
       step(0.95, 'poprawiam zdania bez dowodu (' + bad.length + ')');
@@ -195,7 +201,7 @@ const Writer = {
         if (ch.length) { step(0.97, 'sprawdzam poprawione zdania'); const v2 = await run(ch.map((x) => ({ t: x.t2 }))); ch.forEach((x, i) => { if (v2[i].st === 'ok') { x.t = x.t2; if (x.vt) x.vt = x.t2; x.v = v2[i]; x.fixed = true; fixed++; } }); }
       } catch (e) { console.warn('poprawka zdań bez dowodu nie wyszła', e); }
     }
-    const soft = items.filter((x) => x.v.st === 'no' && !x.v.hard).length, mass = soft > Math.ceil(items.length * 0.4); // gdy „brak dowodu” dotyczy większości zdań, to raczej zawiodła kontrola niż tekst: nic nie usuwam, ostrzegam
+    const soft = jr.filter((x) => x.v.st === 'no' && !x.v.hard).length, mass = soft > Math.ceil(jr.length * 0.4); // gdy „brak dowodu” dotyczy większości zdań, to raczej zawiodła kontrola niż tekst: nic nie usuwam, ostrzegam
     const removed = [], weak = [], sp = r.spoken.slice(), cd = r.cards.map((c) => Object.assign({}, c)), cap = capL.map((a) => a.slice()), lines = [];
     for (const x of items) {
       const st = x.v.st, txt = x.vt || x.t, rm = st === 'no' && !o.dry && (x.v.hard || !mass) && !(o.keep0 && x.k === 's' && x.i === 0);
@@ -336,6 +342,7 @@ const Writer = {
     let spoken = cl(r.spoken, 'spoken'), cards = r.cards.map((c) => { const q = this.clean(c.text, 'card'); q.fx.forEach((f) => fixes.add(f)); return { t: c.t, text: q.t }; }).filter((c) => c.text);
     // hook wybrany kodem (najwyższy wynik w 5 testach, po kontroli prawdy) jest pierwszym zdaniem i pierwszą kartą: model nie może go po cichu zmienić
     if (best && best.t) { const first = spoken[0] || ''; if (first.toLowerCase() !== best.t.toLowerCase()) { if (!first || this.wc(first) <= 12) spoken[0] = best.t; else spoken.unshift(best.t); } if (best.s) { if (cards.length && cards[0].t <= 1) cards[0].text = best.s; else cards.unshift({ t: 0, text: best.s }); } }
+    { const sp2 = []; spoken.forEach((t, i) => { if (i > 0 && sp2.some((u) => this.dupOf(u, t))) { fixes.add('usunięta powtórka: „' + t.slice(0, 50) + (t.length > 50 ? '…' : '') + '”'); return; } sp2.push(t); }); spoken = sp2; const cd2 = []; cards.forEach((c, i) => { if (i > 0 && cd2.some((u) => this.nrm(u.text) === this.nrm(c.text))) return; cd2.push(c); }); cards = cd2; }
     step(0.93, 'upraszczam język statystyki');
     ({ spoken, cards } = await this.statFix(spoken, cards, fixes));
     // PRAWDA (v0.34): każde zdanie lektora, każda karta i zdanie opisu musi mieć dowód w DANE; bez dowodu: przepisanie, a gdy się nie da, usunięcie
@@ -347,9 +354,9 @@ const Writer = {
     const warn = [];
     if (res.status !== 'ok') warn.push({ lv: 'warn', text: 'Baza badań: ' + (res.status === 'empty' ? 'brak wyników dla „' + res.q + '”, zmień zapytanie' : res.status === 'noquery' ? res.err : 'niedostępna (' + res.err + ')') + '. Tekst oparty tylko na faktach pomysłu.' });
     if (A.unchecked) warn.push({ lv: 'warn', text: 'Kontrola prawdy nie odpowiedziała (AI niedostępne): liczby sprawdził kod, ale zdania NIE zostały sprawdzone w badaniach. Kliknij „✓ Sprawdź zdania w badaniach”, gdy AI wróci.' });
-    if (A.mass) warn.push({ lv: 'warn', text: 'Kontrola nie znalazła dowodu dla większości zdań, więc niczego nie usunąłem. To zwykle znaczy, że w ramce „Badania do tekstu” brakuje pracy o tym temacie: zmień zapytanie albo zaznacz inne prace.' });
+    if (A.mass) warn.push({ lv: 'warn', text: 'Kontrola AI nie potwierdziła ' + (A.n - A.ok) + ' z ' + A.n + ' zdań, więc niczego nie usunąłem (to zwykle pomyłka kontroli albo brak pracy o tym temacie). Co zrobić: 1) w ramce „Badania do tekstu” kliknij „🔎 Szukaj badań” i zaznacz prace, 2) kliknij „✓ Sprawdź zdania w badaniach”, 3) zdania ze znakiem ✗ lub ⚠ w panelu „Dowody” oceń sam: obok widać fragment badania. Liczby i język statystyki sprawdza kod, tu nie ma pomyłki.' });
     if (best && best.v && best.v.st === 'weak') warn.push({ lv: 'warn', s: fin, text: 'Hook nie ma pewnego dowodu w badaniach („' + fin + '”): ' + (best.v.why || 'brak oceny') + '. Wybierz inny z listy wariantów albo przepisz.' });
-    A.weak.forEach((t) => warn.push({ lv: 'warn', s: t, text: 'Zdanie bez pewnego dowodu: „' + t + '”. Zmień je albo usuń (przycisk „🛠 Popraw zdania bez dowodu” zrobi to za Ciebie).' }));
+    if (!A.mass) A.weak.forEach((t) => warn.push({ lv: 'warn', s: t, text: 'Zdanie bez pewnego dowodu: „' + t + '”. Zmień je albo usuń (przycisk „🛠 Popraw zdania bez dowodu” zrobi to za Ciebie).' }));
     const hv = best && best.v ? best.v : null, proofs = [...(best ? [{ k: 'h', t: fin, st: hv ? hv.st : 'weak', why: hv ? hv.why : '', q: (hv && hv.q && hv.q[0]) || '', from: (hv && hv.from) || '', fixed: false }] : []), ...A.lines], shots = [...new Set([...(plan && plan.brak || []), ...r.todo].map((s) => String(s).trim()).filter((s) => /nagra|scen|ujęci|kadr|pokaż|zdjęci|film/i.test(s)))].slice(0, 3);
     return { hook: fin, hookScore: parts.total, hookParts: parts, hookF: best ? best.f : '', hooks, kat: (plan && plan.kat) || '', angle, spoken, cards, caption, hashtags: r.hashtags.slice(0, 3), warn: warn.filter((w) => !w.s || has(w.s)), shots, proofs, removed: A.removed, checked: { n: A.n, ok: A.ok, unchecked: A.unchecked }, fixes: [...fixes], short: bad2, src: data.zrodlo, level: data.poziom_dowodow, note: data.notatka, res };
   },

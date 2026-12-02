@@ -26,18 +26,18 @@
    "id": "t07",
    "type": "rolka",
    "title": "Dwa rodzaje perfekcjonizmu",
-   "status": "tekst zatwierdzony",
+   "status": "tekst do akceptacji",
    "doc": "1m3Lh452Jq35bLLbq-FdFMP1UErtnAQVGOW8Tw8lxDpw",
    "hook": "Perfekcjonisto, 43 badania sprawdziły, co cię wypala",
-   "dur": 36,
+   "dur": 39,
    "spoken": [
     "Perfekcjonisto, 43 badania sprawdziły, co cię wypala",
     "Wysokie wymagania wobec siebie czy strach przed błędem?",
     "Razem niemal 10 tysięcy osób z pracy, sportu i szkoły. Naukowcy porównali, kto się wypala",
     "Dobra wiadomość: kto stawiał sobie wysokie wymagania, wypalał się tak samo często jak inni albo odrobinę rzadziej",
-    "Zła wiadomość: kto bał się błędu i zawiedzenia innych, wypalał się wyraźnie częściej",
-    "Autor badania tłumaczy: pod takim stresem człowiekowi w końcu przestaje zależeć",
-    "Jego rada: stawiaj cele, które da się osiągnąć, i wybaczaj sobie potknięcia",
+    "Zła wiadomość: kto bał się błędu i wątpił w swoje wyniki, wypalał się wyraźnie częściej",
+    "Autor badania tłumaczy: z takiego stresu bierze się wypalenie, czyli moment, gdy przestaje ci zależeć",
+    "Jego rada: stawiaj realne cele, traktuj porażkę jak lekcję i wybaczaj sobie potknięcia",
     "Wyślij to perfekcjoniście, który nigdy nie odpuszcza"
    ],
    "cards": [
@@ -58,28 +58,28 @@
      "text": "WYSOKIE WYMAGANIA: WYPALENIE NIE CZĘŚCIEJ"
     },
     {
-     "t": 18,
+     "t": 19,
      "text": "STRACH PRZED BŁĘDEM: WYPALENIE CZĘŚCIEJ"
     },
     {
-     "t": 24,
+     "t": 25,
      "text": "AUTOR: PRZESTAJE CI ZALEŻEĆ"
     },
     {
-     "t": 28,
+     "t": 31,
      "text": "REALNE CELE · WYBACZ SOBIE"
     },
     {
-     "t": 33,
+     "t": 36,
      "text": "WYŚLIJ PERFEKCJONIŚCIE"
     }
    ],
    "shots": [
     "0:00-0:03 Ty do kamery, ruch od pierwszej klatki (np. odkładasz hantle), mówisz hook",
-    "0:03-0:11 na ekranie dwie kolumny: „wysokie wymagania” i „strach przed błędem”, Ty komentujesz z boku",
-    "0:11-0:24 plansza 43 badania i 9838 osób, potem zbliżenie do kamery przy „dobra wiadomość” i „zła wiadomość” (inny kadr przy każdej)",
-    "0:24-0:33 Ty do kamery, odliczasz na palcach: realne cele, wybaczanie sobie",
-    "0:33-0:36 do kamery, wskazujesz na kamerę („wyślij”), pętla do słowa „perfekcjonisto”"
+    "0:03-0:12 na ekranie dwie kolumny: „wysokie wymagania” i „strach przed błędem”, Ty komentujesz z boku",
+    "0:12-0:25 plansza 43 badania i 9838 osób, potem zbliżenie do kamery przy „dobra wiadomość” i „zła wiadomość” (inny kadr przy każdej)",
+    "0:25-0:36 Ty do kamery, odliczasz na palcach: realne cele, porażka jak lekcja, wybaczanie sobie",
+    "0:36-0:39 do kamery, wskazujesz na kamerę („wyślij”), pętla do słowa „perfekcjonisto”"
    ],
    "facts": [
     {
@@ -95,10 +95,10 @@
      "txt": "9838"
     }
    ],
-   "src": "Hill i Curran 2016, Personality and Social Psychology Review 20(3), DOI 10.1177/1088868315596286; komunikat prasowy Society for Personality and Social Psychology 2015 (wyjaśnienie i rada autora badania)",
+   "src": "Hill i Curran 2016 (DOI 10.1177/1088868315596286, PMID 26231736), Madigan i in. 2015 (DOI 10.1123/jsep.2014-0266), Olsson i in. 2022 (J Clin Sport Psychol), komunikat SPSP 2015 (wyjaśnienie i rada autora)",
    "level": "U",
-   "note": "Zależności z pracy, sportu i edukacji, nie dowód przyczyny. Sprawdzono abstrakt i komunikat prasowy autorów, nie pełny tekst. Wyjaśnienie („przestaje zależeć”) i rada pochodzą od autora badania, nie z liczb.",
-   "caption": "Perfekcjonisto, 43 badania sprawdziły, co cię wypala 🔥\nNaukowcy zebrali razem 43 badania z pracy, sportu i szkoły, niemal 10 tysięcy osób (9838), i porównali, kto się wypala. Kto stawiał sobie wysokie wymagania, wypalał się tak samo często jak inni albo odrobinę rzadziej. Kto bał się błędu i zawiedzenia innych, wypalał się wyraźnie częściej. Autor badania tłumaczy, że pod takim stresem człowiekowi w końcu przestaje zależeć, i radzi stawiać cele, które da się osiągnąć, oraz wybaczać sobie potknięcia. To zależności, nie dowód, że jedno powoduje drugie.\n💬 Wyślij to perfekcjoniście, który nigdy nie odpuszcza.\n\nŹródło: Hill i Curran 2016, Personality and Social Psychology Review 20(3), DOI 10.1177/1088868315596286; komunikat prasowy Society for Personality and Social Psychology 2015 (wyjaśnienie i rada autora). Na podstawie abstraktu i komunikatu, nie pełnego tekstu.",
+   "note": "Zależności z pracy, sportu i edukacji, nie dowód przyczyny. Sprawdzono abstrakty i komunikat prasowy autorów, nie pełne teksty. Wyjaśnienie („przestaje zależeć”) i rada pochodzą od autora badania, nie z liczb.",
+   "caption": "Perfekcjonisto, 43 badania sprawdziły, co cię wypala 🔥\nNaukowcy zebrali razem 43 badania z pracy, sportu i szkoły, łącznie 9838 osób, i porównali, kto się wypala. Kto stawiał sobie wysokie wymagania, wypalał się tak samo często jak inni albo odrobinę rzadziej. Kto bał się błędu i wątpił w swoje wyniki, wypalał się wyraźnie częściej. Autor badania tłumaczy, że z takiego stresu bierze się wypalenie, czyli moment, gdy przestaje ci zależeć, i radzi stawiać realne cele, traktować porażkę jak lekcję i wybaczać sobie potknięcia. Dwie prace o sportowcach pokazują ten sam kierunek: w trzymiesięcznej obserwacji młodych sportowców strach przed błędem zapowiadał wzrost wypalenia, a wysokie wymagania jego spadek; u 256 dorosłych sportowców wypalenie szło w parze ze strachem przed błędem, a przy wysokich wymaganiach było rzadsze albo bez związku. To zależności, nie dowód, że jedno powoduje drugie, a w niektórych analizach wyniki różniły się zależnie od dziedziny (praca, sport, szkoła).\n💬 Wyślij to perfekcjoniście, który nigdy nie odpuszcza.\n\nŹródła: Hill i Curran 2016 (DOI 10.1177/1088868315596286, PMID 26231736), Madigan i in. 2015 (DOI 10.1123/jsep.2014-0266), Olsson i in. 2022 (J Clin Sport Psychol), komunikat SPSP 2015 (wyjaśnienie i rada autora). Sprawdzono abstrakty i komunikat, nie pełne teksty.",
    "hashtags": [
     "perfekcjonizm",
     "wypalenie",
