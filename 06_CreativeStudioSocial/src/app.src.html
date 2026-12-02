@@ -179,6 +179,14 @@ table.qc td{vertical-align:top}
 .gwiz .gstat2{margin:8px 0}.gwiz .gadopt{border-color:#6aa9ff}.gwiz .gadopt summary{color:#8fb7ff}
 .gwiz .mrow{position:sticky;bottom:-18px;background:var(--p1);padding:10px 0 4px;margin-top:10px;border-top:1px solid var(--bd);z-index:2}
 @media(max-width:700px){.gwiz .gfr{grid-template-columns:1fr}}
+/* v0.36: dwie kolumny tekstu (główny + alternatywny), badanie w skrócie, zwinięty opis, wyróżniony przycisk kart, zwinięta diagnostyka */
+.edgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start;margin-top:6px}.edcol{min-width:0}.edcol h4{margin:6px 0 8px;font-size:14px}.edcol textarea{min-height:0}
+.edgrid .altbox{margin:0}
+.studybox{margin:12px 0;padding:10px 12px;border:1px solid var(--bd);border-left:3px solid var(--acc2);border-radius:var(--r);background:var(--p2)}.studybox h4{margin:0;font-size:14px}.strow{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px;padding:5px 0;border-top:1px solid var(--bd);font-size:13px;line-height:1.5}.strow b{color:var(--acc2)}
+.capd{margin:10px 0;border:1px solid var(--bd);border-radius:var(--r);background:var(--p2)}.capd>summary{cursor:pointer;padding:8px 12px;font-size:13px;font-weight:600;color:var(--mut)}.capd[open]>summary{border-bottom:1px solid var(--bd)}.capd>.row{padding:8px 12px}.capd textarea{font-size:12.5px}
+.cardsbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0;padding:10px 12px;border:2px solid var(--acc);border-radius:var(--r);background:rgba(255,122,26,.1)}.btn.big{padding:12px 20px;font-size:15px;font-weight:800;box-shadow:0 0 0 3px rgba(255,122,26,.28)}
+.diag{margin-top:12px;border:1px solid var(--bd);border-radius:var(--r);background:var(--p2)}.diag>summary{cursor:pointer;padding:8px 12px;font-size:12.5px;color:var(--mut)}.diag[open]>summary{border-bottom:1px solid var(--bd)}.diag>.tgrid{padding:10px}
+@media(max-width:1000px){.edgrid{grid-template-columns:1fr}}
 @media(max-width:1100px){.tgrid{grid-template-columns:1fr}}
 @media(max-width:1000px){.stwrap{grid-template-columns:1fr}.stgrid{grid-template-columns:1fr}}
 </style>

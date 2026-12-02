@@ -1,5 +1,5 @@
 /* Creative Studio Social — rdzeń: narzędzia, magazyn (IndexedDB), projekt, historia, UI-pomocniki */
-const APP = { name: 'Creative Studio Social', ver: 'v0.35', author: 'Michał Rzekiecki', mail: 'kontakt@smialo.org' };
+const APP = { name: 'Creative Studio Social', ver: 'v0.36', author: 'Michał Rzekiecki', mail: 'kontakt@smialo.org' };
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const uid = (p = 'x') => p + Math.random().toString(36).slice(2, 9);

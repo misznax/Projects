@@ -215,7 +215,7 @@ async function boot() {
   document.addEventListener('visibilitychange', () => { if (document.hidden && P.cur && P.dirty) saveNow(); }); window.addEventListener('beforeunload', () => { if (P.cur && P.dirty) saveNow(); });
   window.addEventListener('error', (e) => { if (e.message && !/ResizeObserver/.test(e.message)) toast('Błąd aplikacji (' + APP.ver + '): ' + e.message, 'bad', 9000); }); window.addEventListener('unhandledrejection', (e) => { console.error(e.reason); toast('Błąd (' + APP.ver + '): ' + errText(e.reason), 'bad', 9000); });
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* opcjonalne */ }
-  Flow.pullUsage(800); setInterval(() => Flow.pullUsage(), 300000);
+  Flow.pullUsage(800); setInterval(() => { if (!document.hidden) Flow.pullUsage(); }, 600000); // licznik AI co 10 min i tylko gdy karta jest widoczna
   try {
     const last = localStorage.getItem('css-last'), list = await listProjects(); let id = list.find((p) => p.id === last) ? last : (list[0] && list[0].id);
     if (!id) { await createProject('Mój pierwszy projekt'); toast('Marka i pomysły ładują się same (Drive, Instagram). Zacznij od zakładki Start: wybierz temat i kliknij „▶ Zacznij”.', 'info', 9000); } else await openProject(id);
@@ -236,5 +236,6 @@ async function checkUpdate() {
   } catch (e) { /* brak sieci: sprawdzimy później */ }
 }
 setTimeout(() => { try { QuickIdea.flush(); } catch (e) { /* kolejka pomysłów: następna próba przy zapisie */ } }, 5000);
-setTimeout(checkUpdate, 15000); setInterval(checkUpdate, 5 * 60 * 1000); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+let lastUpd = 0; const chkUpd = () => { if (document.hidden || Date.now() - lastUpd < 600000) return; lastUpd = Date.now(); checkUpdate(); }; // nowa wersja: co 15 min i najwyżej raz na 10 min
+setTimeout(() => { lastUpd = Date.now(); checkUpdate(); }, 15000); setInterval(chkUpd, 15 * 60 * 1000); document.addEventListener('visibilitychange', () => { if (!document.hidden) chkUpd(); });
 boot();

@@ -30,7 +30,7 @@ Bez przejścia wszystkich punktów (A-G, 24) tekst nie wychodzi. Każde „nie�
 
 ## F. Test końcowy
 17. Przeczytaj każdą linię jako ktoś, kto nie zna tematu: po każdej wiem „o co chodzi i po co mi to”? Jeśli nie, popraw linię.
-18. Czas 15-45 s (2,5 słowa/s), minimum 7 linii mówionych, karty do 6 słów, 3 hashtagi, źródło w opisie.
+18. Czas 15-45 s (2,5 słowa/s), minimum 7 linii mówionych, karty do 6 słów (aplikacja skraca dłuższe sama, nie blokuje), 3 hashtagi, źródło w opisie (min. 3 przy kilku badaniach).
 
 ## G. Dowód zdanie po zdaniu (twarda bramka, v0.34)
 To jest kilka linijek, więc każde słowo ma pokrycie. Bez przejścia G tekst nie wychodzi, nawet jeśli A-F są zielone.

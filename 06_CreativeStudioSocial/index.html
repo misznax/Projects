@@ -179,6 +179,14 @@ table.qc td{vertical-align:top}
 .gwiz .gstat2{margin:8px 0}.gwiz .gadopt{border-color:#6aa9ff}.gwiz .gadopt summary{color:#8fb7ff}
 .gwiz .mrow{position:sticky;bottom:-18px;background:var(--p1);padding:10px 0 4px;margin-top:10px;border-top:1px solid var(--bd);z-index:2}
 @media(max-width:700px){.gwiz .gfr{grid-template-columns:1fr}}
+/* v0.36: dwie kolumny tekstu (główny + alternatywny), badanie w skrócie, zwinięty opis, wyróżniony przycisk kart, zwinięta diagnostyka */
+.edgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start;margin-top:6px}.edcol{min-width:0}.edcol h4{margin:6px 0 8px;font-size:14px}.edcol textarea{min-height:0}
+.edgrid .altbox{margin:0}
+.studybox{margin:12px 0;padding:10px 12px;border:1px solid var(--bd);border-left:3px solid var(--acc2);border-radius:var(--r);background:var(--p2)}.studybox h4{margin:0;font-size:14px}.strow{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px;padding:5px 0;border-top:1px solid var(--bd);font-size:13px;line-height:1.5}.strow b{color:var(--acc2)}
+.capd{margin:10px 0;border:1px solid var(--bd);border-radius:var(--r);background:var(--p2)}.capd>summary{cursor:pointer;padding:8px 12px;font-size:13px;font-weight:600;color:var(--mut)}.capd[open]>summary{border-bottom:1px solid var(--bd)}.capd>.row{padding:8px 12px}.capd textarea{font-size:12.5px}
+.cardsbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0;padding:10px 12px;border:2px solid var(--acc);border-radius:var(--r);background:rgba(255,122,26,.1)}.btn.big{padding:12px 20px;font-size:15px;font-weight:800;box-shadow:0 0 0 3px rgba(255,122,26,.28)}
+.diag{margin-top:12px;border:1px solid var(--bd);border-radius:var(--r);background:var(--p2)}.diag>summary{cursor:pointer;padding:8px 12px;font-size:12.5px;color:var(--mut)}.diag[open]>summary{border-bottom:1px solid var(--bd)}.diag>.tgrid{padding:10px}
+@media(max-width:1000px){.edgrid{grid-template-columns:1fr}}
 @media(max-width:1100px){.tgrid{grid-template-columns:1fr}}
 @media(max-width:1000px){.stwrap{grid-template-columns:1fr}.stgrid{grid-template-columns:1fr}}
 </style>
@@ -724,7 +732,7 @@ class AacWasmEncoder {
 }
 
 /* Creative Studio Social — rdzeń: narzędzia, magazyn (IndexedDB), projekt, historia, UI-pomocniki */
-const APP = { name: 'Creative Studio Social', ver: 'v0.35', author: 'Michał Rzekiecki', mail: 'kontakt@smialo.org' };
+const APP = { name: 'Creative Studio Social', ver: 'v0.36', author: 'Michał Rzekiecki', mail: 'kontakt@smialo.org' };
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const uid = (p = 'x') => p + Math.random().toString(36).slice(2, 9);
@@ -4333,7 +4341,9 @@ const Writer = {
     T07: { src: 'Hill i Curran 2016 (DOI 10.1177/1088868315596286, PMID 26231736), Madigan i in. 2015 (DOI 10.1123/jsep.2014-0266), Olsson i in. 2022 (J Clin Sport Psychol), komunikat SPSP 2015 (wyjaśnienie i rada autora)', level: 'U',
       note: 'Zależności z pracy, sportu i edukacji, nie dowód przyczyny. Sprawdzono abstrakty i komunikat prasowy autorów, nie pełne teksty. Wyjaśnienie i rada pochodzą od autora badania, nie z liczb. W niektórych analizach wyniki różniły się zależnie od dziedziny (praca, sport, szkoła).',
       // fakty po ludzku, każdy sprawdzony 2026-12-02 w abstrakcie (PubMed 26231736, kar.kent.ac.uk/48051, Olsson i in.) albo w komunikacie prasowym SPSP (EurekAlert 877990)
-      facts: ['Perfekcjonizm ma dwie twarze. Pierwsza: wysokie wymagania wobec siebie. Druga: strach przed błędem i wątpliwości co do własnych wyników', 'Naukowcy zebrali razem 43 badania z pracy, sportu i szkoły, łącznie 9838 osób, i porównali, kto częściej się wypala (Hill i Curran 2016)', 'Kto wymagał od siebie dużo, wypalał się tak samo często jak inni albo odrobinę rzadziej', 'Kto bał się błędu i wątpił w swoje wyniki, wypalał się wyraźnie częściej', 'Wyjaśnienie autora badania: taki stres kończy się wypaleniem, czyli momentem, gdy człowiekowi przestaje zależeć', 'Rada autora badania (to nie wynik liczb): stawiać realne cele, traktować porażkę jak lekcję i wybaczać sobie potknięcia', 'W trzymiesięcznej obserwacji młodych sportowców strach przed błędem zapowiadał wzrost wypalenia, a wysokie wymagania jego spadek (Madigan i in. 2015)', 'U 256 dorosłych sportowców wypalenie szło w parze ze strachem przed błędem, a przy wysokich wymaganiach było rzadsze albo bez związku; pośredniczył w tym odczuwany stres (Olsson i in. 2022)', 'To zależności, nie dowód przyczyny. W niektórych analizach wyniki różniły się zależnie od dziedziny (praca, sport, szkoła)'] },
+      facts: ['Perfekcjonizm ma dwie twarze. Pierwsza: wysokie wymagania wobec siebie. Druga: strach przed błędem i wątpliwości co do własnych wyników', 'Naukowcy zebrali razem 43 badania z pracy, sportu i szkoły, łącznie 9838 osób, i porównali, kto częściej się wypala (Hill i Curran 2016)', 'Kto wymagał od siebie dużo, wypalał się tak samo często jak inni albo odrobinę rzadziej', 'Kto bał się błędu i wątpił w swoje wyniki, wypalał się wyraźnie częściej', 'Wyjaśnienie autora badania: taki stres kończy się wypaleniem, czyli momentem, gdy człowiekowi przestaje zależeć', 'Rada autora badania (to nie wynik liczb): stawiać realne cele, traktować porażkę jak lekcję i wybaczać sobie potknięcia', 'W trzymiesięcznej obserwacji młodych sportowców strach przed błędem zapowiadał wzrost wypalenia, a wysokie wymagania jego spadek (Madigan i in. 2015)', 'U 256 dorosłych sportowców wypalenie szło w parze ze strachem przed błędem, a przy wysokich wymaganiach było rzadsze albo bez związku; pośredniczył w tym odczuwany stres (Olsson i in. 2022)', 'To zależności, nie dowód przyczyny. W niektórych analizach wyniki różniły się zależnie od dziedziny (praca, sport, szkoła)', "Siła związku z wypaleniem ogółem (skala od -1 do +1, tabela 2 w pracy Hill i Curran 2016): strach przed błędem i wątpliwości co do wyników +0,41, czyli 17% różnic między ludźmi; wysokie wymagania wobec siebie -0,14, czyli 2%; wysokie wymagania po statystycznym odjęciu strachu -0,31, czyli 10%; strach po odjęciu wymagań +0,44, czyli 19%", "Strach przed błędem a wypalenie wg dziedziny: praca +0,51 (26%), sport +0,33 (11%), szkoła +0,26 (7%, tylko 3 badania)", "Wysokie wymagania wobec siebie a wypalenie wg dziedziny: praca +0,04 (praktycznie zero), sport -0,23, szkoła -0,41 (tylko 3 badania)", "Wysokie wymagania wobec siebie chroniły słabiej w badaniach niepublikowanych (-0,01) niż w opublikowanych (-0,20); po poprawce na stronniczość publikacji -0,08, bez istotności", "Zbiory danych: praca ok. 21, sport ok. 19, szkoła 3. Wszyscy wypełniali kwestionariusze perfekcjonizmu i wypalenia; większość badań to jednorazowe ankiety, autorzy wymieniają 3 badania śledzące ludzi w czasie; nie było grupy kontrolnej ani losowania"],
+      study: {"co": "Czy bardziej wypala wysoki poziom wymagań wobec siebie, czy strach przed błędem. To metaanaliza: autorzy zebrali 43 wcześniejsze badania i policzyli ich wyniki razem (Hill i Curran 2016, PubMed 26231736).", "grupy": "Łącznie 9838 osób: praca (ok. 21 zbiorów danych), sport (ok. 19), szkoła (3). Brak grupy kontrolnej i losowania: kryteria włączenia dotyczyły kwestionariuszy i wielkości efektu, nie eksperymentów. Większość badań to jednorazowe ankiety (autorzy wymieniają 3 badania śledzące ludzi w czasie). Perfekcjonizm mierzono m.in. FMPS i HMPS, wypalenie MBI i ABQ.", "liczby": "Siła związku z wypaleniem (skala -1…+1): strach przed błędem +0,41 (17% różnic między ludźmi), wysokie wymagania -0,14 (2%), wysokie wymagania po odjęciu strachu -0,31 (10%). Strach wg dziedziny: praca +0,51, sport +0,33, szkoła +0,26.", "wyniki": "Strach przed błędem szedł w parze z wypaleniem w trzech dziedzinach, najmocniej w pracy. Same wysokie wymagania: związek słaby (-0,14), w pracy żaden (+0,04), w sporcie -0,23, w szkole -0,41 (3 badania). Gdy statystycznie odjąć strach, wymagania wiążą się z rzadszym wypaleniem (-0,31).", "sens": "Częściowo. Kierunek powtarza się w trzech dziedzinach, a trzymiesięczna obserwacja młodych sportowców go potwierdza (Madigan 2015). Ale: 1) to korelacje z ankiet, nie dowód przyczyny; 2) „wymagania bez strachu” to wynik rachunku (strach statystycznie odjęty), nie osobna grupa ludzi; 3) ochrona przez wymagania jest słaba i niepewna: w pracach niepublikowanych -0,01, po poprawce na stronniczość publikacji -0,08 (nieistotne); 4) szkoła to tylko 3 badania; 5) głównie kraje zachodnie i prace po angielsku.", "wnioski": "Wolno powiedzieć: strach przed błędem i wątpliwości co do wyników idą w parze z wypaleniem wyraźnie mocniej niż same wysokie wymagania. Nie wolno powiedzieć, że strach powoduje wypalenie ani że wysokie wymagania chronią. Rada „traktuj porażkę jak lekcję i wybaczaj sobie” to rada autora badania, nie wynik liczb; autorzy piszą, że sposoby zmniejszania takiego wypalenia trzeba dopiero opracować.", "liczby_zrodlo": "Tabele 2 i 3 wersji przyjętej do druku (ray.yorksj.ac.uk/701), odczytane dwukrotnie; przed publikacją sprawdź w wersji z czasopisma."},
+      alt: {"n": 1, "hook": "Perfekcjonisto, 43 badania sprawdziły, co cię wypala", "spoken": ["Perfekcjonisto, 43 badania sprawdziły, co cię wypala", "Naukowcy zebrali wyniki prawie 10 tysięcy ludzi z pracy, sportu i szkoły", "Wszyscy wypełniali ankiety o wymaganiach wobec siebie, strachu przed błędem i wypaleniu", "Wynik to liczba od minus 1 do plus 1: im dalej od zera, tym mocniejszy związek", "Strach przed błędem i wątpienie w swoje wyniki: plus 0,41, czyli 17% tego, dlaczego jedni się wypalają, a drudzy nie", "Same wysokie wymagania wobec siebie: minus 0,14, czyli 2%. To prawie nic, a w pracy praktycznie zero", "Ale gdy statystycznie odjąć strach, wymagania dają minus 0,31, czyli 10% na plus: tacy ludzie wypalają się rzadziej", "Najmocniej strach widać w pracy: plus 0,51. W sporcie 0,33, w szkole 0,26", "To ankiety, więc widać tylko, co idzie w parze z czym", "Autor badania radzi: traktuj porażkę jak lekcję i wybaczaj sobie potknięcia", "Wyślij to perfekcjoniście, który właśnie przyszedł ci na myśl"], "cards": [{"t": 0, "text": "43 BADANIA: CO CIĘ WYPALA?"}, {"t": 3, "text": "9838 OSÓB: PRACA, SPORT, SZKOŁA"}, {"t": 12, "text": "SKALA OD -1 DO +1"}, {"t": 18, "text": "STRACH PRZED BŁĘDEM: +0,41 (17%)"}, {"t": 25, "text": "SAME WYMAGANIA: -0,14 (2%)"}, {"t": 32, "text": "WYMAGANIA BEZ STRACHU: -0,31 (10%)"}, {"t": 39, "text": "STRACH W PRACY: +0,51"}, {"t": 49, "text": "RADA AUTORA: PORAŻKA = LEKCJA"}, {"t": 54, "text": "WYŚLIJ PERFEKCJONIŚCIE"}], "dur": 58, "caption": "Perfekcjonisto, 43 badania sprawdziły, co cię wypala 🔥\nTo metaanaliza: wyniki 9838 osób z pracy, sportu i szkoły policzone razem. Strach przed błędem: +0,41 w skali od -1 do +1, same wysokie wymagania wobec siebie: -0,14. To związek z ankiet, bez dowodu przyczyny.\n💬 Wyślij to perfekcjoniście, który właśnie przyszedł ci na myśl", "hashtags": ["perfekcjonizm", "wypalenie", "psychologiasportu"], "src": "Hill i Curran 2016 (DOI 10.1177/1088868315596286), Madigan i in. 2015 (DOI 10.1123/jsep.2014-0266), Olsson i in. 2022 (J Clin Sport Psychol), komunikat SPSP 2015", "level": "U", "kat": "opis badania z liczbami", "f": "The Statistic", "note": "Zależności z ankiet, nie dowód przyczyny. Liczby z tabel 2 i 3 pracy Hill i Curran 2016 (wersja przyjęta do druku). Wyjaśnienie i rada pochodzą od autora badania."} },
     T18: { src: 'Soderstrom i Bjork 2015, PMID 25910388', level: 'U', note: 'Przeniesienie na siłownię to ekstrapolacja [H].', facts: ['Dobry wynik w trakcie treningu to nie to samo co nauka: wydajność w trakcie ćwiczenia może nie oznaczać trwałego uczenia się'] },
     T19: { src: 'Czyż 2024, PMID 39205981 (SMD 0,55); Ammar 2024, DOI 10.1007/s10648-024-09892-z (brak istotnej różnicy)', level: 'O', note: 'Temat sporny: pokaż jako spór.', facts: ['Mieszana kolejność ćwiczeń zamiast serii tego samego: jedna metaanaliza SMD 0,55, druga bez istotnej różnicy'] },
     T20: { src: 'Beilock i Carr 2001, badanie 54 początkujących golfistów', level: 'U', note: 'Badanie laboratoryjne.', facts: ['Pod presją psuje wykonanie myślenie o samym ruchu (u początkujących golfistów)'] },
@@ -4360,6 +4370,15 @@ const Writer = {
       badania: used.map((p) => ({ zrodlo: p.cite, skrot: p.short, rodzaj: p.kindPl, poziom: p.level, liczba_prac: p.k || '', liczba_osob: p.n || '', abstrakt: p.abstract.slice(0, 1500) })) };
   },
   // ── BADANIA (v0.33): Europe PMC (PubMed, recenzowane), najpierw metaanalizy i przeglądy systematyczne. Źródło i poziom buduje KOD z metadanych, nie model ──
+  // „Badanie w skrócie” (v0.36): opis badania dla autora, nie do publikacji. Gotowy opis tematu jest w EVID.<temat>.study; dla reszty pisze go AI wyłącznie z DANE (abstrakty zaznaczonych prac i fakty)
+  STUDY_KEYS: [['co', 'Co badano'], ['grupy', 'Kto i jakie grupy'], ['liczby', 'Liczby'], ['wyniki', 'Wyniki'], ['sens', 'Czy mają sens'], ['wnioski', 'Wnioski']],
+  async study(it, d, res) {
+    const data = this.data(it, d, res); if (!(data.badania || []).length && !(data.fakty || []).length) throw new Error('Brak danych o badaniu: kliknij „🔎 Szukaj badań” i zaznacz prace w ramce „Badania do tekstu”.');
+    const j = await AI.json('Jesteś rzetelnym metodologiem badań. Piszesz po polsku, prostym językiem, bardzo zwięźle (1 do 3 krótkich zdań na punkt). Opierasz się wyłącznie na DANE: czego w nich nie ma, o tym piszesz „brak w abstrakcie”. Niczego nie zgadujesz i nie dopisujesz liczb.',
+      'DANE (JSON): ' + JSON.stringify(data) + '\n\nOpisz badanie dla autora rolki (to notatka dla niego, nie tekst do publikacji). Zwróć JSON: {"co":"co badano i jakiego rodzaju to badanie (metaanaliza, przegląd, eksperyment, ankieta)","grupy":"kto był badany, ile osób lub prac, jakie grupy, czy była grupa kontrolna i losowanie (jeśli DANE o tym milczą: „brak w abstrakcie”)","liczby":"najważniejsze liczby z DANE: wielkości prób, wyniki, siła efektu","wyniki":"co wyszło, prostymi słowami","sens":"czy wyniki mają sens: ograniczenia wynikające z DANE (korelacja to nie przyczyna, rodzaj próby, wielkość efektu, spór w literaturze, możliwa stronniczość)","wnioski":"co WOLNO wywnioskować, a czego NIE wolno"}', 1500);
+    const o = { ai: true, ts: Date.now() }; for (const [k] of this.STUDY_KEYS) o[k] = String((j && j[k]) || '').trim();
+    if (!o.co && !o.wyniki) throw new Error('Model nie zwrócił opisu badania. Kliknij jeszcze raz.'); o.bad = this.numCheck(this.STUDY_KEYS.map(([k]) => o[k]).join(' '), data); return o;
+  },
   EPMC: 'https://www.ebi.ac.uk/europepmc/webservices/rest/search',
   KINDPL: { MA: 'metaanaliza', SR: 'przegląd systematyczny', R: 'przegląd', X: 'badanie' },
   lowLevel(a) { const o = ['M', 'U', 'O', 'H'], l = a.filter(Boolean); return l.length ? l.sort((x, y) => o.indexOf(y) - o.indexOf(x))[0] : ''; }, // najniższy (najostrożniejszy) poziom
@@ -4547,11 +4566,21 @@ const Writer = {
     if (this.HELLO.test(x.hook) || this.HELLO.test(x.spoken[0] || '')) out.push({ lv: 'warn', text: 'Rolka zaczyna się od powitania lub zapowiedzi. Zacznij od zdania, które normalnie padłoby w szóstej sekundzie.' });
     if (/[—–]/.test([x.hook, ...x.spoken, ...x.cards.map((c) => c.text)].join(' '))) out.push({ lv: 'warn', text: 'Długi myślnik w tekście mówionym lub na ekranie: zamień na przecinek.' });
     if ([...x.spoken, ...x.cards.map((c) => c.text)].some((l) => /[.…]$/.test(l))) out.push({ lv: 'warn', text: 'Kropka na końcu zdania w tekście mówionym lub na ekranie (kropki tylko w opisie).' });
-    const long = x.cards.filter((c) => this.wc(c.text) > 6).length; if (long) out.push({ lv: 'warn', text: long + ' ' + (long === 1 ? 'karta ma' : 'karty mają') + ' więcej niż 6 słów (czytelność z wyciągniętej ręki).' });
+    const long = x.cards.filter((c) => this.wc(c.text) > 6).length; if (long) out.push({ lv: 'warn', fixCards: true, text: long + ' ' + (long === 1 ? 'karta ma' : long < 5 ? 'karty mają' : 'kart ma') + ' więcej niż 6 słów (czytelność z wyciągniętej ręki). To nie blokuje zatwierdzenia: przy budowie rolki skrócę je same.' });
     if (x.hashtags.length && x.hashtags.length !== 3) out.push({ lv: 'warn', text: 'Marka trzyma 3 hashtagi, jest ' + x.hashtags.length + '.' });
     return out;
   },
   wc(s) { return (String(s || '').match(/\S+/g) || []).length; },
+  // karta na ekran z linii lektora (v0.36): do 6 słów, WIELKIMI LITERAMI, zaczyna od zdania z liczbą, nie kończy się na „i”, „że”, „się”
+  CARD_TAIL: /^(i|a|w|z|o|u|na|do|że|bo|czy|co|się|to|jak|ale|lub|oraz|od|po|dla|ze|we|nie|by|który|która|które)$/i,
+  cardCut(s, max) { // karta ≤max słów z długiego zdania: zaczyna od klauzuli z liczbą (z krótkim kontekstem przed nią), nie kończy na spójniku
+    max = max || 6; const raw = String(s || '').replace(/[„”"]/g, '').replace(/\s+/g, ' ').trim(); if (!raw) return '';
+    const cl = raw.split(/(?<=[,:;])\s+/).map((c) => c.trim()).filter(Boolean); let at = Math.max(0, cl.findIndex((c) => /\d/.test(c))), out = [];
+    if (at > 0) { const dw = cl[at].split(/\s+/).length; if (dw <= 2) { out = cl[at - 1].split(/\s+/).slice(-(max - dw)); while (out.length > 1 && this.CARD_TAIL.test(out[0])) out.shift(); } }
+    for (let i = at; i < cl.length; i++) { const w = cl[i].split(/\s+/); if (out.length && out.length + w.length > max) break; out = out.concat(w); if (out.length >= max) break; }
+    out = out.slice(0, max); while (out.length > 2 && this.CARD_TAIL.test(out[out.length - 1].replace(/[.,;:!?…]+$/, ''))) out.pop();
+    return out.join(' ').replace(/[.,;:!?…]+$/, '').toLocaleUpperCase('pl-PL');
+  },
   // ocena hooka 0-100 (skill ig-reel: długość, konkret, stawka, front, adres); wybiera hook z kodu, nie z „wyboru” modelu
   scoreHookParts(t) { // pięć testów 0-100 (L długość, K konkret, S stawka, F front, A adres) i wynik
     t = String(t || '').trim(); const w = this.wc(t), ws = t.split(/\s+/);
@@ -4699,7 +4728,8 @@ const Flow = {
   },
 
   // ── Szkic tekstu rolki (edytowalny; przeżywa zmianę zakładki) ──
-  draft(it) {
+  draft(it) { const d = this.draft0(it); if (!d.alt && !d.altN && !d.altGone) { const ev = Writer.EVID[it.topicId || it.id] || {}; if (ev.alt) d.alt = jclone(ev.alt); } return d; }, // gotowa alternatywa tematu (EVID.alt) jest od razu w polu obok tekstu głównego
+  draft0(it) {
     if (this.drafts[it.id]) return this.drafts[it.id];
     const fl = P.cur && P.cur.flow && P.cur.flow.idea === it.id ? P.cur.flow.text : null; if (fl) return (this.drafts[it.id] = Object.assign({ ai: false, todo: [] }, jclone(fl)));
     const sp = it.spoken || [], cards = it.cards || [], last = cards.length ? cards[cards.length - 1].t : 0, has = cards.length || sp.length;
@@ -4724,10 +4754,29 @@ const Flow = {
     for (const p of Writer.check(x)) add(p.lv, p.text);
     return x;
   },
-  autoCards(x) { // karty z mówionych zdań: hook, kilka skrótów, CTA
-    const L = x.spoken.filter((l) => l !== x.hook), n = clamp(L.length + 1, 3, 6), step = x.dur / (n + 1), cards = [{ t: 0, text: x.hook || L[0] || 'Rolka' }];
-    for (let i = 1; i < n; i++) cards.push({ t: Math.round(i * step), text: String(L[i - 1] || '').split(/\s+/).slice(0, 7).join(' ').replace(/[.,;:]+$/, '') });
-    cards.push({ t: Math.round(n * step), text: 'Obserwuj po więcej' }); return cards.filter((c) => c.text);
+  autoCards(x) { // karty z mówionych zdań (v0.36): hook, do 4 linii z liczbą (albo równo rozłożone), wezwanie; każda do 6 słów, WIELKIMI LITERAMI, czas z miejsca linii w lektorze
+    const sp = x.spoken.filter(Boolean), tot = Math.max(1, sp.reduce((a, l) => a + this.wc(l), 0)), span = Math.max(4, x.dur - 3); let cum = 0;
+    const L = sp.map((l) => { const o = { l, t: Math.round(cum / tot * span) }; cum += this.wc(l); return o; });
+    const cta = L.length > 2 && /^(wyślij|zapisz|obserwuj|skomentuj|napisz|udostępnij|oznacz)/i.test(L[L.length - 1].l) ? L[L.length - 1] : null, mid = L.filter((o, i) => i > 0 && o !== cta && o.l !== x.hook), want = Math.min(4, mid.length);
+    const sc = (o) => (/%/.test(o.l) ? 2 : 0) + (/\d[,.]\d/.test(o.l) ? 1 : 0), pick = new Set(mid.filter((o) => /\d/.test(o.l)).map((o, i) => ({ o, i })).sort((a, b) => sc(b.o) - sc(a.o) || a.i - b.i).slice(0, want).map((z) => z.o)); for (let k = 0; pick.size < want && k < mid.length; k++) { const o = mid[Math.floor((k + 0.5) * mid.length / want) % mid.length]; if (o) pick.add(o); } for (const o of mid) { if (pick.size >= want) break; pick.add(o); }
+    const cards = [{ t: 0, text: Writer.cardCut(x.hook || (L[0] && L[0].l) || 'Rolka') }]; let prev = 0;
+    for (const o of mid.filter((o) => pick.has(o))) { const t = clamp(Math.max(o.t, prev + 3), 3, x.dur - 4), text = Writer.cardCut(o.l); if (text && t > prev) { cards.push({ t, text }); prev = t; } }
+    const tc = clamp(Math.max(cta ? cta.t : span, prev + 3), prev + 1, x.dur - 3); cards.push({ t: tc, text: cta ? Writer.cardCut(cta.l) : 'OBSERWUJ PO WIĘCEJ' }); return cards.filter((c) => c.text);
+  },
+  shortCards(d) { // karty dłuższe niż 6 słów skracane automatycznie (nie blokują niczego); zwraca liczbę skróconych
+    const x = this.parse(d), n = x.cards.filter((c) => this.wc(c.text) > 6).length; if (!n) return 0;
+    d.cards = x.cards.map((c) => this.t(c.t) + '  ' + (this.wc(c.text) > 6 ? Writer.cardCut(c.text) : c.text)).join('\n'); return n;
+  },
+  layCards(it) { // duży przycisk „Ułóż karty z mówionego”
+    const d = this.draft(it), x = this.parse(d); if (!x.spoken.length && !x.hook) { toast('Najpierw wpisz tekst mówiony.', 'warn'); return; }
+    const c = this.autoCards(x); d.cards = c.map((k) => this.t(k.t) + '  ' + k.text).join('\n'); Term.ok('TEKST', 'ułożono ' + c.length + ' kart z mówionego (do 6 słów)');
+    toast('Ułożone ' + c.length + ' ' + plu(c.length, 'karta', 'karty', 'kart') + ' (do 6 słów, wielkie litery, czasy z lektora). Popraw w polu „Tekst na ekranie” albo zatwierdź tekst.', 'ok', 6500); Ideas.render();
+  },
+  ALT_HINT: 'WERSJA ALTERNATYWNA (do 60 s, bez limitu 45 s): luźniejsza i bardziej merytoryczna niż główna. Mów do osoby 20 do 25 lat: potoczny, ale poprawny polski, obrazy zamiast żargonu. Opisz badanie: jakiego rodzaju (np. metaanaliza), ile prac i osób, z jakich grup, jak mierzono, jakie wyniki z liczbami z DANE; siłę związku przelicz na procenty tylko wtedy, gdy DANE podają taki procent. Dodaj jedno zdanie o ograniczeniu badania (np. ankiety, związek to nie przyczyna). Zachowaj hook i pętlę.',
+  async aiStudy(it) { // „Badanie w skrócie”: opis dla autora
+    if (this.busy) return; const d = this.draft(it); this.busy = true; const pr = progressModal('Opisuję badanie'), run = Term.begin('BADANIE', 'opis badania „' + it.title.slice(0, 30) + '”');
+    try { pr.set(0.2, 'czytam fakty i abstrakty'); d.study = await Writer.study(it, d, d.res); const nb = d.study.bad || []; run.end(nb.length ? 'warn' : true, nb.length ? 'liczby spoza danych: ' + nb.join(', ') : ''); pr.close(); toast('Opis badania gotowy' + (nb.length ? ', ale ' + nb.length + ' liczb nie ma w danych: sprawdź je' : '') + '.', nb.length ? 'warn' : 'ok', 7000); }
+    catch (e) { const m = errText(e); run.end(false, m); pr.close(); toast('Opis badania nie wyszedł: ' + m, 'bad', 9000); } finally { this.busy = false; this.pullUsage(2500); if (this.rev === it.id) Ideas.render(); }
   },
   caption(x) { return x.src ? Writer.capFix(x.caption || '', x.src) || 'Źródła: ' + x.src : x.caption; },
   syncSrc(it, d) { // źródła w polu i w opisie wynikają z zaznaczonych prac; ręcznie wpisane źródło zostaje
@@ -4780,11 +4829,11 @@ const Flow = {
     } catch (e) { const m = errText(e); run.end(false, m); pr.close(); toast('Szukanie badań nie wyszło: ' + m, 'bad', 9000); } finally { this.busy = false; this.pullUsage(2500); if (this.rev === it.id) Ideas.render(); }
   },
   altDraft(a) { return { hook: a.hook, spoken: a.spoken.join('\n'), cards: a.cards.map((c) => this.t(c.t) + '  ' + c.text).join('\n'), dur: a.dur, caption: a.caption, hashtags: a.hashtags.map((x) => '#' + x).join(' '), src: a.src, note: a.note, warn: a.warn || [] }; },
-  async aiAlt(it, again) { // tekst alternatywny: inny kąt i inna formuła hooka, te same badania; „w inny sposób” = kolejny kąt, bez powtórek
-    if (this.busy) return; const d = this.draft(it), dur = clamp(+d.dur || 30, 15, 60); this.busy = true; const n = (d.altN || 0) + 1, pr = progressModal(again ? 'Piszę w inny sposób (wersja ' + n + ')' : 'Piszę tekst alternatywny'), run = Term.begin('TEKST', 'alternatywa #' + n + ' „' + it.title.slice(0, 28) + '”');
+  async aiAlt(it, again) { // tekst alternatywny (v0.36): luźniejszy, merytoryczny, z liczbami i opisem badania, do 60 s; „w inny sposób” = kolejny kąt, bez powtórek
+    if (this.busy) return; const d = this.draft(it), dur = 58; d.altGone = false; this.busy = true; const n = (d.altN || 0) + 1, pr = progressModal(again ? 'Piszę w inny sposób (wersja ' + n + ')' : 'Piszę tekst alternatywny'), run = Term.begin('TEKST', 'alternatywa #' + n + ' „' + it.title.slice(0, 28) + '”');
     try {
       const hist = d.altHist || [], avoid = { hooks: [d.hook, ...hist.map((x) => x.hook)].filter(Boolean).slice(-8), kat: [d.kat, ...hist.map((x) => x.kat)].filter(Boolean).slice(-6) }; pr.set(0.04, 'dane tematu i badania'); const x0 = this.parse(d), base = x0.spoken.length ? { hook: x0.hook, spoken: x0.spoken, cards: x0.cards.map((c) => c.text), caption: Writer.stripSrc(x0.caption) } : null;
-      const r = await Writer.write(it, d, { dur, hint: d.hint, res: d.res, variant: n, avoid, base, step: (p, txt) => { pr.set(p, txt); Term.info('TEKST', txt); } });
+      const r = await Writer.write(it, d, { dur, hint: this.ALT_HINT + (d.hint ? ' ' + d.hint : ''), res: d.res, variant: n, avoid, base, step: (p, txt) => { pr.set(p, txt); Term.info('TEKST', txt); } });
       if (r.spoken.length < 2) throw new Error('Model zwrócił za mało tekstu. Kliknij „Generuj w inny sposób” jeszcze raz.');
       d.res = r.res; if (r.res && r.res.q) d.q = r.res.q; d.altN = n; d.altHist = [...hist, { hook: r.hook, kat: r.kat }].slice(-8);
       d.alt = { n, hook: r.hook, hs: r.hookScore, parts: r.hookParts, f: r.hookF, kat: r.kat, angle: r.angle, spoken: r.spoken, cards: r.cards, caption: r.caption, hashtags: r.hashtags, src: r.src, level: r.level, note: r.note, warn: r.warn, shots: r.shots, proofs: r.proofs, chk: r.checked, fixes: r.fixes, hooks: r.hooks, dur, short: r.short };
@@ -4829,6 +4878,7 @@ const Flow = {
   // ── Zatwierdzenie tekstu → projekt, rolka, komplet do publikacji ──
   async approve(it) {
     if (this.busy) return; const d = this.draft(it); let x = this.parse(d); if (x.problems.some((p) => p.lv === 'bad')) { toast('Najpierw popraw czerwone uwagi.', 'warn'); return; }
+    if (this.shortCards(d)) x = this.parse(d); // karty >6 słów skracam same, żeby nic nie blokowało grafik
     this.busy = true; let pr;
     try {
       await saveNow(); await Publish.loadPlan(); const topic = it.topicId ? (Publish.topics || []).find((t) => t.id === it.topicId) || null : null; let opened = false;
@@ -4871,44 +4921,58 @@ const Flow = {
       else { box.append(h('div', { class: 'fine' }, 'Zaznacz prace, na których ma się oprzeć tekst (AI dostaje ich abstrakty, źródło trafia do opisu). Sprawdzono abstrakty, nie pełne teksty.')); r.items.forEach((q) => { const cb = h('input', { type: 'checkbox' }); cb.checked = !!q.use; cb.addEventListener('change', () => { q.use = cb.checked; if (self.syncSrc(it, d)) { if (ctl.src) ctl.src.value = d.src; if (ctl.caption) ctl.caption.value = d.caption; } upd(); }); box.append(h('label', { class: 'resitem' }, cb, h('div', { class: 'ttl' }, h('b', {}, q.who + ' ' + q.year), ' · ' + q.kindPl + ' · poziom ' + q.level + (lvTxt[q.level] ? ' (' + lvTxt[q.level] + ')' : '') + (q.k ? ' · ' + q.k + ' ' + plu(q.k, 'praca', 'prace', 'prac') : '') + (q.n ? ' · ' + q.n.toLocaleString('pl-PL') + ' osób' : ''), h('div', { class: 'fine' }, q.title.slice(0, 140) + ' ', q.url ? h('a', { href: q.url, target: '_blank', rel: 'noopener' }, 'otwórz ↗') : null)))); }); }
       return box;
     };
-    const altBox = () => { // tekst alternatywny: podgląd, przepisanie do głównych pól, kolejna wersja
+    const altBox = () => { // tekst alternatywny (v0.36): luźniejszy, z liczbami i opisem badania, do 60 s; edytowalny; w kolumnie obok tekstu głównego
       const a = d.alt, box = h('div', { class: 'altbox' });
-      if (!a) { box.append(h('div', { class: 'row', style: { alignItems: 'center' } }, h('h4', { style: { margin: 0, flex: 1 } }, 'Tekst alternatywny'), h('button', { class: 'btn', onclick: () => self.aiAlt(it, false) }, '✨ Generuj tekst alternatywny')), h('div', { class: 'fine' }, 'Inny kąt i inna formuła hooka na tych samych badaniach. Podoba się? „Przepisz do głównego pola”. Nie? „Generuj w inny sposób”.')); if (d.prev) box.append(h('button', { class: 'btn', style: { marginTop: '6px' }, onclick: () => self.undoAdopt(it) }, '↶ Przywróć poprzednią wersję')); return box; }
-      const ap = a.parts || Writer.scoreHookParts(a.hook), px = (() => { try { return self.parse(self.altDraft(a)).problems; } catch (e) { return []; } })();
-      box.append(h('div', { class: 'row', style: { alignItems: 'center' } }, h('h4', { style: { margin: 0, flex: 1 } }, 'Tekst alternatywny · wersja ' + a.n + (d.adopted === a.n ? ' (przepisana do głównego pola)' : ''))),
-        h('div', { class: 'althook' }, a.hook, h('span', { class: 'sc ' + (ap.total === 100 ? 'ok' : 'warn'), title: 'długość ' + ap.L + ' · konkret ' + ap.K + ' · stawka ' + ap.S + ' · front ' + ap.F + ' · adres ' + ap.A }, ap.total + '/100')),
-        h('div', { class: 'fine' }, (a.f ? 'Formuła hooka: ' + a.f + ' · ' : '') + (a.kat ? 'Kąt: ' + a.kat + ' · ' : '') + Writer.wc(a.spoken.join(' ')) + ' słów, ok. ' + Math.round(Writer.wc(a.spoken.join(' ')) / 2.6) + ' s'));
-      if (ap.total < 100) box.append(h('div', { class: 'warnrow' }, '⚠ Hook ' + ap.total + '/100, brakuje: ' + Writer.hookFails(a.hook).join('; ') + '. Kliknij „Generuj w inny sposób”.'));
-      box.append(h('ol', {}, ...a.spoken.map((l) => h('li', {}, l))), h('div', { class: 'altcards' }, 'Na ekranie: ' + a.cards.map((c) => self.t(c.t) + ' ' + c.text).join('  ·  ')), h('div', { class: 'fine' }, 'Opis: ' + a.caption.replace(/\s+/g, ' ').slice(0, 220) + (a.caption.length > 220 ? '…' : '')), h('div', { class: 'fine' }, 'Źródła: ' + (a.src || 'brak') + (a.level ? ' · poziom dowodów ' + a.level + ' (' + (lvTxt[a.level] || '') + ')' : '')));
-      for (const q of px.slice(0, 8)) box.append(h('div', { class: 'warnrow ' + q.lv }, (q.lv === 'bad' ? '✕ ' : '⚠ ') + q.text));
+      if (!a) { box.append(h('h4', {}, 'Tekst alternatywny'), h('div', { class: 'fine' }, 'Luźniejsza, bardziej merytoryczna wersja z liczbami i opisem badania, do 60 s. Podoba się? „Przepisz do głównego pola”. Nie? „Generuj w inny sposób”.'), h('div', { class: 'row', style: { gap: '6px', marginTop: '8px' } }, h('button', { class: 'btn pri', onclick: () => self.aiAlt(it, false) }, '✨ Generuj tekst alternatywny'), d.prev ? h('button', { class: 'btn', onclick: () => self.undoAdopt(it) }, '↶ Przywróć poprzednią wersję') : null)); return box; }
+      const ap = a.parts || Writer.scoreHookParts(a.hook), px = (() => { try { return self.parse(self.altDraft(a)).problems; } catch (e) { return []; } })(), sp = h('textarea', { rows: 12, style: { width: '100%' } }), st = h('div', { class: 'fine' }), hs = h('span', { class: 'sc ' + (ap.total === 100 ? 'ok' : 'warn'), title: 'długość ' + ap.L + ' · konkret ' + ap.K + ' · stawka ' + ap.S + ' · front ' + ap.F + ' · adres ' + ap.A }, ap.total + '/100');
+      sp.value = a.spoken.join('\n'); const info = () => { const w = Writer.wc(a.spoken.join(' ')); st.textContent = w + ' słów, ok. ' + Math.round(w / 2.5) + ' s' + (w / 2.5 > 61 ? ' (ponad 60 s: skróć)' : '') + ' · pierwsza linia to hook'; };
+      sp.addEventListener('input', () => { a.spoken = sp.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean); a.hook = a.spoken[0] || a.hook; info(); }); info();
+      box.append(h('div', { class: 'row', style: { alignItems: 'center' } }, h('h4', { style: { margin: 0, flex: 1 } }, 'Tekst alternatywny' + (a.n ? ' · wersja ' + a.n : '') + (d.adopted === a.n ? ' (przepisana do głównego pola)' : '')), hs),
+        h('div', { class: 'fine' }, (a.kat ? 'Kąt: ' + a.kat + ' · ' : '') + (a.f ? 'formuła hooka: ' + a.f : '')), sp, st);
+      if (ap.total < 100) box.append(h('div', { class: 'warnrow' }, '⚠ Hook ' + ap.total + '/100, brakuje: ' + Writer.hookFails(a.hook).join('; ') + '.'));
+      box.append(h('div', { class: 'altcards' }, 'Na ekranie: ' + a.cards.map((c) => self.t(c.t) + ' ' + c.text).join('  ·  ')), h('div', { class: 'fine' }, 'Opis: ' + a.caption.replace(/\s+/g, ' ').slice(0, 160) + (a.caption.length > 160 ? '…' : '')), h('div', { class: 'fine' }, 'Źródła: ' + (a.src || 'brak') + (a.level ? ' · poziom dowodów ' + a.level + ' (' + (lvTxt[a.level] || '') + ')' : '')));
+      for (const q of px.slice(0, 4)) box.append(h('div', { class: 'warnrow ' + q.lv }, (q.lv === 'bad' ? '✕ ' : '⚠ ') + q.text));
       { const sb = shotsBox(a.shots), pb = proofBox(a.proofs, a.chk); if (sb) box.append(sb); if (pb) box.append(pb); }
-      box.append(h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap', margin: '8px 0 0' } }, h('button', { class: 'btn pri', onclick: () => self.adopt(it) }, '↧ Przepisz do głównego pola'), h('button', { class: 'btn', onclick: () => self.aiAlt(it, true) }, '↻ Generuj w inny sposób'), d.prev ? h('button', { class: 'btn', onclick: () => self.undoAdopt(it) }, '↶ Przywróć poprzednią wersję') : null, h('button', { class: 'btn fix', title: 'Usuń alternatywę', onclick: () => { d.alt = null; Ideas.render(); } }, '✕')));
+      box.append(h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap', margin: '8px 0 0' } }, h('button', { class: 'btn pri', onclick: () => self.adopt(it) }, '↧ Przepisz do głównego pola'), h('button', { class: 'btn', onclick: () => self.aiAlt(it, true) }, '↻ Generuj w inny sposób'), d.prev ? h('button', { class: 'btn', onclick: () => self.undoAdopt(it) }, '↶ Przywróć poprzednią wersję') : null, h('button', { class: 'btn fix', title: 'Usuń alternatywę', onclick: () => { d.alt = null; d.altGone = true; Ideas.render(); } }, '✕')));
       return box;
     };
+    const studyBox = () => { // „Badanie w skrócie” (v0.36): dla autora, nie do publikacji
+      const ev = Writer.EVID[it.topicId || it.id] || {}, sd = d.study || ev.study || null, box = h('div', { class: 'studybox' });
+      box.append(h('div', { class: 'row', style: { alignItems: 'center' } }, h('h4', { style: { flex: 1 } }, '🔬 Badanie w skrócie (dla Ciebie, nie do publikacji)'), h('button', { class: 'btn', style: { flex: '0 0 auto' }, onclick: () => self.aiStudy(it) }, sd ? '↻ Opisz ponownie (AI)' : '✨ Opisz badanie (AI)')));
+      if (!sd) { box.append(h('div', { class: 'fine' }, 'Co badano, kto był w grupach, jakie liczby i wyniki, czy mają sens, co wolno wywnioskować. AI opiera się na pracach zaznaczonych w ramce „Badania do tekstu” (najpierw kliknij „🔎 Szukaj badań”); czego nie ma w abstrakcie, napisze „brak w abstrakcie”.')); return box; }
+      for (const [k, l] of Writer.STUDY_KEYS) box.append(h('div', { class: 'strow' }, h('b', {}, l), h('span', {}, sd[k] || 'brak')));
+      if (sd.ai) box.append(h('div', { class: 'warnrow' }, '⚠ Opis napisało AI (Llama): sprawdź go z abstraktem.' + (sd.bad && sd.bad.length ? ' Liczby spoza danych: ' + sd.bad.join(', ') + '.' : '')));
+      else if (sd.liczby_zrodlo) box.append(h('div', { class: 'fine' }, 'Skąd liczby: ' + sd.liczby_zrodlo));
+      return box;
+    };
+    const capBox = () => { // opis i źródła: zwinięte, małe, obok siebie (v0.36); min. 3 źródła
+      const srcEl = h('textarea', { rows: 3, placeholder: 'Autor Rok (DOI / PMID), Autor Rok (DOI / PMID), …', style: { width: '100%' } }), cap = area('caption', 3, 'Pierwsza linia = hook. Linia „Źródła:” dopisze się sama z pola obok.'), sm = h('summary', {});
+      srcEl.value = d.src || ''; ctl.src = srcEl; const sum = () => { const n = Writer.srcN(d.src || ''); sm.textContent = '📝 Opis posta i źródła · ' + (n >= 3 ? '✓ ' + n + ' ' + plu(n, 'źródło', 'źródła', 'źródeł') : n ? '⚠ tylko ' + n + ' ' + plu(n, 'źródło', 'źródła', 'źródeł') + ' (potrzeba min. 3)' : '⚠ brak źródeł (potrzeba min. 3)') + ' · opis ' + Writer.wc(d.caption || '') + ' słów'; };
+      srcEl.addEventListener('input', () => { d.src = srcEl.value; sum(); upd(); }); srcEl.addEventListener('change', () => { d.caption = Writer.capFix(d.caption || '', d.src); if (ctl.caption) ctl.caption.value = d.caption; sum(); upd(); }); cap.addEventListener('input', sum); sum();
+      return h('details', { class: 'capd' }, sm, h('div', { class: 'row' }, field('Opis posta', cap), field('Źródła (trafią do opisu, min. 3)', srcEl, 'Zaznaczone prace wpisują się tu same; ręczna zmiana zostaje i poprawia linię „Źródła:” w opisie.')), h('div', { class: 'row' }, field('Hashtagi (3)', inp('hashtags', { placeholder: '#trening #regeneracja' })), field('Zastrzeżenie (tylko dla Ciebie)', inp('note'))));
+    };
+    const cardsBar = h('div', { class: 'cardsbar' }, h('button', { class: 'btn pri big', title: 'Układa karty tekstu na ekranie z mówionych zdań: do 6 słów, wielkie litery, czasy z lektora (bez AI, nic nie kosztuje)', onclick: () => self.layCards(it) }, '🎞 Ułóż karty z mówionego'), h('div', { class: 'fine', style: { flex: 1, minWidth: '180px' } }, 'Z tych kart powstają grafiki rolki. Działa zawsze; uwagi o tekście niczego nie blokują.'));
     const paint = () => {
       let x; try { x = self.parse(d); } catch (e) { stat.textContent = 'Błąd: ' + errText(e); return; }
       stat.textContent = 'Mówione: ' + x.stats.sw + ' słów (ok. ' + x.stats.sec + ' s lektora) · kart na ekranie: ' + x.stats.cards + ' · hook: ' + x.stats.hw + ' słów · czas rolki: ' + x.dur + ' s';
       hk.innerHTML = ''; if (x.hook) { const hp = Writer.scoreHookParts(x.hook); hk.append(h('span', { class: 'sc ' + (hp.total === 100 ? 'ok' : 'warn'), style: { marginLeft: 0 } }, 'Hook ' + hp.total + '/100'), ' długość ' + hp.L + ' · konkret ' + hp.K + ' · stawka ' + hp.S + ' · front ' + hp.F + ' · adres ' + hp.A + (hp.total < 100 ? ' — brakuje: ' + Writer.hookFails(x.hook).join('; ') : '')); }
-      probs.innerHTML = ''; for (const p of x.problems) probs.append(h('div', { class: 'warnrow ' + p.lv }, (p.lv === 'bad' ? '✕ ' : '⚠ ') + p.text));
+      probs.innerHTML = ''; for (const p of x.problems) probs.append(h('div', { class: 'warnrow ' + p.lv }, (p.lv === 'bad' ? '✕ ' : '⚠ ') + p.text)); { const lg = x.cards.filter((c) => Writer.wc(c.text) > 6).length; if (lg) probs.append(h('div', { style: { margin: '4px 0' } }, h('button', { class: 'btn', onclick: () => { self.shortCards(d); Ideas.render(); } }, '✂ Skróć ' + lg + ' ' + plu(lg, 'kartę', 'karty', 'kart') + ' do 6 słów'))); }
       ok.disabled = x.problems.some((p) => p.lv === 'bad'); strip.innerHTML = '';
       try { const cards = x.cards.length ? x.cards : x.hook || x.spoken.length ? self.autoCards(x) : []; if (cards.length) Ideas.cardsToScenes({ title: it.title, cards, spoken: x.spoken, dur: x.dur, tag: it.tag }, x.dur).forEach((c, i) => { const sc = makeScene(c.kind, Object.assign({}, c, { total: 0, idx: null, num: c.num != null ? c.num : i }), 'story', i + (hash32(it.id) % 3)); strip.append(h('div', { class: 'card sm' }, thumb(sc, 0, 120), h('div', { class: 'cap' }, h('span', {}, (i + 1) + '. ' + self.t(cards[i].t))))); }); } catch (e) { console.warn(e); }
     }, upd = debounce(paint, 250);
     M.append(h('div', { class: 'row', style: { alignItems: 'center' } }, h('div', { style: { flex: 1 } }, h('div', { class: 'fine' }, '2 z 4 · Weryfikacja tekstu'), h('h3', { style: { margin: '2px 0 0' } }, (it.num ? it.num + ' · ' : '') + it.title)), h('button', { class: 'btn fix', onclick: () => self.back() }, '← Lista pomysłów')));
     for (const c of Ideas.checks(it)) M.append(h('div', { class: 'warnrow ' + c.lv }, '⚠ ' + c.text + ' ', c.url ? h('a', { href: c.url, target: '_blank', rel: 'noopener' }, 'zobacz') : null));
     if (!(it.src || d.src)) M.append(h('div', { class: 'hint', style: { margin: '6px 0' }, html: rich('Ten pomysł nie ma własnego źródła: tekst oprze się na badaniach znalezionych w ramce „Badania do tekstu” (Europe PMC). Sprawdź je, zanim zatwierdzisz.') }));
-    M.append(h('div', { class: 'row', style: { margin: '10px 0 4px', flexWrap: 'wrap' } }, h('button', { class: 'btn' + (empty ? ' pri' : ''), onclick: () => self.aiDraft(it) }, empty ? '✨ Napisz tekst z AI' : '✨ Przepisz tekst z AI'), h('button', { class: 'btn', onclick: () => self.fromDoc(it) }, '📥 Z dokumentu Agent John'), empty ? null : h('button', { class: 'btn', title: 'Szuka w badaniach dowodu dla hooka, każdego zdania lektora, karty i zdania opisu. Niczego nie zmienia.', onclick: () => self.aiCheck(it, false) }, '✓ Sprawdź zdania w badaniach'), empty ? null : h('button', { class: 'btn', title: 'Zdania bez dowodu przepisuje z faktów, a gdy się nie da, usuwa. Zamienia też język statystyki na zwykły.', onclick: () => self.aiCheck(it, true) }, '🛠 Popraw zdania bez dowodu'), h('button', { class: 'btn', title: 'Układa karty tekstu na ekranie z mówionych zdań (bez AI)', onclick: () => { const x = self.parse(d); d.cards = self.autoCards(x).map((c) => self.t(c.t) + '  ' + c.text).join('\n'); Ideas.render(); } }, '↻ Ułóż karty z mówionego')),
+    M.append(h('div', { class: 'row', style: { margin: '10px 0 4px', flexWrap: 'wrap' } }, h('button', { class: 'btn' + (empty ? ' pri' : ''), onclick: () => self.aiDraft(it) }, empty ? '✨ Napisz tekst z AI' : '✨ Przepisz tekst z AI'), h('button', { class: 'btn', onclick: () => self.fromDoc(it) }, '📥 Z dokumentu Agent John'), empty ? null : h('button', { class: 'btn', title: 'Szuka w badaniach dowodu dla hooka, każdego zdania lektora, karty i zdania opisu. Niczego nie zmienia.', onclick: () => self.aiCheck(it, false) }, '✓ Sprawdź zdania w badaniach'), empty ? null : h('button', { class: 'btn', title: 'Zdania bez dowodu przepisuje z faktów, a gdy się nie da, usuwa. Zamienia też język statystyki na zwykły.', onclick: () => self.aiCheck(it, true) }, '🛠 Popraw zdania bez dowodu')),
       h('div', { class: 'fine' }, 'Szkic od AI to 9 do 12 zapytań (plan, hooki, skrypt, potem kontrola każdego zdania w badaniach): ok. 1500 do 2500 neuronów (15 do 25% dziennego limitu 10 000). „✓ Sprawdź zdania” to ok. 300 do 500 neuronów, szukanie badań w Europe PMC nic nie kosztuje. Bez klucza Claude pisze Llama: słabsza po polsku, więc liczby, zasady i dowody sprawdza też kod, a Ty czytasz całość.'));
     if (d.err) M.append(h('div', { class: 'warnrow bad' }, 'Ostatnia próba AI nie wyszła: ' + d.err + '. Kliknij „Napisz tekst z AI” jeszcze raz. Jeśli się powtarza: Start → Terminal → „Kopiuj” i wklej mi log.'));
     M.append(resBox(), field('Wskazówki dla AI (opcjonalnie)', inp('hint', { placeholder: 'np. zacznij od mitu o rozciąganiu; ton: żartobliwy; dodaj scenę z siłowni' }), 'Mają pierwszeństwo przed pomysłami AI, ale nie zwalniają z zasad marki.'));
     if (d.hooks && d.hooks.length > 1) M.append(h('div', { class: 'fld' }, h('label', {}, 'Warianty hooka (kliknij, żeby podmienić)'), h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '6px' } }, ...d.hooks.map((k) => h('button', { class: 'btn' + (k.t === d.hook ? ' pri' : ''), title: (k.f ? 'Formuła: ' + k.f + '. ' : '') + (k.v ? (k.v.st === 'ok' ? 'Dowód: ' + (k.v.from || 'w badaniach') + '. ' : 'Bez pewnego dowodu: ' + (k.v.why || '') + '. ') : '') + 'Karta na ekran: ' + k.s, onclick: () => self.pickHook(it, k) }, (k.v && k.v.st === 'ok' ? '✓ ' : k.v ? '⚠ ' : '') + k.t + (k.score != null ? '  ·  ' + k.score + '/100' : '') + (k.f ? '  ·  ' + k.f : ''))))));
     if (d.fixes && d.fixes.length) M.append(h('div', { class: 'fine' }, 'Poprawione automatycznie wg zasad marki: ' + d.fixes.join(', ')));
     { const sb = shotsBox(d.shots), pb = proofBox(d.proofs, d.chk); if (sb) M.append(sb); if (pb) M.append(pb); }
-    M.append(field('Hook (pierwsze zdanie rolki)', inp('hook', { placeholder: 'max 9 słów' })), hk, field('Mówione (lektor): jedno zdanie w linii', area('spoken', 7, 'Minuta decyduje, czy rozciąganie kradnie ci siłę.\nDo sześćdziesięciu sekund…'), 'Trafia do Audio (prompter) i do scen jako tekst lektora.'),
-      field('Tekst na ekranie: czas i tekst, jedna karta w linii', area('cards', 7, '0:00  MINUTA DECYDUJE\n0:04  DO 60 s: SPADEK 1-2%\n0:26  Obserwuj po więcej'), 'Format 0:03  TEKST. Pierwsza karta = okładka rolki, ostatnia = wezwanie do obserwacji; liczby z % dostają dużą kartę.'),
-      altBox(),
-      h('div', { class: 'row' }, field('Czas rolki (s)', inp('dur', { type: 'number', min: 8, max: 90 })), field('Źródła (trafią do opisu)', (() => { const e = inp('src', { placeholder: 'Autor Rok (DOI / PMID), Autor Rok (DOI / PMID), …' }); e.addEventListener('change', () => { d.caption = Writer.capFix(d.caption || '', d.src); if (ctl.caption) ctl.caption.value = d.caption; upd(); }); return e; })(), 'Co najmniej 3, skrótami po przecinku. Zaznaczone prace wpisują się tu same; ręczna zmiana zostaje i poprawia linię „Źródła:” w opisie.')),
-      field('Opis posta', area('caption', 5, 'Pierwsza linia = hook. Linia „Źródła:” dopisze się sama z pola obok.')), h('div', { class: 'row' }, field('Hashtagi', inp('hashtags', { placeholder: '#trening #regeneracja' })), field('Zastrzeżenie (tylko dla Ciebie)', inp('note'))),
-      h('div', { class: 'ph', style: { marginTop: '10px' } }, 'Podgląd kart i uwagi'), stat, probs, strip, h('div', { style: { position: 'sticky', bottom: 0, background: 'var(--bg)', padding: '10px 0', display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } }, ok, h('span', { class: 'fine' }, 'Po zatwierdzeniu powstaje projekt z numerem, rolka w Wideo, lektor w Audio i komplet w Publikacji.')));
+    const mainCol = h('div', { class: 'edcol' }, h('h4', {}, 'Tekst główny'), field('Hook (pierwsze zdanie rolki)', inp('hook', { placeholder: 'max 9 słów' })), hk, field('Mówione (lektor): jedno zdanie w linii', area('spoken', 7, 'Minuta decyduje, czy rozciąganie kradnie ci siłę.\nDo sześćdziesięciu sekund…'), 'Trafia do Audio (prompter) i do scen jako tekst lektora.'),
+      field('Tekst na ekranie: czas i tekst, jedna karta w linii', area('cards', 6, '0:00  MINUTA DECYDUJE\n0:04  DO 60 s: SPADEK 1-2%\n0:26  Obserwuj po więcej'), 'Format 0:03  TEKST, do 6 słów na kartę. Pierwsza karta = okładka rolki, ostatnia = wezwanie.'), cardsBar, field('Czas rolki (s)', inp('dur', { type: 'number', min: 8, max: 90 })));
+    M.append(h('div', { class: 'edgrid' }, mainCol, h('div', { class: 'edcol' }, altBox())), studyBox(), capBox(), h('div', { class: 'ph', style: { marginTop: '10px' } }, 'Podgląd kart i uwagi'), stat, probs, strip, h('div', { style: { position: 'sticky', bottom: 0, background: 'var(--bg)', padding: '10px 0', display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } }, ok, h('span', { class: 'fine' }, 'Po zatwierdzeniu powstaje projekt z numerem, rolka w Wideo, lektor w Audio i komplet w Publikacji.')));
     paint();
   },
 
@@ -5104,7 +5168,6 @@ const Start = {
   show() {
     if (!this.built) { this.built = true; } this.render();
     Publish.loadPlan().then(() => { if (S.tab === 'start') this.render(); }).catch(() => {});
-    if (!this.checked) { this.checked = true; setTimeout(() => { Term.check().catch((e) => Term.bad('SYS', errText(e))); }, 350); }
   },
   STEPS: {
     rolka: ['Wybierz temat i kliknij „Zacznij”', 'Sprawdź tekst: hook, lektor, karty (AI pisze szkic, Ty poprawiasz)', 'Wideo: dopracuj montaż, nagraj głos w Audio', 'Publikacja: opis, miniatura, wysyłka'],
@@ -5134,7 +5197,14 @@ const Start = {
         h('button', { class: 'btn sm', onclick: () => reelsDialog() }, '📂 Moje rolki (Ctrl+O)')));
     r.append(h('div', { class: 'stwrap' }, h('div', { class: 'stmain' }, h('h2', {}, 'Co dziś tworzysz?'),
       h('div', { class: 'stgrid' }, card('rolka', '🎬', 'Rolka', 'Pionowe wideo 9:16 z lektorem i napisami', (it) => Flow.open(it)), card('karuzela', '🖼', 'Karuzela', 'Kilka slajdów 4:5 do przesuwania', (it) => { Ideas.selId = it.id; Ideas.makeCarousel(it); }), card('post', '📝', 'Post', 'Jeden obraz 4:5 z jedną myślą', (it) => { Ideas.selId = it.id; Ideas.makePost(it); })),
-      ), side), h('div', { class: 'sttools' }, Term.ui()));
+      ), side), h('div', { class: 'sttools' }, this.diag()));
+  },
+  diagOpen: false,
+  diag() { // v0.36: terminal i usługi zwinięte; budują się dopiero po otwarciu, nic nie sprawdza się samo (przycisk „Sprawdź połączenia” w środku)
+    const bad = Term.buf.filter((e) => e.st === 'bad').length, sm = h('summary', {}, '🩺 Diagnostyka i usługi (zwinięte, nic nie sprawdza się samo)' + (bad ? ' · ✗ ' + bad + ' w logu' : '')), box = h('details', { class: 'diag' }, sm);
+    const fill = () => { if (!box.querySelector('.tgrid')) box.append(Term.ui()); };
+    box.addEventListener('toggle', () => { this.diagOpen = box.open; if (box.open) fill(); }); if (this.diagOpen) { box.open = true; fill(); }
+    return box;
   },
 };
 
@@ -5355,7 +5425,7 @@ async function boot() {
   document.addEventListener('visibilitychange', () => { if (document.hidden && P.cur && P.dirty) saveNow(); }); window.addEventListener('beforeunload', () => { if (P.cur && P.dirty) saveNow(); });
   window.addEventListener('error', (e) => { if (e.message && !/ResizeObserver/.test(e.message)) toast('Błąd aplikacji (' + APP.ver + '): ' + e.message, 'bad', 9000); }); window.addEventListener('unhandledrejection', (e) => { console.error(e.reason); toast('Błąd (' + APP.ver + '): ' + errText(e.reason), 'bad', 9000); });
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* opcjonalne */ }
-  Flow.pullUsage(800); setInterval(() => Flow.pullUsage(), 300000);
+  Flow.pullUsage(800); setInterval(() => { if (!document.hidden) Flow.pullUsage(); }, 600000); // licznik AI co 10 min i tylko gdy karta jest widoczna
   try {
     const last = localStorage.getItem('css-last'), list = await listProjects(); let id = list.find((p) => p.id === last) ? last : (list[0] && list[0].id);
     if (!id) { await createProject('Mój pierwszy projekt'); toast('Marka i pomysły ładują się same (Drive, Instagram). Zacznij od zakładki Start: wybierz temat i kliknij „▶ Zacznij”.', 'info', 9000); } else await openProject(id);
@@ -5376,7 +5446,8 @@ async function checkUpdate() {
   } catch (e) { /* brak sieci: sprawdzimy później */ }
 }
 setTimeout(() => { try { QuickIdea.flush(); } catch (e) { /* kolejka pomysłów: następna próba przy zapisie */ } }, 5000);
-setTimeout(checkUpdate, 15000); setInterval(checkUpdate, 5 * 60 * 1000); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+let lastUpd = 0; const chkUpd = () => { if (document.hidden || Date.now() - lastUpd < 600000) return; lastUpd = Date.now(); checkUpdate(); }; // nowa wersja: co 15 min i najwyżej raz na 10 min
+setTimeout(() => { lastUpd = Date.now(); checkUpdate(); }, 15000); setInterval(chkUpd, 15 * 60 * 1000); document.addEventListener('visibilitychange', () => { if (!document.hidden) chkUpd(); });
 boot();
 
 </script>

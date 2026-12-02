@@ -1,4 +1,4 @@
-# Creative Studio Social · v0.35
+# Creative Studio Social · v0.36
 
 Studio treści na social media w przeglądarce: marka → grafiki (karuzele) → wideo (rolki 9:16) → audio → publikacja na Instagram, YouTube Shorts, TikTok i Facebook Reels.
 Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projects.michus.workers.dev/06/
@@ -44,6 +44,16 @@ Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projec
 
 1. Analiza w przeglądarce (canvas, bez kluczy): poświaty (kolor i pozycja), pasek postępu, stopka, bloki tekstu, zdjęcie, akcenty → „DNA” układu, które steruje wszystkimi szablonami.
 2. Wzorzec domyślny: karuzela „Po kontuzji” (v4). Własny materiał (obrazy lub wideo rolki) nadpisuje DNA w projekcie; rodzaje slajdów są rozpoznawane zgrubnie.
+
+## Zmiany v0.36 (układ edytora tekstu, badanie w skrócie, karty)
+
+1. Edytor rolki: tekst główny i tekst alternatywny leżą obok siebie (dwie kolumny, pola o połowę mniejsze). Alternatywa jest luźniejsza, merytoryczna, z liczbami i opisem badania, do 60 s (58 s). Dla R005 gotowa wersja jest od razu w polu (`Writer.EVID.T07.alt`); „Przepisz do głównego pola” i „Generuj w inny sposób” działają jak wcześniej.
+2. Nowe pole „🔬 Badanie w skrócie”: co badano, kto był w grupach (także: czy była grupa kontrolna), jakie liczby, jakie wyniki, czy mają sens, jakie wnioski. Dla R005 wypełnione ręcznie z zapisem źródła liczb; dla innych tematów przycisk „✨ Opisz badanie (AI)” (`Writer.study`: tylko z DANE, czego brak pisze „brak w abstrakcie”, liczby spoza danych są oznaczane).
+3. Opis posta, źródła, hashtagi i zastrzeżenie są w zwijanym menu (domyślnie zwinięte, jeden pasek z liczbą źródeł; minimum 3).
+4. „🎞 Ułóż karty z mówionego”: duży wyróżniony przycisk pod polem kart. Karty są ≤6 słów, WIELKIMI LITERAMI, z liczbą, czasy z miejsca linii w lektorze (`Flow.autoCards`, `Writer.cardCut`). Ostrzeżenie „karty mają więcej niż 6 słów” niczego nie blokuje: zatwierdzenie samo skraca zbyt długie karty (`Flow.shortCards`), jest też przycisk „✂ Skróć”.
+5. Strona startowa: diagnostyka (terminal i Usługi) jest zwinięta i buduje się dopiero po otwarciu; nic nie sprawdza się samo. Licznik AI odświeża się co 10 min, sprawdzenie nowej wersji co 15 min i tylko gdy karta jest widoczna.
+6. R005: tekst główny (43 badania, 17%, 2%, 10%) i alternatywa sprawdzone na liczbach z DANE. Liczby z tabel pochodzą z zaakceptowanego rękopisu pracy czytanego przez narzędzie do stron (nie z PDF); przed publikacją porównaj z wersją z czasopisma (PSPR, DOI 10.1177/1088868315596286). Brak w tekście eksperymentu i grupy kontrolnej: to metaanaliza badań ankietowych.
+7. Nieprzetestowane na żywo: generowanie alternatywy i opisu badania przez Llamę na Workerze (test z atrapą odpowiedzi przeszedł).
 
 ## Zmiany v0.35 (porządek po v0.34)
 

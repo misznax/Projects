@@ -6,7 +6,6 @@ const Start = {
   show() {
     if (!this.built) { this.built = true; } this.render();
     Publish.loadPlan().then(() => { if (S.tab === 'start') this.render(); }).catch(() => {});
-    if (!this.checked) { this.checked = true; setTimeout(() => { Term.check().catch((e) => Term.bad('SYS', errText(e))); }, 350); }
   },
   STEPS: {
     rolka: ['Wybierz temat i kliknij „Zacznij”', 'Sprawdź tekst: hook, lektor, karty (AI pisze szkic, Ty poprawiasz)', 'Wideo: dopracuj montaż, nagraj głos w Audio', 'Publikacja: opis, miniatura, wysyłka'],
@@ -36,6 +35,13 @@ const Start = {
         h('button', { class: 'btn sm', onclick: () => reelsDialog() }, '📂 Moje rolki (Ctrl+O)')));
     r.append(h('div', { class: 'stwrap' }, h('div', { class: 'stmain' }, h('h2', {}, 'Co dziś tworzysz?'),
       h('div', { class: 'stgrid' }, card('rolka', '🎬', 'Rolka', 'Pionowe wideo 9:16 z lektorem i napisami', (it) => Flow.open(it)), card('karuzela', '🖼', 'Karuzela', 'Kilka slajdów 4:5 do przesuwania', (it) => { Ideas.selId = it.id; Ideas.makeCarousel(it); }), card('post', '📝', 'Post', 'Jeden obraz 4:5 z jedną myślą', (it) => { Ideas.selId = it.id; Ideas.makePost(it); })),
-      ), side), h('div', { class: 'sttools' }, Term.ui()));
+      ), side), h('div', { class: 'sttools' }, this.diag()));
+  },
+  diagOpen: false,
+  diag() { // v0.36: terminal i usługi zwinięte; budują się dopiero po otwarciu, nic nie sprawdza się samo (przycisk „Sprawdź połączenia” w środku)
+    const bad = Term.buf.filter((e) => e.st === 'bad').length, sm = h('summary', {}, '🩺 Diagnostyka i usługi (zwinięte, nic nie sprawdza się samo)' + (bad ? ' · ✗ ' + bad + ' w logu' : '')), box = h('details', { class: 'diag' }, sm);
+    const fill = () => { if (!box.querySelector('.tgrid')) box.append(Term.ui()); };
+    box.addEventListener('toggle', () => { this.diagOpen = box.open; if (box.open) fill(); }); if (this.diagOpen) { box.open = true; fill(); }
+    return box;
   },
 };

@@ -29,57 +29,58 @@
    "status": "tekst do akceptacji",
    "doc": "1m3Lh452Jq35bLLbq-FdFMP1UErtnAQVGOW8Tw8lxDpw",
    "hook": "Perfekcjonisto, 43 badania sprawdziły, co cię wypala",
-   "dur": 39,
+   "dur": 44,
    "spoken": [
     "Perfekcjonisto, 43 badania sprawdziły, co cię wypala",
     "Wysokie wymagania wobec siebie czy strach przed błędem?",
-    "Razem niemal 10 tysięcy osób z pracy, sportu i szkoły. Naukowcy porównali, kto się wypala",
-    "Dobra wiadomość: kto stawiał sobie wysokie wymagania, wypalał się tak samo często jak inni albo odrobinę rzadziej",
-    "Zła wiadomość: kto bał się błędu i wątpił w swoje wyniki, wypalał się wyraźnie częściej",
-    "Autor badania tłumaczy: z takiego stresu bierze się wypalenie, czyli moment, gdy przestaje ci zależeć",
-    "Jego rada: stawiaj realne cele, traktuj porażkę jak lekcję i wybaczaj sobie potknięcia",
-    "Wyślij to perfekcjoniście, który nigdy nie odpuszcza"
+    "Naukowcy sprawdzili prawie 10 tysięcy ludzi z pracy, sportu i szkoły",
+    "Wypalenie to moment, gdy przestaje ci zależeć",
+    "Strach przed błędem to głos w głowie: „zawiodę innych, nie sprostam”",
+    "Ten strach tłumaczy 17% tego, dlaczego jedni się wypalają, a drudzy nie",
+    "Same wysokie wymagania wobec siebie: 2%, czyli prawie nic",
+    "Wymagania bez strachu: 10%, ale na plus, bo tacy ludzie wypalają się rzadziej",
+    "Autor badania mówi, że strach to stres, z którego bierze się wypalenie. Jego rada: traktuj porażkę jak lekcję i wybaczaj sobie potknięcia",
+    "Wyślij to perfekcjoniście, który właśnie przyszedł ci na myśl"
    ],
    "cards": [
     {
      "t": 0,
-     "text": "CO CIĘ WYPALA, PERFEKCJONISTO?"
-    },
-    {
-     "t": 3,
-     "text": "WYMAGANIA CZY STRACH PRZED BŁĘDEM?"
+     "text": "43 BADANIA: CO CIĘ WYPALA?"
     },
     {
      "t": 6,
-     "text": "43 BADANIA · 9838 OSÓB"
+     "text": "9838 OSÓB: PRACA, SPORT, SZKOŁA"
     },
     {
-     "t": 12,
-     "text": "WYSOKIE WYMAGANIA: WYPALENIE NIE CZĘŚCIEJ"
+     "t": 10,
+     "text": "WYPALENIE: PRZESTAJE CI ZALEŻEĆ"
     },
     {
-     "t": 19,
-     "text": "STRACH PRZED BŁĘDEM: WYPALENIE CZĘŚCIEJ"
+     "t": 17,
+     "text": "STRACH PRZED BŁĘDEM: 17%"
     },
     {
-     "t": 25,
-     "text": "AUTOR: PRZESTAJE CI ZALEŻEĆ"
+     "t": 22,
+     "text": "SAME WYMAGANIA: 2%"
+    },
+    {
+     "t": 26,
+     "text": "WYMAGANIA BEZ STRACHU: 10%"
     },
     {
      "t": 31,
-     "text": "REALNE CELE · WYBACZ SOBIE"
+     "text": "RADA AUTORA: PORAŻKA = LEKCJA"
     },
     {
-     "t": 36,
+     "t": 39,
      "text": "WYŚLIJ PERFEKCJONIŚCIE"
     }
    ],
    "shots": [
     "0:00-0:03 Ty do kamery, ruch od pierwszej klatki (np. odkładasz hantle), mówisz hook",
-    "0:03-0:12 na ekranie dwie kolumny: „wysokie wymagania” i „strach przed błędem”, Ty komentujesz z boku",
-    "0:12-0:25 plansza 43 badania i 9838 osób, potem zbliżenie do kamery przy „dobra wiadomość” i „zła wiadomość” (inny kadr przy każdej)",
-    "0:25-0:36 Ty do kamery, odliczasz na palcach: realne cele, porażka jak lekcja, wybaczanie sobie",
-    "0:36-0:39 do kamery, wskazujesz na kamerę („wyślij”), pętla do słowa „perfekcjonisto”"
+    "0:03-0:14 plansza 43 badania i 9838 osób, potem Ty komentujesz z boku",
+    "0:14-0:34 na ekranie paski: 17%, 2%, 10% (strach, same wymagania, wymagania bez strachu)",
+    "0:34-0:44 do kamery: rada autora, na końcu wskazujesz na kamerę („wyślij”), pętla do słowa „perfekcjonisto”"
    ],
    "facts": [
     {
@@ -98,7 +99,7 @@
    "src": "Hill i Curran 2016 (DOI 10.1177/1088868315596286, PMID 26231736), Madigan i in. 2015 (DOI 10.1123/jsep.2014-0266), Olsson i in. 2022 (J Clin Sport Psychol), komunikat SPSP 2015 (wyjaśnienie i rada autora)",
    "level": "U",
    "note": "Zależności z pracy, sportu i edukacji, nie dowód przyczyny. Sprawdzono abstrakty i komunikat prasowy autorów, nie pełne teksty. Wyjaśnienie („przestaje zależeć”) i rada pochodzą od autora badania, nie z liczb.",
-   "caption": "Perfekcjonisto, 43 badania sprawdziły, co cię wypala 🔥\nNaukowcy zebrali razem 43 badania z pracy, sportu i szkoły, łącznie 9838 osób, i porównali, kto się wypala. Kto stawiał sobie wysokie wymagania, wypalał się tak samo często jak inni albo odrobinę rzadziej. Kto bał się błędu i wątpił w swoje wyniki, wypalał się wyraźnie częściej. Autor badania tłumaczy, że z takiego stresu bierze się wypalenie, czyli moment, gdy przestaje ci zależeć, i radzi stawiać realne cele, traktować porażkę jak lekcję i wybaczać sobie potknięcia. Dwie prace o sportowcach pokazują ten sam kierunek: w trzymiesięcznej obserwacji młodych sportowców strach przed błędem zapowiadał wzrost wypalenia, a wysokie wymagania jego spadek; u 256 dorosłych sportowców wypalenie szło w parze ze strachem przed błędem, a przy wysokich wymaganiach było rzadsze albo bez związku. To zależności, nie dowód, że jedno powoduje drugie, a w niektórych analizach wyniki różniły się zależnie od dziedziny (praca, sport, szkoła).\n💬 Wyślij to perfekcjoniście, który nigdy nie odpuszcza.\n\nŹródła: Hill i Curran 2016 (DOI 10.1177/1088868315596286, PMID 26231736), Madigan i in. 2015 (DOI 10.1123/jsep.2014-0266), Olsson i in. 2022 (J Clin Sport Psychol), komunikat SPSP 2015 (wyjaśnienie i rada autora). Sprawdzono abstrakty i komunikat, nie pełne teksty.",
+   "caption": "Perfekcjonisto, 43 badania sprawdziły, co cię wypala 🔥\nZebrano wyniki prawie 10 tysięcy osób z pracy, sportu i szkoły. Strach przed błędem szedł w parze z wypaleniem wyraźnie mocniej niż same wysokie wymagania wobec siebie. To związek z ankiet, bez dowodu przyczyny.\n💬 Wyślij to perfekcjoniście, który właśnie przyszedł ci na myśl",
    "hashtags": [
     "perfekcjonizm",
     "wypalenie",
