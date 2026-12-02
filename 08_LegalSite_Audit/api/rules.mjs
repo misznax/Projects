@@ -4,8 +4,8 @@
 import { LINKS } from './deliverables.mjs';
 import { hasDoc } from './scanner.mjs';
 
-export const RULES_VERSION = '2026-12-01.1';
-const ON = '2026-12-01';
+export const RULES_VERSION = '2026-12-02.1';
+const ON = '2026-12-02';
 const SEV = { wysoki: 3, sredni: 2, niski: 1 };
 export const KIND = { obowiazek: 'Obowiązek prawny', zalezny: 'Wymóg zależny od okoliczności', dobra_praktyka: 'Dobra praktyka', techniczna: 'Rekomendacja techniczna' };
 export const STATUS = {
@@ -90,8 +90,13 @@ export const RULES = [
     applies: (f) => f.collectsData || 'Nie wykryto zbierania danych – jeśli strona jest wyłącznie wizytówką bez formularzy i śledzenia, polityka nie jest wymagana (zalecana).',
     check(f) {
       if (!f.s) return NOSCAN;
-      if (hasDoc(f.s, 'privacy') || hasDoc(f.s, 'privacy_text')) return R('ok', 'wykryte (skan statyczny)', 'Znaleziono: ' + fmtList([...(f.s.docs.privacy || []), ...(f.s.docs.privacy_text || []), ...(f.s.docLinks.privacy || []).map((x) => x.href)].filter((x, i, a) => a.indexOf(x) === i), 2));
-      return R('gap', 'wykryte (skan statyczny)', 'Nie znaleziono strony ani linku do polityki prywatności (sprawdzono linki w nawigacji i stopce na przeskanowanych stronach).');
+      const pv = f.s.privacy;
+      if (!pv) return R('check', 'stary skan', 'Skan wykonano starszą wersją narzędzia – uruchom skan ponownie, aby sprawdzić treść polityki.');
+      if (pv.verdict === 'ok') return R('ok', 'wykryte (treść pobrana i sprawdzona)', `Strona polityki: ${pv.url} (HTTP ${pv.status}, ${pv.words} słów). Wykryte frazy: ${fmtList(pv.found, 6)}.`);
+      if (pv.verdict === 'thin') return R('gap', 'wykryte (treść pobrana)', `Strona ${pv.url} jest nazwana jak polityka prywatności, ale ${pv.reason}.`, 'Treść jest zbyt krótka lub niekompletna, by uznać ją za politykę prywatności.');
+      if (pv.verdict === 'broken') return R('gap', 'wykryte (link nie działa)', 'Link do polityki prywatności prowadzi do błędu: ' + fmtList(pv.broken.map((x) => `${x.href} (HTTP ${x.status || 'błąd'})`), 2));
+      if (pv.verdict === 'unfetched') return R('check', 'niepełny skan', `Znaleziono link do polityki (${pv.links[0].href}), ale ${pv.reason} – sprawdź ręcznie.`);
+      return R('gap', 'wykryte (skan statyczny)', `Nie znaleziono strony ani linku do polityki prywatności na ${f.s.okN} przeskanowanych stronach (sprawdzono menu, stopkę i treść stron).`);
     },
     consequence: 'Naruszenie obowiązku informacyjnego – ryzyko kontroli i kary administracyjnej UODO.', fix: 'Opublikuj politykę prywatności i podlinkuj ją w stopce oraz przy każdym formularzu.',
     ask: 'Czy polityka prywatności jest opublikowana i podlinkowana w stopce?', deliver: ['firma', 'rodo_kontakt', 'opis_przetwarzania', 'dok_zatwierdzenie'],
@@ -104,11 +109,12 @@ export const RULES = [
     applies: (f) => f.collectsData || false,
     check(f) {
       if (!f.s) return NOSCAN;
-      if (!f.s.privacyEl) return hasDoc(f.s, 'privacy') ? R('check', 'niepełny skan', 'Polityka jest dostępna tylko jako plik/link, którego treści skan nie przeanalizował (np. PDF) – sprawdź ręcznie.') : R('unknown', 'brak danych', 'Brak polityki do oceny treści.');
+      const pv = f.s.privacy || {};
+      if (!f.s.privacyEl) return pv.verdict === 'unfetched' ? R('check', 'niepełny skan', 'Polityka jest dostępna tylko jako plik/link, którego treści skan nie przeanalizował (np. PDF) – sprawdź ręcznie.') : R('unknown', 'brak danych', pv.verdict === 'broken' ? 'Link do polityki nie działa – brak treści do oceny.' : 'Brak polityki do oceny treści.');
       const el = f.s.privacyEl, need = { administrator: 'administrator', cel: 'cele', podstawa: 'podstawy prawne', odbiorcy: 'odbiorcy', okres: 'okres przechowywania', prawa: 'prawa osoby (dostęp, sprostowanie, usunięcie, ograniczenie, sprzeciw, przenoszenie)', skarga: 'prawo skargi do UODO', dobrowolnosc: 'dobrowolność/wymóg podania danych', kontakt: 'kontakt' };
       if (f.newsletter || f.analytics || f.ads) need.cofniecie = 'prawo do cofnięcia zgody';
       const miss = Object.entries(need).filter(([k]) => !el[k]).map(([, v]) => v);
-      const ev = ['Analiza słów kluczowych na stronie: ' + f.s.privacyUrl + ' (skan sprawdza obecność fraz, nie poprawność ani kompletność merytoryczną).'];
+      const ev = [`Analiza słów kluczowych na stronie: ${f.s.privacyUrl} (${pv.words || '?'} słów; skan sprawdza obecność fraz, nie poprawność ani kompletność merytoryczną).`];
       return miss.length ? R('gap', 'wykryte (słowa kluczowe)', ...ev, 'Nie wykryto fraz dotyczących: ' + miss.join('; ')) : R('ok', 'wykryte (słowa kluczowe)', ...ev, 'Wykryto frazy dla wszystkich wymaganych elementów – nadal wymagany przegląd merytoryczny.');
     },
     consequence: 'Niepełna informacja = naruszenie art. 13; ryzyko wezwania UODO do uzupełnienia.', fix: 'Uzupełnij politykę o brakujące elementy (patrz lista) zgodnie z rzeczywistym przetwarzaniem.',
@@ -479,6 +485,58 @@ export const RULES = [
   },
 ];
 
+// ── Dowody: gdzie dokładnie (adres strony + fragment kodu) skan to znalazł albo czego i gdzie szukał ──
+const P = (where, what, code = '') => ({ where, what, code });
+const okPagesOf = (f) => f.s.pages.filter((p) => p.status >= 200 && p.status < 300);
+const SEARCHED = {
+  'rodo.policy': 'linków i stron o nazwie/tytule: polityka prywatności, RODO, klauzula informacyjna, privacy',
+  'cookies.info': 'linków i stron: polityka cookies / ciasteczka; wzmianki o cookies w polityce prywatności',
+  'shop.terms': 'linków i stron: regulamin, warunki sprzedaży/korzystania',
+  'shop.withdrawal': 'pouczenia o odstąpieniu (frazy „prawo odstąpienia”, „odstąpić od umowy w terminie 14 dni”), wzoru formularza, stron zwrot/odstąpienie',
+  'shop.precontract': 'cen, informacji o dostawie i płatnościach, reklamacjach (strony dostawa/płatności/reklamacje i frazy w treści)',
+  'shop.complaints': 'strony/fraz o reklamacjach i rękojmi (reklamacja + termin/adres/tryb)',
+  'ident.provider': 'adresu e-mail, ulicy i kodu pocztowego, NIP/REGON/KRS w widocznym tekście stron',
+  'cookies.cmp': 'sygnatur banerów zgód (Cookiebot, CookieYes, Complianz, OneTrust, Usercentrics i in.) w kodzie stron',
+};
+const scopeP = (f, key) => P('', `Przeskanowano ${f.s.okN} stron (odpowiedź HTTP 2xx): ${fmtList(okPagesOf(f).map((p) => p.url), 6)}.${SEARCHED[key] ? ' Szukano: ' + SEARCHED[key] + '.' : ''}${f.s.badPages && f.s.badPages.length ? ' Pominięto strony bez poprawnej odpowiedzi: ' + fmtList(f.s.badPages.map((b) => `${b.url} [${b.status || 'błąd'}]`), 3) + '.' : ''}`);
+const vP = (v) => (v.ev && v.ev.length ? v.ev.map((e) => P(e.page || (v.pages || [])[0] || '', `${v.name}: ${e.gated ? 'oznaczony jako blokowany do czasu zgody' : ({ form: 'formularz wysyła dane do tego dostawcy', inline: 'kod uruchamiany bezpośrednio w stronie', noscript: 'piksel w <noscript>' }[e.via] || 'ładowany bezpośrednio, bez blokady do czasu zgody')}`, e.snip)) : [P((v.pages || [])[0] || '', `${v.name} wykryty w kodzie strony`)]);
+const formP = (x, what) => P(x.page, what, [x.open, '… pola: ' + (x.fields || []).map((c) => c.name || c.type).join(', ')].filter(Boolean).join('\n'));
+const hdrList = (h) => Object.entries(h || {}).map(([k, v]) => `${k}: ${v}`).join('\n');
+const PROOFS = {
+  'rodo.policy': (f) => {
+    const pv = f.s.privacy || {};
+    if (pv.verdict === 'ok' || pv.verdict === 'thin') return [P(pv.url, `Strona pobrana (HTTP ${pv.status}), tytuł „${pv.title || '—'}”, ${pv.words} słów. Wykryte frazy: ${fmtList(pv.found, 8) || '—'}. Nie wykryto: ${fmtList(pv.missing, 8) || '—'}.`, pv.snippet ? '„' + pv.snippet.slice(0, 200) + '…”' : ''), ...(pv.links || []).slice(0, 2).map((l) => P(l.from[0], `Link w nawigacji/stopce: „${l.text}” → ${l.href}`))];
+    if (pv.verdict === 'broken') return pv.broken.map((b) => P(b.from, `Link „${b.text}” → ${b.href} – odpowiedź HTTP ${b.status || 'błąd'} (strona nie działa)`));
+    if (pv.verdict === 'unfetched') return pv.links.map((l) => P(l.from[0], `Link „${l.text}” → ${l.href} – treść nie została pobrana`));
+    return [scopeP(f, 'rodo.policy')];
+  },
+  'rodo.policy_content': (f) => { const pv = f.s.privacy; return pv && pv.url ? [P(pv.url, `Analiza treści (${pv.words} słów). Wykryte frazy: ${fmtList(pv.found, 9) || '—'}. Nie wykryto: ${fmtList(pv.missing, 9) || '—'}.`)] : []; },
+  'rodo.form_clause': (f) => f.s.formsPersonal.slice(0, 3).map((x) => (x.clause ? P(x.page, 'Klauzula/odnośnik wykryty w formularzu: „' + x.clauseText + '”', x.open) : formP(x, 'Formularz z danymi osobowymi bez klauzuli i bez linku do polityki w jego treści'))),
+  'rodo.consent_checkbox': (f) => f.s.forms.flatMap((x) => x.checks.filter((c) => c.checked).map((c) => formP(x, `Pole zgody „${(c.ctx || c.name || '').slice(0, 110)}” jest domyślnie zaznaczone (atrybut checked)`))).concat(f.s.forms.filter((x) => x.marketingBundled).map((x) => formP(x, 'Zgoda marketingowa połączona z regulaminem/polityką w jednym polu'))).slice(0, 4),
+  'rodo.newsletter': (f) => f.s.forms.filter((x) => x.newsletter).slice(0, 3).map((x) => formP(x, x.consentLike || x.clause ? 'Formularz zapisu na newsletter (zgoda/klauzula wykryta w treści)' : 'Formularz zapisu na newsletter bez widocznej zgody i klauzuli')),
+  'rodo.health': (f) => f.s.forms.filter((x) => x.health).slice(0, 3).map((x) => formP(x, 'Formularz z polami o zdrowiu' + (x.checks.some((c) => /zdrow/i.test(c.ctx)) ? ' (jest pole zgody dot. zdrowia)' : ' – brak odrębnej zgody dot. zdrowia'))),
+  'cookies.cmp': (f) => (f.s.cmp.length ? f.s.cmp.map((c) => P(c.page, `Wykryto mechanizm zgód: ${c.name}${c.blocks ? '' : ' (tylko informacyjny)'}`, c.snip)) : [scopeP(f, 'cookies.cmp'), ...f.consentVendors.slice(0, 3).flatMap(vP).slice(0, 3)]),
+  'cookies.prior': (f) => f.consentVendors.filter((v) => !v.gated).flatMap(vP).slice(0, 4),
+  'cookies.embeds': (f) => f.s.vendors.filter((v) => ['embed', 'social'].includes(v.cat)).flatMap(vP).slice(0, 4),
+  'cookies.fonts': (f) => f.s.vendors.filter((v) => v.key === 'gfonts').flatMap(vP).slice(0, 3),
+  'cookies.server': (f) => f.s.cookies.filter((c) => c.nonEssential).concat(f.s.cookies.filter((c) => !c.nonEssential)).slice(0, 4).map((c) => P(c.url || f.s.rootUrl, `Ciasteczko „${c.name}” ustawione w odpowiedzi serwera (Secure: ${c.secure ? 'tak' : 'nie'}, HttpOnly: ${c.httpOnly ? 'tak' : 'nie'}, SameSite: ${c.sameSite || 'brak'})${c.nonEssential ? ' – nazwa wskazuje na analitykę/reklamę' : ''}`, 'Set-Cookie: ' + c.name + '=… (wartość celowo nie jest zapisywana)')),
+  'rodo.dpa': (f) => f.s.vendors.filter((v) => ['email', 'booking', 'chat', 'payment', 'analytics'].includes(v.cat)).flatMap(vP).slice(0, 4),
+  'rodo.transfer': (f) => f.s.vendors.filter((v) => v.us).flatMap(vP).slice(0, 4),
+  'tech.https': (f) => [P(f.s.rootUrl, `Adres strony głównej: ${f.s.https ? 'https (szyfrowany)' : 'http (BEZ szyfrowania)'}; przekierowanie http→https: ${(f.s.pre || {}).httpRedirect || '?'}; nagłówek HSTS: ${f.s.headers['strict-transport-security'] || 'brak'}.`)],
+  'tech.headers': (f) => { const need = ['content-security-policy', 'x-content-type-options', 'referrer-policy', 'x-frame-options', 'permissions-policy', 'strict-transport-security']; return [P(f.s.headersUrl || f.s.rootUrl, `Nagłówki odpowiedzi serwera. Brakujące: ${need.filter((k) => !f.s.headers[k]).join(', ') || 'żadne'}.`, hdrList(f.s.headers) || '(brak nagłówków bezpieczeństwa w odpowiedzi)')]; },
+  'tech.cookie_flags': (f) => f.s.cookies.filter((c) => !c.secure || !c.sameSite || !c.httpOnly).slice(0, 4).map((c) => P(c.url || f.s.rootUrl, `Ciasteczko „${c.name}”: Secure ${c.secure ? 'tak' : 'NIE'}, HttpOnly ${c.httpOnly ? 'tak' : 'NIE'}, SameSite ${c.sameSite || 'BRAK'}`, 'Set-Cookie: ' + c.name + '=…')),
+  'tech.mixed': (f) => ((f.s.seoPages || {}).mixed || []).map((m) => P(m.url, `${m.n} zasobów ładowanych przez http:// na stronie https`, m.ex)),
+  'a11y.basic': (f) => { const sp = f.s.seoPages || {}; return [...(sp.noAlt || []).map((m) => P(m.url, `Obrazy bez atrybutu alt: ${m.n}`, m.ex)), ...(sp.noLang && sp.noLang.length ? [P(sp.noLang[0], `Strony bez atrybutu lang w <html>: ${f.s.seo.noLang} (np. ta)`)] : [])]; },
+  'tech.seo': (f) => { const sp = f.s.seoPages || {}; return [['noDesc', 'Strona bez meta description'], ['noTitle', 'Strona bez tytułu'], ['noViewport', 'Strona bez meta viewport'], ['noH1', 'Strona bez nagłówka H1']].filter(([k]) => (sp[k] || []).length).map(([k, t]) => P(sp[k][0], t + ` (łącznie stron: ${f.s.seo[k]})`)); },
+};
+function proofFor(id, f, base) {
+  if (!f.s) return [];
+  let out = [];
+  try { out = (PROOFS[id] ? PROOFS[id](f, base) : []).filter(Boolean); } catch { out = []; }
+  if (!out.length) out = [scopeP(f, id)];
+  return out.slice(0, 6).map((x) => ({ where: String(x.where || ''), what: String(x.what || '').slice(0, 420), code: String(x.code || '').slice(0, 520) }));
+}
+
 // ── Ocena ────────────────────────────────────────────────────────────────────
 export function evaluate({ profile, scan, confirms = [], vendors = [], behavior = null }) {
   const f = buildFacts(profile, scan, vendors, behavior);
@@ -502,6 +560,7 @@ export function evaluate({ profile, scan, confirms = [], vendors = [], behavior 
       why: r.why, status: st, statusLabel: STATUS[st], conf, ev, reason, conflict, consequence: r.consequence, fix: r.fix, ask: r.ask, deliver: r.deliver, builder: r.builder,
       answer: c ? c.answer : '', answerLabel: c ? ANSWERS[c.answer] : '', note: c ? c.note || '' : '', evidence: c ? c.evidence || '' : '', answerBy: c ? c.by || '' : '', answerAt: c ? c.at : 0,
       scanBased: ap === true ? base.st : '', open: ['gap', 'check', 'unknown', 'pending'].includes(st),
+      proof: ap === true ? proofFor(r.id, f, base) : [],
     });
   }
   const order = (i) => (['gap', 'pending', 'unknown', 'check'].indexOf(i.status) + 1 || 9) * 10 - SEV[i.sev] - (i.kind === 'obowiazek' ? 0.5 : 0);

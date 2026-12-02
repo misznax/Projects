@@ -14,18 +14,37 @@ const ROUTES = {
 <form action="https://x.list-manage.com/subscribe" method="post"><input type="email" name="EMAIL"><button>Zapisz się na newsletter</button></form>
 <footer>Trener Test</footer>`, '<link href="https://fonts.googleapis.com/css2?family=Inter" rel="stylesheet">'),
   '/kontakt': () => page('Kontakt', `${NAV}<h1>Kontakt</h1><p>Jan Test, ul. Długa 5, 00-001 Warszawa. NIP: ${NIP}. REGON: 123456785. E-mail: kontakt@trener-test.example.pl</p>`),
-  '/polityka-prywatnosci': () => page('Polityka prywatności', `${NAV}<h1>Polityka prywatności</h1><p>Administratorem danych jest Jan Test. Przetwarzamy dane w celu odpowiedzi na zapytania na podstawie art. 6 ust. 1 lit. f. Odbiorcami są dostawcy hostingu. Masz prawo dostępu do danych, sprostowania, usunięcia, ograniczenia, sprzeciwu i przenoszenia danych. Kontakt: rodo@trener-test.example.pl.</p>`),
+  '/polityka-prywatnosci': () => page('Polityka prywatności', `${NAV}<h1>Polityka prywatności</h1><p>Administratorem danych jest Jan Test. Przetwarzamy dane w celu odpowiedzi na zapytania na podstawie art. 6 ust. 1 lit. f. Odbiorcami są dostawcy hostingu. Masz prawo dostępu do danych, sprostowania, usunięcia, ograniczenia, sprzeciwu i przenoszenia danych. Kontakt: rodo@trener-test.example.pl.</p><p>Strona internetowa prowadzona jest przez trenera personalnego i służy do przedstawienia oferty treningów, umawiania konsultacji oraz kontaktu z osobami zainteresowanymi współpracą. Dane przekazane za pomocą formularza kontaktowego wykorzystujemy wyłącznie do udzielenia odpowiedzi na wiadomość oraz do ustalenia terminu spotkania. Podanie danych jest dobrowolne, lecz niezbędne do tego, aby odpowiedzieć na zapytanie. Dane nie są przekazywane poza Europejski Obszar Gospodarczy ani wykorzystywane do zautomatyzowanego podejmowania decyzji. W sprawach związanych z danymi osobowymi można skontaktować się z administratorem pod wskazanym adresem e-mail, a także złożyć skargę do organu nadzorczego, którym jest Prezes Urzędu Ochrony Danych Osobowych w Warszawie przy ulicy Stawki 2.</p>`),
   '/regulamin': () => page('Regulamin sklepu', `${NAV}<h1>Regulamin</h1><p>Regulamin sprzedaży. Cena 199 zł brutto. Dodaj do koszyka.</p>`),
   '/sklep': () => page('Sklep', `${NAV}<h1>Sklep</h1><p>Pakiet treningów 199 zł. <button>Dodaj do koszyka</button> Promocja -20%!</p>`),
   '/prywatne/tajne': () => page('Tajne', '<p>nie powinno być pobrane</p>'),
   '/robots.txt': () => ['User-agent: *\nDisallow: /prywatne/\nSitemap: /sitemap.xml\n', 'text/plain'],
   '/sitemap.xml': () => ['<urlset/>', 'application/xml'],
 };
-export function startFixture() {
+// Strona „czysta” (jak lokalna pizzeria): brak polityki, newslettera, formularzy, GTM i YouTube – ale z pułapkami fałszywych trafień.
+const CNAV = '<nav><a href="/">Start</a> <a href="/menu">Menu</a> <a href="/kontakt">Kontakt</a> <a href="https://www.youtube.com/channel/UCabc">Nasz kanał</a> <a href="https://www.facebook.com/pizzeria">Facebook</a></nav>';
+export const CLEAN = {
+  '/': () => page('Pizzeria Test', `${CNAV}<h1>Pizzeria Test</h1><p>Zamów telefonicznie: 600 100 200 lub napisz: <a href="mailto:biuro@pizzeria-test.example.pl">biuro@pizzeria-test.example.pl</a>.</p><img src="https://i.ytimg.com/vi/abc/hqdefault.jpg" alt="Miniatura">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Restaurant","name":"Pizzeria Test","sameAs":["https://www.youtube.com/embed/abc","https://www.googletagmanager.com/gtm.js?id=GTM-ABCD12"]}</script>`,
+    '<link rel="preconnect" href="https://www.googletagmanager.com"><link rel="dns-prefetch" href="//www.youtube.com"><meta name="viewport" content="width=device-width">'),
+  '/menu': () => page('Menu', `${CNAV}<h1>Menu</h1><p>Pizza margherita 29 zł, pizza pepperoni 33 zł.</p>`),
+  '/kontakt': () => page('Kontakt', `${CNAV}<h1>Kontakt</h1><p>Pizzeria Test, ul. Długa 5, 00-001 Warszawa. Telefon 600 100 200.</p>`),
+};
+// Polityka tylko jako martwy link (404) w nawigacji
+export const BROKEN_POLICY = {
+  ...CLEAN,
+  '/': () => page('Pizzeria Test', `${CNAV.replace('</nav>', ' <a href="/polityka-prywatnosci">Polityka prywatności</a></nav>')}<h1>Pizzeria Test</h1><p>Zamów: 600 100 200.</p>`),
+};
+// Polityka-wydmuszka: strona o tej nazwie, ale bez treści
+export const THIN_POLICY = {
+  ...BROKEN_POLICY,
+  '/polityka-prywatnosci': () => page('Polityka prywatności', `${CNAV}<h1>Polityka prywatności</h1><p>Wkrótce.</p>`),
+};
+export function startFixture(set = ROUTES) {
   const hits = [];
   const srv = http.createServer((req, res) => {
     hits.push(req.url);
-    const r = ROUTES[req.url.split('?')[0]];
+    const r = set[req.url.split('?')[0]];
     if (!r) { res.writeHead(404, { 'content-type': 'text/html' }); return res.end('nie ma'); }
     const out = r();
     const [body, ctype] = Array.isArray(out) ? out : [out, 'text/html; charset=utf-8'];

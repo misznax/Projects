@@ -92,3 +92,19 @@ a{color:#16508f}.list a.row{color:inherit;text-decoration:none}
   a{color:#000;text-decoration:none}
   body.client .builder{display:none!important}
 }
+
+/* ── struktura: 1 podstawa → 2 wykrycie/skutek → 3 dowód → co zrobić ── */
+.sec{margin:12px 0 0;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--navy);border-radius:8px;background:#fff}
+.sec h4{margin:0 0 6px;font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;color:var(--navy);display:flex;align-items:center;gap:8px}
+.sec .sn{display:inline-flex;width:20px;height:20px;border-radius:50%;background:var(--navy);color:#fff;align-items:center;justify-content:center;font-size:.72rem}
+.sec:nth-of-type(2){border-left-color:var(--red,#b42318)}.sec:nth-of-type(3){border-left-color:#6b7280}
+ul.bl{margin:0 0 4px 1.1rem;padding:0}ul.bl li{margin:2px 0;font-weight:600}
+.cons{margin-top:6px}
+.proof{margin:0 0 10px}.proof:last-child{margin-bottom:0}
+.purl{font-size:.82rem;word-break:break-all;font-weight:600}
+.pwhat{font-size:.85rem;margin-top:2px}
+pre.code{margin:4px 0 0;padding:8px 10px;background:#f4f5f8;border:1px solid var(--line);border-radius:6px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all;color:#1f2937}
+details.morep{margin-top:6px}details.morep>summary{cursor:pointer;font-size:.82rem;color:var(--blu);font-weight:600}
+.act{margin-top:12px;padding:10px 12px;background:#eef4ff;border-radius:8px}.act .k{font-size:.74rem;text-transform:uppercase;letter-spacing:.05em;font-weight:700;color:var(--navy)}
+@media print{.sec{break-inside:avoid}pre.code{white-space:pre-wrap}}
+tr.badrow td{background:#fff4f2;color:#9a3412}

@@ -26,6 +26,7 @@ export function nipValid(nip) {
   return s !== 10 && s === +d[9];
 }
 
+const CLAUSE_RE = /(polityk\w*\s+prywatno|administrator\w*\s+(danych|jest)|przetwarzamy|klauzul|rodo|informacj\w+\s+o\s+przetwarzaniu)/i;
 const DOC_PATTERNS = {
   privacy: /polityk\w*[\s-]*prywat|privacy|rodo|klauzul\w*[\s-]*informac|ochron\w*[\s-]*dan/i,
   cookies: /cookie|ciasteczk/i,
@@ -55,6 +56,7 @@ export function privacyElements(text) {
   const t = text.toLowerCase();
   return {
     administrator: /administrator/.test(t),
+    dane: /dane\s+osobow|danych\s+osobowych/.test(t),
     cel: /(cel|cele)\s+(przetwarzania|przetwarzania\s+danych)|w\s+celu|celach/.test(t),
     podstawa: /podstaw\w+\s+prawn|art\.\s*6|prawnie\s+uzasadnion/.test(t),
     odbiorcy: /odbiorc|powierz|podmiot\w*\s+przetwarzaj/.test(t),
@@ -76,7 +78,10 @@ export function analyzeHtml(htmlIn, pageUrl, hdrs = {}) {
   const host = (() => { try { return new URL(pageUrl).hostname.toLowerCase().replace(/^www\./, ''); } catch { return ''; } })();
   const sameHost = (u) => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, '') === host; } catch { return false; } };
 
-  const sig = { url: pageUrl, truncated, vendors: [], cmp: [], forms: [], links: [], docs: [], ext: [], mixed: 0 };
+  const sig = { url: pageUrl, truncated, vendors: [], cmp: [], forms: [], links: [], docs: [], ext: [], mixed: 0, mixedEx: [], noAltEx: [] };
+  const oneLine = (x, n = 200) => String(x).replace(/\s+/g, ' ').trim().slice(0, n);
+  // fragment kodu wokół trafienia, przycięty do granic słów (bez ucinania w pół wyrazu)
+  const around = (txt, idx, len, before, after) => { let a = Math.max(0, idx - before), b = Math.min(txt.length, idx + len + after); if (a > 0) { const k = txt.slice(a, idx).search(/[\s;{}(,]/); if (k >= 0) a += k + 1; } if (b < txt.length) { const k = txt.slice(idx + len, b).search(/[\s;{}),][^\s;{}),]*$/); if (k >= 0) b = idx + len + k; } return oneLine(txt.slice(a, b), 200); };
   sig.lang = (html.match(/<html\b[^>]*\blang\s*=\s*["']?([\w-]+)/i) || [])[1] || '';
   sig.title = stripTags((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '').slice(0, 160);
   const metas = [...html.matchAll(/<meta\b([^>]*)>/gi)].map((m) => attrs(m[1]));
@@ -89,47 +94,51 @@ export function analyzeHtml(htmlIn, pageUrl, hdrs = {}) {
 
   // Skrypty
   const scripts = [];
-  for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) scripts.push({ a: attrs(m[1]), body: m[2].slice(0, 6000) });
-  const found = new Map(); // key -> {vendor, via:Set, gated:boolean, direct:boolean}
-  const add = (v, via, gated) => {
-    const e = found.get(v.key) || { key: v.key, name: v.name, cat: v.cat, consent: v.consent, us: v.us, note: v.note, via: [], gated: true, direct: false };
+  for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) scripts.push({ a: attrs(m[1]), body: m[2].slice(0, 6000), open: '<script' + (m[1].trim() ? ' ' + oneLine(m[1], 190) : '') + '>' });
+  const found = new Map(); // key -> {vendor, via, gated, ev:[{via,gated,snip}]}
+  const add = (v, via, gated, snip) => {
+    const e = found.get(v.key) || { key: v.key, name: v.name, cat: v.cat, consent: v.consent, us: v.us, note: v.note, via: [], gated: true, direct: false, ev: [] };
     if (!e.via.includes(via)) e.via.push(via);
     if (!gated) { e.gated = false; e.direct = true; }
+    const sn = snip ? oneLine(snip, 220) : '';
+    if (sn && e.ev.length < 3 && !e.ev.some((x) => x.snip === sn)) e.ev.push({ via, gated: !!gated, snip: sn });
     found.set(v.key, e);
   };
   const gatedAttr = (a) => /text\/plain/i.test(a.type || '') || Object.keys(a).some((k) => /^data-(cookieconsent|cookiecategory|category|cmplz|cli|cky|usercentrics|consent|src-cmplz|borlabs|rcb|real-cookie)/.test(k)) || /cmplz|cky|cli-blocker|cookieconsent/.test(a.class || '');
+  const jsType = (a) => !a.type || /javascript|ecmascript|module|text\/plain/i.test(a.type); // JSON-LD, importmap itp. nie są kodem
   for (const s of scripts) {
     const gated = gatedAttr(s.a);
     const src = s.a.src || s.a['data-src'] || s.a['data-cmplz-src'] || '';
-    if (src) for (const v of matchHostVendors(abs(src, pageUrl))) add(v, 'script', gated);
-    if (s.body) for (const v of VENDORS) if (v.inline.some((re) => re.test(s.body))) add(v, 'inline', gated);
+    if (src) for (const v of matchHostVendors(abs(src, pageUrl))) add(v, 'script', gated, s.open);
+    if (s.body && jsType(s.a)) for (const v of VENDORS) for (const re of v.inline) { const mm = re.exec(s.body); if (mm) { add(v, 'inline', gated, '<script> … ' + around(s.body, mm.index, mm[0].length, 25, 55)); break; } }
   }
-  // Zasoby: iframe/img/link/embed
+  // Zasoby: iframe/embed/object/link (tylko ładujące zasób) oraz piksele <img>. preconnect/dns-prefetch i zwykłe obrazy (np. miniatury) NIE są wykryciem narzędzia.
   const resRe = /<(iframe|img|link|embed|source|video|audio|object)\b([^>]*)>/gi;
   let imgTotal = 0, imgNoAlt = 0;
   for (const m of html.matchAll(resRe)) {
     const tag = m[1].toLowerCase(), a = attrs(m[2]);
-    if (tag === 'img') { imgTotal++; if (!('alt' in a)) imgNoAlt++; }
+    if (tag === 'img') { imgTotal++; if (!('alt' in a)) { imgNoAlt++; if (sig.noAltEx.length < 2) sig.noAltEx.push(oneLine(m[0], 160)); } }
     const u = a.src || a['data-src'] || (tag === 'link' ? a.href : '');
     if (!u) continue;
     const full = abs(u, pageUrl);
     if (!full) continue;
-    if (full.startsWith('http://') && /^https:/.test(pageUrl)) sig.mixed++;
+    if (full.startsWith('http://') && /^https:/.test(pageUrl)) { sig.mixed++; if (sig.mixedEx.length < 2) sig.mixedEx.push(oneLine(m[0], 160)); }
     const gated = gatedAttr(a) || (tag === 'iframe' && !a.src && !!a['data-src']);
-    if (tag === 'link' && !/stylesheet|preconnect|dns-prefetch|preload|modulepreload/i.test(a.rel || '')) continue;
-    for (const v of matchHostVendors(full)) add(v, tag === 'iframe' ? 'iframe' : tag, gated);
+    if (tag === 'link' && !/\b(stylesheet|preload|modulepreload)\b/i.test(a.rel || '')) continue;
+    const pixel = ['img', 'source', 'video', 'audio'].includes(tag);
+    for (const v of matchHostVendors(full)) { if (pixel && !['marketing', 'analytics'].includes(v.cat)) continue; add(v, tag, gated, '<' + tag + ' ' + oneLine(m[2], 190) + '>'); }
   }
-  for (const m of html.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']?http:\/\//gi)) { void m; sig.mixed++; }
+  for (const m of html.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']?http:\/\//gi)) { sig.mixed++; if (sig.mixedEx.length < 2) sig.mixedEx.push(oneLine(m[0], 160)); }
   sig.img = { total: imgTotal, noAlt: imgNoAlt };
-  // Piksele w <noscript>
-  for (const m of html.matchAll(/<noscript>([\s\S]*?)<\/noscript>/gi)) for (const v of matchHostVendors(m[1])) add(v, 'noscript', false);
-  sig.cmp = CMPS.filter((c) => c.re.test(html)).map((c) => ({ key: c.key, name: c.name, blocks: c.blocks }));
+  // Piksele w <noscript> (iframe/img z adresem narzędzia)
+  for (const m of html.matchAll(/<noscript>([\s\S]*?)<\/noscript>/gi)) for (const sm of m[1].matchAll(/<(iframe|img)\b([^>]*)>/gi)) { const full = abs(attrs(sm[2]).src || '', pageUrl); if (full) for (const v of matchHostVendors(full)) add(v, 'noscript', false, '<noscript>' + sm[0]); }
+  sig.cmp = CMPS.map((c) => { const mm = new RegExp(c.re.source, c.re.flags.replace(/[gy]/g, '')).exec(html); return mm ? { key: c.key, name: c.name, blocks: c.blocks, snip: around(html, mm.index, mm[0].length, 30, 70) } : null; }).filter(Boolean);
   sig.platform = PLATFORMS.filter((p) => p.re.test(html) || (p.name === 'Cloudflare Pages/Workers' && /cf-ray/i.test(JSON.stringify(hdrs)))).map((p) => p.name);
 
   // Tekst widoczny
   const textHtml = html.replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi, ' ');
   const text = decodeEnt(textHtml.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim().slice(0, 250000);
-  sig.textLen = text.length;
+  sig.textLen = text.length; sig.wordN = text ? text.split(' ').length : 0; sig.h1 = h1.slice(0, 160);
   const lower = text.toLowerCase();
 
   // Linki
@@ -211,18 +220,19 @@ export function analyzeHtml(htmlIn, pageUrl, hdrs = {}) {
       }
     }
     const ftxt = stripTags(inner).slice(0, 3000), fl = ftxt.toLowerCase();
+    const cm = ftxt.match(CLAUSE_RE);
     const sig2 = `${fa.action || ''} ${fa.id || ''} ${fa.class || ''} ${fields.map((x) => x.name + ' ' + x.ph + ' ' + x.label).join(' ')}`.toLowerCase();
     const hasEmail = fields.some((x) => x.type === 'email' || /mail/.test(x.name));
     const personal = fields.some((x) => ['email', 'tel'].includes(x.type) || /(imi|nazw|name|mail|phone|tel|adres|address|pesel|urodz|birth)/i.test(`${x.name} ${x.ph} ${x.label}`));
     const search = fields.length === 1 && /(search|szukaj|q$|^s$)/i.test(fields[0].name + fields[0].ph + (fa.role || ''));
     if (search || !fields.length) continue;
     const hosted = /list-manage|mailchimp|mailerlite|getresponse|freshmail|sibforms|brevo|sendinblue|convertkit/.test(fa.action || '');
-    if (fa.action) for (const v of matchHostVendors(abs(fa.action, pageUrl))) add(v, 'form', false);
+    if (fa.action) for (const v of matchHostVendors(abs(fa.action, pageUrl))) add(v, 'form', false, oneLine(fm[0].slice(0, fm[0].indexOf('>') + 1), 200));
     sig.forms.push({
       action: (fa.action || '').slice(0, 160), method: (fa.method || 'get').toLowerCase(), n: fields.length,
       fields: fields.slice(0, 20).map((x) => ({ type: x.type, name: x.name, required: x.required })),
       personal, newsletter: hasEmail && (/(newsletter|subscribe|zapisz\s+si|sendinblue|mailchimp|mailerlite|getresponse|freshmail|brevo)/.test(sig2 + ' ' + fl) || hosted),
-      checks: checks.slice(0, 8), clause: /(polityk\w*\s+prywatno|administrator\w*\s+(danych|jest)|przetwarzamy|klauzul|rodo|informacj\w+\s+o\s+przetwarzaniu)/i.test(ftxt),
+      checks: checks.slice(0, 8), clause: !!cm, clauseText: cm ? oneLine(ftxt.slice(Math.max(0, cm.index - 40), cm.index + cm[0].length + 80), 170) : '', open: oneLine(fm[0].slice(0, fm[0].indexOf('>') + 1), 200),
       health: /(zdrow|chor|kontuzj|lek[óo]w|alergi|dolegliw|przeciwwskaz|health|injur|medical|ci[ąa][żz]a)/i.test(sig2 + ' ' + fl),
       consentLike: checks.some((c) => /(zgod|wyra[żz]am|akceptuj|regulamin|polityk|newsletter|marketing|informacj\w+\s+handlow)/i.test(c.ctx)),
       marketingBundled: checks.some((c) => /(marketing|handlow|newsletter)/i.test(c.ctx) && /(regulamin|polityk|przetwarz)/i.test(c.ctx)),
@@ -232,10 +242,14 @@ export function analyzeHtml(htmlIn, pageUrl, hdrs = {}) {
     if (sig.forms.length >= 12) break;
   }
   sig.hasForms = sig.forms.length > 0;
-  sig.vendors = [...found.values()].map((e) => ({ key: e.key, name: e.name, cat: e.cat, consent: e.consent, us: e.us, note: e.note, via: e.via, gated: e.gated }));
+  sig.vendors = [...found.values()].map((e) => ({ key: e.key, name: e.name, cat: e.cat, consent: e.consent, us: e.us, note: e.note, via: e.via, gated: e.gated, ev: e.ev }));
   sig.headers = {};
   for (const k of ['strict-transport-security', 'content-security-policy', 'x-content-type-options', 'x-frame-options', 'referrer-policy', 'permissions-policy', 'server', 'x-powered-by']) if (hdrs[k]) sig.headers[k] = String(hdrs[k]).slice(0, 200);
-  sig.snippet = text.slice(0, 280);
+  { // cytat do dowodu: treść po nagłówku H1, bez menu/nagłówka/stopki
+    const main = decodeEnt(html.replace(/<(head|script|style|noscript|nav|header|footer|svg)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+    const k = h1 ? main.indexOf(h1) : -1;
+    sig.snippet = (k >= 0 ? main.slice(k + h1.length) : main).trim().slice(0, 280);
+  }
   return sig;
 }
 

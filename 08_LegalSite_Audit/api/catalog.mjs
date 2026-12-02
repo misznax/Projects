@@ -5,8 +5,8 @@
 const V = (key, name, cat, consent, hosts, o = {}) => ({ key, name, cat, consent, hosts, us: !!o.us, inline: o.inline || [], note: o.note || '' });
 
 export const VENDORS = [
-  V('ga', 'Google Analytics', 'analytics', 'yes', ['google-analytics.com', 'analytics.google.com'], { us: true, inline: [/gtag\(\s*['"]config['"]\s*,\s*['"](G|UA|AW)-/i, /['"]UA-\d{4,}-\d+['"]/, /_gaq\.push/] }),
-  V('gtm', 'Google Tag Manager', 'analytics', 'maybe', ['googletagmanager.com'], { us: true, inline: [/GTM-[A-Z0-9]{4,}/], note: 'Zawartość kontenera GTM jest niewidoczna ze skanu statycznego – sprawdź tagi w panelu GTM.' }),
+  V('ga', 'Google Analytics', 'analytics', 'yes', ['google-analytics.com', 'analytics.google.com', 'googletagmanager.com/gtag/js'], { us: true, inline: [/gtag\(\s*['"]config['"]\s*,\s*['"](G|UA|AW)-/i, /['"]UA-\d{4,}-\d+['"]/, /_gaq\.push/] }),
+  V('gtm', 'Google Tag Manager', 'analytics', 'maybe', ['googletagmanager.com/gtm.js', 'googletagmanager.com/ns.html'], { us: true, inline: [/googletagmanager\.com\/gtm\.js/i, /['"]GTM-[A-Z0-9]{4,}['"]/], note: 'Zawartość kontenera GTM jest niewidoczna ze skanu statycznego – sprawdź tagi w panelu GTM.' }),
   V('gads', 'Google Ads / DoubleClick', 'marketing', 'yes', ['googleadservices.com', 'doubleclick.net', 'googlesyndication.com'], { us: true }),
   V('meta', 'Meta Pixel / Facebook SDK', 'marketing', 'yes', ['connect.facebook.net', 'facebook.com/tr'], { us: true, inline: [/fbq\(\s*['"]init['"]/i] }),
   V('fbplug', 'Wtyczki Facebook/Instagram (embed)', 'social', 'yes', ['facebook.com/plugins', 'instagram.com/embed', 'platform.instagram.com', 'instagram.com/p/', 'www.instagram.com'], { us: true }),
@@ -18,7 +18,7 @@ export const VENDORS = [
   V('clarity', 'Microsoft Clarity', 'analytics', 'yes', ['clarity.ms'], { us: true, inline: [/clarity\(\s*['"]/i] }),
   V('matomo', 'Matomo', 'analytics', 'maybe', ['matomo.cloud', 'matomo.js', 'piwik.js'], { inline: [/_paq\.push/] }),
   V('plausible', 'Plausible', 'analytics', 'maybe', ['plausible.io'], { note: 'Analityka bez cookies – oceń, czy zgoda jest wymagana (zależy od konfiguracji).' }),
-  V('youtube', 'YouTube (embed)', 'embed', 'yes', ['youtube.com/embed', 'youtube.com/iframe_api', 'ytimg.com'], { us: true }),
+  V('youtube', 'YouTube (embed)', 'embed', 'yes', ['youtube.com/embed', 'youtube.com/iframe_api'], { us: true }),
   V('youtube-nc', 'YouTube (youtube-nocookie)', 'embed', 'maybe', ['youtube-nocookie.com'], { us: true, note: 'Tryb „nocookie” zmniejsza, ale nie wyklucza zapisu danych na urządzeniu.' }),
   V('vimeo', 'Vimeo (embed)', 'embed', 'yes', ['player.vimeo.com', 'vimeo.com/api'], { us: true }),
   V('gmaps', 'Mapy Google (embed/API)', 'embed', 'yes', ['maps.googleapis.com', 'google.com/maps/embed', 'maps.google.com', 'maps.gstatic.com'], { us: true }),

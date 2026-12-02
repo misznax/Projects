@@ -100,6 +100,22 @@ a{color:#16508f}.list a.row{color:inherit;text-decoration:none}
   a{color:#000;text-decoration:none}
   body.client .builder{display:none!important}
 }
+
+/* ── struktura: 1 podstawa → 2 wykrycie/skutek → 3 dowód → co zrobić ── */
+.sec{margin:12px 0 0;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--navy);border-radius:8px;background:#fff}
+.sec h4{margin:0 0 6px;font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;color:var(--navy);display:flex;align-items:center;gap:8px}
+.sec .sn{display:inline-flex;width:20px;height:20px;border-radius:50%;background:var(--navy);color:#fff;align-items:center;justify-content:center;font-size:.72rem}
+.sec:nth-of-type(2){border-left-color:var(--red,#b42318)}.sec:nth-of-type(3){border-left-color:#6b7280}
+ul.bl{margin:0 0 4px 1.1rem;padding:0}ul.bl li{margin:2px 0;font-weight:600}
+.cons{margin-top:6px}
+.proof{margin:0 0 10px}.proof:last-child{margin-bottom:0}
+.purl{font-size:.82rem;word-break:break-all;font-weight:600}
+.pwhat{font-size:.85rem;margin-top:2px}
+pre.code{margin:4px 0 0;padding:8px 10px;background:#f4f5f8;border:1px solid var(--line);border-radius:6px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all;color:#1f2937}
+details.morep{margin-top:6px}details.morep>summary{cursor:pointer;font-size:.82rem;color:var(--blu);font-weight:600}
+.act{margin-top:12px;padding:10px 12px;background:#eef4ff;border-radius:8px}.act .k{font-size:.74rem;text-transform:uppercase;letter-spacing:.05em;font-weight:700;color:var(--navy)}
+@media print{.sec{break-inside:avoid}pre.code{white-space:pre-wrap}}
+tr.badrow td{background:#fff4f2;color:#9a3412}
 </style>
 </head>
 <body>
@@ -218,20 +234,32 @@ function builderBox(b, label, open) {
 const itemHead = (i, n) => h('div', { class: 'head' }, h('span', { class: 'num', text: n }), h('div', { class: 'ttl' }, h('h3', { text: i.title }),
   h('div', { class: 'chips' }, chip('c-' + i.status, ST[i.status], STLONG[i.status]), i.status !== 'na' ? chip('c-sev s-' + i.sev, SEV[i.sev]) : null, chip('c-v', AREA[i.group] || i.groupLabel), chip('c-v', i.kindLabel))));
 
-// ── karta skrócona (dla klienta): CO WYKRYTO → SKUTEK → CO ZROBIĆ ──
+// ── Struktura każdej nieprawidłowości: 1. PODSTAWA PRAWNA → 2. WYKRYCIE I SKUTEK → 3. DOWÓD (gdzie to jest) → CO ZROBIĆ ──
+const sec = (n, title, ...kids) => h('section', { class: 'sec' }, h('h4', {}, h('span', { class: 'sn', text: n }), title), ...kids);
+const basisBlock = (i) => h('div', { class: 'sb' }, h('ul', { class: 'bl' }, i.basis.map((b) => h('li', { text: b }))),
+  h('div', { class: 'small muted' }, VER[i.verify], i.verify !== 'verified' ? ' – sprawdź brzmienie w źródle' : '', srcLinks(i)));
+const detectBlock = (i) => h('div', { class: 'sb' }, evList(i), i.consequence && i.open ? h('div', { class: 'cons' }, h('b', { text: 'Skutek: ' }), i.consequence) : null);
+const proofItem = (p) => h('div', { class: 'proof' }, p.where ? h('a', { class: 'purl', href: p.where, text: p.where }) : null, p.what ? h('div', { class: 'pwhat', text: p.what }) : null, p.code ? h('pre', { class: 'code', text: p.code }) : null);
+function proofBlock(i, max = 3) {
+  const pr = i.proof || [];
+  if (!pr.length) return h('div', { class: 'small muted', text: 'Ten skan nie zapisał dowodu dla tej pozycji – uruchom skan ponownie.' });
+  return h('div', { class: 'proofs' }, pr.slice(0, max).map(proofItem), pr.length > max ? h('details', { class: 'morep' }, h('summary', { text: '+ ' + (pr.length - max) + ' więcej' }), pr.slice(max).map(proofItem)) : null);
+}
+const actionBlock = (i, dl) => h('div', { class: 'act' }, h('div', {}, h('span', { class: 'k', text: 'Co zrobić: ' }), h('b', { class: 'fix', text: i.fix })), dl && dl.length ? h('div', { class: 'small' }, h('span', { class: 'k', text: 'Klient dostarcza: ' }), dl.join('; ')) : null);
+
+// ── karta skrócona (dla klienta) ──
 function findingCard(i, n) {
-  const dl = delivTitles(i);
   return h('div', { class: 'card item f-card i-' + i.status, id: 'f-' + i.id }, itemHead(i, n),
-    kv([['Co wykryto', evList(i)], ['Skutek', i.consequence], ['Co zrobić', h('b', { class: 'fix', text: i.fix })], ['Klient dostarcza', dl.join('; ')]]),
-    h('div', { class: 'basis' }, 'Podstawa: ' + i.basis.join(' · ') + (i.verify !== 'verified' ? ' (podstawa do weryfikacji w źródle)' : '')));
+    sec(1, 'Podstawa prawna', basisBlock(i)), sec(2, 'Wykrycie i skutek', detectBlock(i)), sec(3, 'Dowód – gdzie to jest', proofBlock(i)), actionBlock(i, delivTitles(i)));
 }
 // ── karta pełna (dla wykonawcy): + uzasadnienie, jak zapewnić, odpowiedzi ──
 function itemCard(i, n, o = {}) {
   if (i.status === 'na') return h('div', { class: 'card item i-na', id: 'r-' + i.id }, itemHead(i, n), h('div', { class: 'muted small', text: i.reason }));
-  const more = h('details', { class: 'more', open: !!o.open }, h('summary', { text: 'Podstawa prawna i uzasadnienie' }),
-    kv([['Dlaczego', i.why], ['Podstawa', h('span', {}, i.basis.join(' · '), srcLinks(i))], ['Weryfikacja podstawy', VER[i.verify] + ' (' + i.verifiedOn + ')'], ['Pewność ustaleń', i.conf || '']]));
+  const more = h('details', { class: 'more', open: !!o.open }, h('summary', { text: 'Uzasadnienie i pewność ustaleń' }),
+    kv([['Dlaczego', i.why], ['Weryfikacja podstawy', VER[i.verify] + ' (' + i.verifiedOn + ')'], ['Pewność ustaleń', i.conf || '']]));
   return h('div', { class: 'card item i-' + i.status, id: 'r-' + i.id }, itemHead(i, n),
-    kv([['Co wykryto', evList(i)], ['Skutek', i.open ? i.consequence : ''], ['Co zrobić', i.open ? h('b', { class: 'fix', text: i.fix }) : ''], ['Klient dostarcza', o.deliver ? delivTitles(i).join('; ') : '']]),
+    sec(1, 'Podstawa prawna', basisBlock(i)), sec(2, 'Wykrycie i skutek', detectBlock(i)), sec(3, 'Dowód – gdzie to jest', proofBlock(i)),
+    i.open ? actionBlock(i, o.deliver ? delivTitles(i) : null) : null,
     i.conflict ? h('div', { class: 'warn', text: 'Uwaga: potwierdzenie użytkownika jest sprzeczne z wynikiem skanu – zachowaj dowód (dokument/zrzut).' }) : null,
     more,
     o.builder !== false && (i.open || o.always) ? builderBox(i.builder, null, o.open) : null,
@@ -359,7 +387,7 @@ function tabSkan() {
     h('li', { text: 'robots.txt: ' + (pre.robots || '?') + ' · sitemap: ' + (pre.sitemap ? 'tak' : 'nie wykryto') }), h('li', { text: 'Przekierowanie http→https: ' + (pre.httpRedirect || '?') }),
     h('li', { text: 'Platforma: ' + ((sum.platform || []).join(', ') || 'nie rozpoznano') }), h('li', { text: 'Mechanizm zgód (CMP): ' + ((sum.cmp || []).map((c) => c.name).join(', ') || 'nie wykryto') }),
     h('li', { text: 'Formularze: ' + (sum.forms || []).length + ' (z danymi osobowymi: ' + (sum.formsPersonal || []).length + ')' })), (sum.warnings || []).map((w) => h('div', { class: 'warn', text: w }))));
-  out.push(h('div', { class: 'card' }, h('h3', { text: 'Przeskanowane strony (' + sum.pages.length + ')' }), h('table', {}, h('tr', {}, ['Adres', 'HTTP', 'Rozpoznano jako'].map((t) => h('th', { text: t }))), sum.pages.map((p) => h('tr', {}, h('td', { class: 'mono', text: p.url }), h('td', { text: p.err ? p.err : p.status }), h('td', { text: (p.docs || []).join(', ') || '—' }))))));
+  out.push(h('div', { class: 'card' }, h('h3', { text: 'Przeskanowane strony (' + sum.pages.length + ')' }), h('table', {}, h('tr', {}, ['Adres', 'HTTP', 'Słów', 'Rozpoznano jako'].map((t) => h('th', { text: t }))), sum.pages.map((p) => { const bad = p.err || !(p.status >= 200 && p.status < 300); return h('tr', { class: bad ? 'badrow' : '' }, h('td', { class: 'mono', text: p.url }), h('td', { text: p.err ? p.err : p.status + (bad ? ' – nie liczona do ustaleń' : '') }), h('td', { text: p.words || '—' }), h('td', { text: (p.docs || []).join(', ') || '—' })); }))));
   const ven = (a.vendors || []).filter((v) => v.detected);
   out.push(h('div', { class: 'card' }, h('h3', { text: 'Wykryci dostawcy zewnętrzni (' + ven.length + ')' }), ven.length ? h('table', {}, h('tr', {}, ['Dostawca', 'Rodzaj', 'USA', 'Zgoda', 'Uwagi'].map((t) => h('th', { text: t }))), ven.map((v) => { const sv = (sum.vendors || []).find((x) => x.key === v.key) || {}; return h('tr', {}, h('td', { text: v.name }), h('td', { text: v.cat }), h('td', { text: v.us ? 'tak' : '—' }), h('td', { text: { yes: 'zwykle wymagana', maybe: 'zależy od konfiguracji', info: 'informacja/ocena', no: 'zwykle niezbędne' }[sv.consent] || '—' }), h('td', { class: 'small', text: (sv.gated ? 'oznaczony jako blokowany do czasu zgody; ' : sv.via ? 'ładowany bezpośrednio (' + sv.via.join(', ') + '); ' : '') + (sv.note || '') })); })) : h('p', { class: 'muted', text: 'Nie wykryto zewnętrznych dostawców w kodzie HTML.' })));
   if ((sum.cookies || []).length) out.push(h('div', { class: 'card' }, h('h3', { text: 'Ciasteczka ustawione przez serwer (nazwy i flagi, bez wartości)' }), h('table', {}, h('tr', {}, ['Nazwa', 'Secure', 'HttpOnly', 'SameSite', 'Wygląda na nieniezbędne'].map((t) => h('th', { text: t }))), sum.cookies.map((c) => h('tr', {}, h('td', { class: 'mono', text: c.name }), h('td', { text: c.secure ? 'tak' : 'nie' }), h('td', { text: c.httpOnly ? 'tak' : 'nie' }), h('td', { text: c.sameSite || '—' }), h('td', { text: c.nonEssential ? 'tak (po nazwie)' : '—' }))))));

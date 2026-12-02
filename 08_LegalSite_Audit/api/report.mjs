@@ -22,9 +22,9 @@ export function buildReport({ audit, scanRow, scan, ev, vendors, behavior }) {
 
 const csvCell = (v) => { let s = String(v ?? '').replace(/\r?\n/g, ' ').trim(); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
 export function toCsv(rep) {
-  const head = ['Lp', 'Grupa', 'Pozycja', 'Rodzaj', 'Priorytet', 'Status', 'Pewność', 'Podstawa prawna', 'Weryfikacja podstawy', 'Ustalenia', 'Odpowiedź użytkownika', 'Notatka', 'Dowód (link)', 'Co dostarcza klient', 'Co zrobić'];
+  const head = ['Lp', 'Grupa', 'Pozycja', 'Rodzaj', 'Priorytet', 'Status', 'Pewność', 'Podstawa prawna', 'Weryfikacja podstawy', 'Ustalenia', 'Dowód (adres i fragment)', 'Odpowiedź użytkownika', 'Notatka', 'Dowód (link)', 'Co dostarcza klient', 'Co zrobić'];
   const rows = [head];
-  rep.items.forEach((i, n) => rows.push([n + 1, i.groupLabel, i.title, i.kindLabel, i.sev, i.statusLabel, i.conf, i.basis.join('; '), { verified: 'zweryfikowana', partial: 'częściowo zweryfikowana', unverified: 'niezweryfikowana' }[i.verify] + ' (' + i.verifiedOn + ')', (i.ev.join(' | ') || i.reason), i.answerLabel, i.note, i.evidence, i.deliver.map((d) => DELIVERABLES[d]?.title).filter(Boolean).join('; '), i.fix]));
+  rep.items.forEach((i, n) => rows.push([n + 1, i.groupLabel, i.title, i.kindLabel, i.sev, i.statusLabel, i.conf, i.basis.join('; '), { verified: 'zweryfikowana', partial: 'częściowo zweryfikowana', unverified: 'niezweryfikowana' }[i.verify] + ' (' + i.verifiedOn + ')', (i.ev.join(' | ') || i.reason), (i.proof || []).map((x) => [x.where, x.what, x.code].filter(Boolean).join(' – ')).join(' || '), i.answerLabel, i.note, i.evidence, i.deliver.map((d) => DELIVERABLES[d]?.title).filter(Boolean).join('; '), i.fix]));
   return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
 }
 

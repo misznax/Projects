@@ -124,27 +124,38 @@ export async function aggregate(env, scanId, st) {
 }
 
 export function aggregatePages(pages, st = {}) {
-  const ok = pages.filter((p) => p.sig && !p.sig.error && !p.sig.blocked && !p.sig.nonHtml);
+  const html = pages.filter((p) => p.sig && !p.sig.error && !p.sig.blocked && !p.sig.nonHtml);
+  const is2xx = (p) => p.status >= 200 && p.status < 300;
+  const ok = html.filter(is2xx); // treść wnioskujemy WYŁĄCZNIE ze stron, które odpowiedziały HTTP 2xx (404/500 nie są „znalezioną polityką”)
   const root = ok.find((p) => p.sig.isRoot) || ok[0] || null;
+  const badStatus = new Map(); // znormalizowany adres -> status/błąd (strony pobrane z błędem, zablokowane, niepobrane)
+  for (const p of pages) { if (!(p.sig && p.sig.nonHtml) && !is2xx(p)) badStatus.set(normUrl(p.url), p.status || (p.sig && (p.sig.error || p.sig.blocked)) || 0); }
+  const pageByUrl = new Map(ok.map((p) => [normUrl(p.url), p]));
   const S = {
-    host: st.rootHost || '', pagesN: pages.length, okN: ok.length, pre: st.pre || {}, warnings: st.warnings || [],
-    pages: pages.map((p) => ({ url: p.url, status: p.status, title: p.title || '', docs: (p.sig && p.sig.docs) || [], err: (p.sig && (p.sig.error || p.sig.blocked)) || '' })),
+    host: st.rootHost || '', pagesN: pages.length, okN: ok.length, badPages: [...badStatus.entries()].map(([url, status]) => ({ url, status })).slice(0, 10), pre: st.pre || {}, warnings: st.warnings || [],
+    pages: pages.map((p) => ({ url: p.url, status: p.status, title: p.title || '', docs: is2xx(p) ? (p.sig && p.sig.docs) || [] : [], err: (p.sig && (p.sig.error || p.sig.blocked)) || '', words: (p.sig && p.sig.wordN) || 0 })),
     behavior: { done: false, note: 'Test zachowania cookies w przeglądarce (przed/po zgodzie) nie został wykonany – to wymaga przeglądarki (Playwright). Skan statyczny wykrywa tylko to, co jest w kodzie HTML.' },
   };
   S.platform = [...new Set(ok.flatMap((p) => p.sig.platform || []))];
   S.docs = {}; S.docPages = {};
   for (const p of ok) for (const k of p.sig.docs || []) { (S.docs[k] = S.docs[k] || []).push(p.url); }
-  S.docLinks = {};
-  for (const p of ok) for (const l of p.sig.docLinks || []) for (const k of l.kinds) { const a = (S.docLinks[k] = S.docLinks[k] || []); if (!a.some((x) => x.href === l.href)) a.push({ href: l.href, text: l.text, pdf: l.pdf, same: l.same }); }
+  S.docLinks = {}; S.brokenLinks = [];
+  for (const p of ok) for (const l of p.sig.docLinks || []) for (const k of l.kinds) {
+    const bad = badStatus.get(normUrl(l.href));
+    if (bad !== undefined && l.same) { if (!S.brokenLinks.some((x) => x.href === l.href && x.kind === k)) S.brokenLinks.push({ kind: k, href: l.href, text: l.text, status: bad, from: p.url }); continue; }
+    const a = (S.docLinks[k] = S.docLinks[k] || []); const ex = a.find((x) => x.href === l.href);
+    if (!ex) a.push({ href: l.href, text: l.text, pdf: l.pdf, same: l.same, from: [p.url], fetched: pageByUrl.has(normUrl(l.href)) }); else if (ex.from.length < 3 && !ex.from.includes(p.url)) ex.from.push(p.url);
+  }
   // privacy content = suma elementów ze stron-polityk
   const priv = ok.filter((p) => p.sig.privacyEl);
   S.privacyEl = null;
   if (priv.length) { S.privacyEl = {}; for (const p of priv) for (const [k, v] of Object.entries(p.sig.privacyEl)) S.privacyEl[k] = S.privacyEl[k] || v; S.privacyUrl = priv[0].url; }
-  // dostawcy
+  S.privacy = judgePrivacy(S, priv, pageByUrl, badStatus);
+  // dostawcy (z dowodami: tag/fragment kodu + adres strony)
   const vend = new Map();
-  for (const p of ok) for (const v of p.sig.vendors || []) { const e = vend.get(v.key) || { ...v, pages: [], gated: true }; e.pages.push(p.url); if (!v.gated) e.gated = false; vend.set(v.key, e); }
+  for (const p of ok) for (const v of p.sig.vendors || []) { const e = vend.get(v.key) || { ...v, pages: [], gated: true, ev: [] }; e.pages.push(p.url); if (!v.gated) e.gated = false; for (const x of v.ev || []) if (e.ev.length < 4) e.ev.push({ ...x, page: p.url }); vend.set(v.key, e); }
   S.vendors = [...vend.values()].map((v) => ({ ...v, pages: v.pages.slice(0, 5) }));
-  S.cmp = [...new Map(ok.flatMap((p) => p.sig.cmp || []).map((c) => [c.key, c])).values()];
+  S.cmp = [...new Map(ok.flatMap((p) => (p.sig.cmp || []).map((c) => ({ ...c, page: p.url }))).map((c) => [c.key, c])).values()];
   S.forms = ok.flatMap((p) => (p.sig.forms || []).map((f) => ({ ...f, page: p.url })));
   S.formsPersonal = S.forms.filter((f) => f.personal);
   S.ident = { nip: [], regon: [], krs: [], email: [], phone: [], postal: false, street: false };
@@ -154,13 +165,31 @@ export function aggregatePages(pages, st = {}) {
   S.odrLink = ok.some((p) => p.sig.odrLink);
   S.mixed = ok.reduce((a, p) => a + (p.sig.mixed || 0), 0);
   S.img = ok.reduce((a, p) => ({ total: a.total + (p.sig.img?.total || 0), noAlt: a.noAlt + (p.sig.img?.noAlt || 0) }), { total: 0, noAlt: 0 });
+  S.seoPages = { noTitle: ok.filter((p) => !p.sig.title).map((p) => p.url).slice(0, 4), noDesc: ok.filter((p) => !p.sig.description).map((p) => p.url).slice(0, 4), noViewport: ok.filter((p) => !p.sig.viewport).map((p) => p.url).slice(0, 4), noLang: ok.filter((p) => !p.sig.lang).map((p) => p.url).slice(0, 4), noH1: ok.filter((p) => p.sig.h1n === 0).map((p) => p.url).slice(0, 4), noAlt: ok.filter((p) => (p.sig.img || {}).noAlt).slice(0, 3).map((p) => ({ url: p.url, n: p.sig.img.noAlt, ex: (p.sig.noAltEx || [])[0] || '' })), mixed: ok.filter((p) => p.sig.mixed).slice(0, 3).map((p) => ({ url: p.url, n: p.sig.mixed, ex: (p.sig.mixedEx || [])[0] || '' })) };
   S.seo = { noTitle: ok.filter((p) => !p.sig.title).length, noDesc: ok.filter((p) => !p.sig.description).length, noH1: ok.filter((p) => p.sig.h1n === 0).length, multiH1: ok.filter((p) => p.sig.h1n > 1).length, noLang: ok.filter((p) => !p.sig.lang).length, noViewport: ok.filter((p) => !p.sig.viewport).length, noindex: ok.filter((p) => p.sig.noindex).map((p) => p.url), pagesChecked: ok.length };
-  S.headers = root ? root.sig.headers || {} : {};
+  S.headers = root ? root.sig.headers || {} : {}; S.headersUrl = root ? root.url : '';
   S.https = root ? /^https:/i.test(root.url) : false;
   S.cookies = dedupeCookies(st.cookies || []);
   S.rootUrl = root ? root.url : '';
   S.rootSnippet = root ? root.sig.snippet || '' : '';
   return S;
+}
+
+const PRIV_LABEL = { administrator: 'administrator danych', dane: 'dane osobowe', cel: 'cele przetwarzania', podstawa: 'podstawa prawna', odbiorcy: 'odbiorcy', okres: 'okres przechowywania', prawa: 'prawa osoby', skarga: 'skarga do UODO', dobrowolnosc: 'dobrowolność podania', kontakt: 'kontakt' };
+// Ocena „czy to naprawdę polityka prywatności” – po treści pobranej strony (HTTP 2xx), nie po samym linku czy nazwie adresu.
+function judgePrivacy(S, priv, pageByUrl, badStatus) {
+  const core = ['administrator', 'dane', 'cel', 'prawa', 'kontakt'];
+  const cands = priv.map((p) => ({ url: p.url, status: p.status, title: p.sig.title || '', h1: p.sig.h1 || '', words: p.sig.wordN || 0, el: p.sig.privacyEl || {}, snippet: p.sig.snippet || '' })).sort((a, b) => b.words - a.words);
+  const links = (S.docLinks.privacy || []).concat((S.docLinks.privacy_text || []));
+  const broken = (S.brokenLinks || []).filter((l) => l.kind === 'privacy');
+  if (cands.length) {
+    const c = cands[0], hits = core.filter((k) => c.el[k]).length, found = Object.keys(PRIV_LABEL).filter((k) => c.el[k]).map((k) => PRIV_LABEL[k]), missing = Object.keys(PRIV_LABEL).filter((k) => !c.el[k]).map((k) => PRIV_LABEL[k]);
+    const substantive = c.words >= 150 && hits >= 3;
+    return { verdict: substantive ? 'ok' : 'thin', ...c, hits, found, missing, links: links.slice(0, 3), reason: substantive ? '' : `strona ma ${c.words} słów i zawiera ${hits} z ${core.length} podstawowych elementów (administrator, dane osobowe, cele, prawa, kontakt)` };
+  }
+  if (broken.length) return { verdict: 'broken', broken: broken.slice(0, 3), links: [], reason: 'link do polityki prowadzi do strony, która nie odpowiada poprawnie' };
+  if (links.length) return { verdict: 'unfetched', links: links.slice(0, 3), reason: 'link do polityki znaleziony, ale treść nie została pobrana (np. PDF, limit stron lub blokada robots.txt)' };
+  return { verdict: 'none', links: [], reason: '' };
 }
 
 function dedupeCookies(list) { const m = new Map(); for (const c of list) if (!m.has(c.name)) m.set(c.name, c); return [...m.values()].slice(0, 30); }

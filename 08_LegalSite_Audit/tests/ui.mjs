@@ -24,6 +24,13 @@ try {
   assert.ok(await pg.locator('.kp.k-gap').count() >= 3, 'szybki przegląd: czerwone punkty zgód/zabezpieczeń');
   assert.ok(await pg.locator('.kp.k-gap:has-text("Baner zgód")').count() === 1, 'brak banera zgód widoczny w przeglądzie');
   assert.ok(await pg.locator('.f-card .fix').count() >= 8, 'każda nieprawidłowość ma „Co zrobić”');
+  const nCards = await pg.locator('.f-card').count();
+  assert.equal(await pg.locator('.f-card .sec').count(), nCards * 3, 'każda karta: 1. podstawa prawna, 2. wykrycie i skutek, 3. dowód');
+  const heads = await pg.locator('.f-card').first().locator('.sec h4').allTextContents();
+  assert.ok(/Podstawa prawna/.test(heads[0]) && /Wykrycie i skutek/.test(heads[1]) && /Dowód/.test(heads[2]), 'kolejność sekcji: ' + heads.join(' | '));
+  assert.ok(await pg.locator('.f-card .proof .purl').count() >= 8, 'dowody wskazują adres strony');
+  assert.ok(await pg.locator('.f-card pre.code').count() >= 5, 'dowody zawierają fragment kodu');
+  assert.ok(!/Tag Manager|gtm\.js/.test((await pg.locator('.f-card .sec').allTextContents()).join(' ')), 'fixture używa gtag.js – ustalenia i dowody nie mogą wskazywać GTM');
   assert.equal(await pg.locator('.f-card .builder').count(), 0, 'Podsumowanie jest widokiem dla klienta – bez warstwy wykonawcy');
   assert.ok(await pg.locator('.srow').count() >= 3, 'rekomendacje poboczne osobno');
   assert.ok(await pg.locator('.crow').count() >= 3, 'punkty do potwierdzenia osobno');
