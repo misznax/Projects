@@ -377,7 +377,8 @@ const Video = {
   async fromPlan(plan, opts) { // plan z asystenta → rolka
     const r = newReel((plan.concept || 'Rolka').slice(0, 30)); r.style = opts.style || 'dynamic'; r.meta = { concept: plan.concept, hook: plan.hook, music: plan.music, cta: plan.cta, caption: plan.caption, hashtags: plan.hashtags };
     P.cur.reels.push(r); P.cur.curReel = r.id; let t = 0; const script = [];
-    for (const [i, s] of (plan.scenes || []).entries()) { const d = clamp(+s.dur || 4, 2, 15), kind = TPL_KINDS.some((k) => k[0] === s.kind) ? s.kind : (i === 0 ? 'cover' : 'point'); this.addScene(kind, Object.assign({}, s, { __t0: t, idx: i, total: plan.scenes.length, num: s.num != null ? s.num : i }), d, true); if (s.voice) script.push(s.voice); t += d; }
+    // v0.39: okładka bez liczby w karcie nie dostaje numeru sceny jako „wielkiej liczby” (wcześniej pokazywała wymyślone 0)
+    for (const [i, s] of (plan.scenes || []).entries()) { const d = clamp(+s.dur || 4, 2, 15), kind = TPL_KINDS.some((k) => k[0] === s.kind) ? s.kind : (i === 0 ? 'cover' : 'point'); this.addScene(kind, Object.assign({}, s, { __t0: t, idx: i, total: plan.scenes.length, num: s.num != null ? s.num : kind === 'cover' ? null : i }), d, true); if (s.voice) script.push(s.voice); t += d; }
     r.dur = Math.ceil(t) || 30; P.cur.audio.script = script.join('\n\n'); if (plan.caption) P.cur.publish.caption = plan.caption; if (plan.hashtags) P.cur.publish.hashtags = [].concat(plan.hashtags).map((x) => '#' + String(x).replace(/^#/, '')).join(' ');
     touch(); return r;
   },

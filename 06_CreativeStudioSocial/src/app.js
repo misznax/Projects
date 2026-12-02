@@ -1,8 +1,8 @@
 /* POWŁOKA: zakładki, menu, projekty, wersje, eksport/import, asystent treści, status integracji, O autorze, Sugestie */
 const S = {
   tab: 'start',
-  mods: { start: Start, brand: Brand, ideas: Ideas, creative: Creative, video: Video, audio: AudioStudio, publish: Publish },
-  names: [['start', 'Start'], ['ideas', 'Pomysły'], ['creative', 'Grafiki'], ['audio', 'Audio'], ['video', 'Wideo'], ['publish', 'Publikacja'], ['brand', 'Marka']],
+  mods: { start: Start, brand: Brand, ideas: Ideas, gen: Gen, creative: Creative, video: Video, audio: AudioStudio, publish: Publish },
+  names: [['start', 'Start'], ['ideas', 'Pomysły'], ['gen', 'Generowanie'], ['creative', 'Grafiki'], ['audio', 'Audio'], ['video', 'Wideo'], ['publish', 'Publikacja'], ['brand', 'Marka']],
   go(tab, force) {
     if (!P.cur) return; if (tab === this.tab && !force) return; const prev = this.mods[this.tab]; if (prev && prev.hide && tab !== this.tab) prev.hide();
     this.tab = tab; $$('.tab').forEach((b) => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab); }); $$('.mod').forEach((m) => m.classList.toggle('on', m.id === 'm-' + tab));
