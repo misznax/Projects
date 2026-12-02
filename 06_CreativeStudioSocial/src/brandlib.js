@@ -9,19 +9,32 @@ const BrandLib = {
     if (!r.ok) throw new Error('Biblioteka marki: HTTP ' + r.status);
     this.man = await r.json(); return this.man;
   },
-  // zasób z biblioteki (jeśli już pobrany) albo pobranie z Drive
+  // zasób z biblioteki (jeśli już pobrany), potem kopia w samej aplikacji (pole local), na końcu Drive przez Workera (kopia zapasowa)
   async asset(it, cls) {
     try {
       const all = await DBI.all('assets'), hit = all.filter((a) => a.name === it.fname).sort((a, b) => b.created - a.created)[0];
       if (hit) { const rec = await Assets.rec(hit.id); if (rec && !rec.err && rec.dur) return rec; }
     } catch (e) { /* pobierz od nowa */ }
-    return Importer.fetchAsset(this.src(it), it.fname, cls, { desc: it.desc || '', origin: 'Biblioteka marki' });
+    const ex = { desc: it.desc || '', origin: 'Biblioteka marki' };
+    if (await this.here(it)) {
+      const run = Term.begin('MARKA', 'plik z aplikacji: ' + it.fname), rec = await Importer.fetchAsset(it.local, it.fname, cls, ex, true);
+      if (rec && !rec.err && rec.dur) { run.end(true); return rec; }
+      run.end('warn', 'kopia w aplikacji nie wczytała się, próbuję Drive');
+    }
+    Term.warn('MARKA', 'Drive przez Workera: ' + it.fname);
+    return Importer.fetchAsset(this.src(it), it.fname, cls, ex);
+  },
+  // czy kopia pliku leży w aplikacji (a nie strona błędu zamiast pliku)
+  async here(it) {
+    if (!it.local) return false;
+    try { const r = await fetch(it.local, { method: 'HEAD', cache: 'no-store' }); return r.ok && !/text\/html/i.test(r.headers.get('content-type') || ''); } catch (e) { return false; }
   },
   src(it) { return 'api/s/drive/get?id=' + encodeURIComponent(it.file); },
+  view(it) { return it.local || this.src(it); },
   // podgląd prosto z Drive (bez wgrywania do biblioteki projektu): wideo z miniaturą, dźwięk z odtwarzaczem
   prev(it, cls) {
-    if (cls === 'video') return h('video', { src: this.src(it), poster: it.thumb || '', controls: true, preload: 'none', playsinline: true, style: { width: '110px', aspectRatio: '9 / 16', objectFit: 'cover', background: '#000', borderRadius: '8px', flex: 'none' } });
-    return h('audio', { src: this.src(it), controls: true, preload: 'none', style: { width: '100%', height: '34px' } });
+    if (cls === 'video') return h('video', { src: this.view(it), poster: it.thumb || '', controls: true, preload: 'none', playsinline: true, style: { width: '110px', aspectRatio: '9 / 16', objectFit: 'cover', background: '#000', borderRadius: '8px', flex: 'none' } });
+    return h('audio', { src: this.view(it), controls: true, preload: 'none', style: { width: '100%', height: '34px' } });
   },
   // karta elementu: podgląd, nazwa, opis, projekt źródłowy; lead = pole wyboru, tail = przycisk
   card(it, cls, lead, tail) {
@@ -62,6 +75,13 @@ const BrandLib = {
       toast('Złożone wg marki: ' + [end && end.name, bed && bed.name, bell && bell.name].filter(Boolean).join(' + ') + '. Zakończenie od ' + tEnd.toFixed(1) + ' s, rolka trwa ' + dur + ' s. Ducking wyłączony, podkład stały.', 'ok', 10000);
       return true;
     } catch (e) { tt.remove(); console.error(e); toast('Nie udało się złożyć rolki: ' + errText(e), 'bad', 12000); return false; }
+  },
+  // „Złóż domyślnie”: zakończenie, podkład i dzwonek oznaczone ★ w manifeście, bez okna wyboru
+  async quick() {
+    if (!Video.reel) { toast('Najpierw otwórz rolkę (zakładka Wideo).', 'warn'); return false; }
+    let man; try { man = await this.manifest(true); } catch (e) { toast(errText(e), 'bad', 9000); return false; }
+    const d = (arr) => ((arr || []).find((x) => x.default) || (arr || [])[0] || {}).id || '';
+    return this.assemble({ ending: d(man.endings), bed: d(man.beds), bell: d(man.bells) });
   },
   async dialog() {
     const r = Video.reel; if (!r) { toast('Najpierw otwórz rolkę (zakładka Wideo).', 'warn'); return; }

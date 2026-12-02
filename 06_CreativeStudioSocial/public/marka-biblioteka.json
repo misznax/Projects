@@ -1,6 +1,7 @@
 {
-  "ver": 2,
-  "updated": "2026-11-27",
+  "ver": 3,
+  "updated": "2026-12-02",
+  "note": "Pliki leżą w samej aplikacji (pole local, obok index.html) i stąd są pobierane w pierwszej kolejności. Drive (pole file) to kopia zapasowa i miejsce dla nowych elementów.",
   "folder": "https://drive.google.com/drive/folders/1xxCuclUgOdOeiAAx4AeNsSiqhYC3KEyz",
   "recipe": "Zakończenie dochodzi po ostatnim klipie wideo lub głosie. Podkład idzie pod cały film, zapętlony, bez duckingu, ok. 15% głośności głosu (17 LU pod głosem). Dzwonek startuje razem z zakończeniem. Głos zostaje nienaruszony",
   "endings": [
@@ -12,7 +13,8 @@
       "for": "T04 Efekt reflektora",
       "default": true,
       "desc": "Zaczyna się kartą CTA tematu T04, potem reflektor wyławia logo i @trenuj.smialo i wygasa do czerni. 2,4 s, bez dźwięku",
-      "thumb": "marka-reflektor.jpg"
+      "thumb": "marka-reflektor.jpg",
+      "local": "marka-koniec-reflektor.mp4"
     },
     {
       "id": "przyslona",
@@ -21,7 +23,8 @@
       "file": "1tXM5ZFBWssnDGp1GQ7JfWz41lLzY2Mdo",
       "for": "T04 Efekt reflektora, wariant",
       "desc": "Zaczyna się kartą CTA tematu T04, potem przysłona (sześciokąt z obrysami) zamyka się na samym logo. 2,4 s, bez dźwięku. Wariant do wyboru",
-      "thumb": "marka-przyslona.jpg"
+      "thumb": "marka-przyslona.jpg",
+      "local": "marka-koniec-przyslona.mp4"
     }
   ],
   "beds": [
@@ -31,14 +34,16 @@
       "fname": "Podkład 2 - Lekki puls.mp3",
       "file": "1QWo1Vm4IFEnbYRamyNpMezm0KDW68Ewv",
       "default": true,
-      "desc": "60 s, zapętlany, dynamiczniejszy (rozpiętość głośności 2,1 LU). Wybrany do T04"
+      "desc": "60 s, zapętlany, dynamiczniejszy (rozpiętość głośności 2,1 LU). Wybrany do T04",
+      "local": "marka-podklad-lekki-puls.mp3"
     },
     {
       "id": "spokojny",
       "name": "Podkład 1 - Spokojny",
       "fname": "Podkład 1 - Spokojny.mp3",
       "file": "1c5zZ4AcXriWVAWjfLP_zrTnMczQ2aPoJ",
-      "desc": "60 s, zapętlany, bardzo równy (rozpiętość głośności 0,8 LU). Wariant do wyboru"
+      "desc": "60 s, zapętlany, bardzo równy (rozpiętość głośności 0,8 LU). Wariant do wyboru",
+      "local": "marka-podklad-spokojny.mp3"
     }
   ],
   "bells": [
@@ -48,7 +53,8 @@
       "fname": "Dzwonek logo.mp3",
       "file": "1jeE4OnQz8DTnGUZ5onWu3crXi2WSa48r",
       "default": true,
-      "desc": "2,7 s, dzwonek wchodzi 0,45 s po starcie pliku, żeby trafić w logo. Startuje razem z zakończeniem"
+      "desc": "2,7 s, dzwonek wchodzi 0,45 s po starcie pliku, żeby trafić w logo. Startuje razem z zakończeniem",
+      "local": "marka-dzwonek-logo.mp3"
     }
   ]
 }
