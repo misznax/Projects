@@ -1,4 +1,4 @@
-# Creative Studio Social · v0.39
+# Creative Studio Social · v0.40
 
 Studio treści na social media w przeglądarce: marka → grafiki (karuzele) → wideo (rolki 9:16) → audio → publikacja na Instagram, YouTube Shorts, TikTok i Facebook Reels.
 Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projects.michus.workers.dev/06/
@@ -44,6 +44,10 @@ Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projec
 
 1. Analiza w przeglądarce (canvas, bez kluczy): poświaty (kolor i pozycja), pasek postępu, stopka, bloki tekstu, zdjęcie, akcenty → „DNA” układu, które steruje wszystkimi szablonami.
 2. Wzorzec domyślny: karuzela „Po kontuzji” (v4). Własny materiał (obrazy lub wideo rolki) nadpisuje DNA w projekcie; rodzaje slajdów są rozpoznawane zgrubnie.
+
+## Zmiany v0.40 (edycja tekstu z zakładki Generowanie)
+
+1. W „Generowaniu” są przyciski „✎ Edytuj tekst lub wygeneruj alternatywę” (pod „Generuj rolkę”) i „✎ Zmień tekst” (przy podglądzie). Otwierają Pomysły, krok 2 (`Flow.open`): pola tekstu, „Generuj tekst alternatywny”, „Generuj w inny sposób”, „Przepisz do głównego”, „Obowiązkowo w opisie”. Po zmianach wracasz do „Generowania” i klikasz „↻ Generuj ponownie”.
 
 ## Zmiany v0.39 (zakładka „Generowanie”: po akceptacji tekstu jedno kliknięcie → rolka do obejrzenia i zatwierdzenia)
 
