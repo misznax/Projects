@@ -37,6 +37,12 @@ Bez przejścia wszystkich punktów tekst nie wychodzi. Każde „nie” = popraw
 - Ostrzeżenia w `Writer.check()`: język statystyki, kalka „przestanie dbania”, prośba „sprawdź, która…”.
 - Dane tematu R005 (`EVID.T07`) przepisane po ludzku, z oznaczeniem, co jest radą autora.
 
+## Wbudowane w aplikację (v0.33)
+- Punkt 8 (prawda): tekst dostaje abstrakty badań z Europe PMC (recenzowane, metaanalizy i przeglądy najpierw), reguła 13 w `SYS`; źródło i poziom dowodów liczy kod z metadanych pracy, nie model.
+- Kontrola liczb (`Writer.numCheck`): liczba w tekście spoza danych i abstraktów trafia do „AI prosi o sprawdzenie”.
+- Punkt 11 (hook): kod ocenia hooki w 5 testach, poprawia je (AI z informacją, czego brakuje, oraz naprawa „co wypala” → „co cię wypala”) i wybiera najwyższy; cel 100/100. Wynik to test z ig-reel, nie gwarancja zasięgu.
+- Tekst alternatywny: inny kąt i hook na tych samych badaniach, „Przepisz do głównego pola”, „Generuj w inny sposób”; ta sama checklista obowiązuje obie wersje (`Writer.check`).
+
 ## Co było nie tak w pierwszej wersji R005 (dziennik błędów)
 1. „Zebrano 43 badania” padało bez wyjaśnienia, co zebrano i po co.
 2. „Słaby związek albo żaden”: język statystyki, nic z tego nie wynika dla widza.
