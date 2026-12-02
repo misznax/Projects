@@ -15,7 +15,23 @@ try {
   await shot('2-profil');
   await pg.click('label:has-text("Zbierasz dane o zdrowiu") input'); await pg.click('label:has-text("promocje") input'); await pg.click('button:has-text("Zapisz profil")'); await pg.waitForSelector('text=Profil zapisany');
   await pg.click('nav.tabs >> text=Skan'); await pg.click('#scanbtn'); await pg.waitForSelector('text=Skan zakończony', { timeout: 60000 });
-  await shot('3-skan');
+  // po skanie: Podsumowanie z wyraźnymi nieprawidłowościami (główne vs poboczne)
+  await pg.waitForSelector('text=Najważniejsze nieprawidłowości');
+  assert.match(pg.url(), /\/podsumowanie$/, 'po skanie otwiera się Podsumowanie');
+  assert.equal(await pg.locator('.tile').count(), 4);
+  assert.ok(Number(await pg.locator('.tile.t-gap b').textContent()) >= 10, 'kafel nieprawidłowości pokazuje liczbę');
+  assert.ok(await pg.locator('.f-card.i-gap').count() >= 8, 'karty głównych nieprawidłowości');
+  assert.ok(await pg.locator('.kp.k-gap').count() >= 3, 'szybki przegląd: czerwone punkty zgód/zabezpieczeń');
+  assert.ok(await pg.locator('.kp.k-gap:has-text("Baner zgód")').count() === 1, 'brak banera zgód widoczny w przeglądzie');
+  assert.ok(await pg.locator('.f-card .fix').count() >= 8, 'każda nieprawidłowość ma „Co zrobić”');
+  assert.equal(await pg.locator('.f-card .builder').count(), 0, 'Podsumowanie jest widokiem dla klienta – bez warstwy wykonawcy');
+  assert.ok(await pg.locator('.srow').count() >= 3, 'rekomendacje poboczne osobno');
+  assert.ok(await pg.locator('.crow').count() >= 3, 'punkty do potwierdzenia osobno');
+  const nAll = await pg.locator('.f-card').count();
+  await pg.click('button.pill:has-text("Cookies i zgody")'); const nCk = await pg.locator('.f-card').count(); assert.ok(nCk >= 3 && nCk < nAll, 'filtr obszaru zawęża listę: ' + nCk + '/' + nAll);
+  await pg.click('button.pill:has-text("Wszystkie")'); assert.equal(await pg.locator('.f-card').count(), nAll);
+  await shot('3-podsumowanie');
+  await pg.click('nav.tabs >> text=Skan'); await pg.waitForSelector('text=Wyniki wstępne'); await shot('3b-skan');
   await pg.click('nav.tabs >> text=Braki'); await pg.waitForSelector('text=Co klient musi dostarczyć');
   const nBuilder = await pg.locator('.builder').count(); assert.ok(nBuilder > 5, 'warstwa wykonawcy widoczna: ' + nBuilder);
   assert.ok(await pg.locator('.client-box').count() > 3);

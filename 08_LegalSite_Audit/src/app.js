@@ -25,11 +25,13 @@ async function api(method, path, body) {
   return d;
 }
 
-const ST = { gap: 'Do naprawy', check: 'Do sprawdzenia', unknown: 'Brak danych', pending: 'W trakcie', ok_detected: 'Wykryte', ok_confirmed: 'Potwierdzone', na: 'Nie dotyczy' };
-const STLONG = { gap: 'Brak / niezgodność', check: 'Wykryto – wymaga sprawdzenia', unknown: 'Brak danych – odpowiedz', pending: 'Do sprawdzenia (zadanie)', ok_detected: 'Wykryte na stronie (do weryfikacji merytorycznej)', ok_confirmed: 'Potwierdzone przez użytkownika', na: 'Nie dotyczy' };
+const ST = { gap: 'Nieprawidłowość', check: 'Do sprawdzenia', unknown: 'Brak danych', pending: 'W trakcie', ok_detected: 'Wykryte', ok_confirmed: 'Potwierdzone', na: 'Nie dotyczy' };
+const STLONG = { gap: 'Brak / niezgodność wykryta na stronie lub potwierdzona odpowiedzią', check: 'Wykryto – wymaga sprawdzenia', unknown: 'Brak danych – odpowiedz', pending: 'Do sprawdzenia (zadanie)', ok_detected: 'Wykryte na stronie (do weryfikacji merytorycznej)', ok_confirmed: 'Potwierdzone przez użytkownika', na: 'Nie dotyczy' };
 const SEV = { wysoki: 'Priorytet wysoki', sredni: 'Priorytet średni', niski: 'Priorytet niski' };
+const SEVN = { wysoki: 3, sredni: 2, niski: 1 };
+const AREA = { ident: 'Dane firmy i kontakt', rodo: 'Dane osobowe (RODO)', cookies: 'Cookies i zgody', shop: 'Sprzedaż online', a11y: 'Dostępność', tech: 'Zabezpieczenia strony', special: 'Przypadki szczególne' };
 const VER = { verified: 'Podstawa zweryfikowana', partial: 'Podstawa częściowo zweryfikowana', unverified: 'Podstawa niezweryfikowana – sprawdź w źródle' };
-const S = { meta: null, id: null, tab: 'braki', a: null, rep: null, filter: 'open', flash: null };
+const S = { meta: null, id: null, tab: 'podsumowanie', a: null, rep: null, filter: 'open', flash: null, area: '' };
 const chip = (cls, t, title) => h('span', { class: 'chip ' + cls, title }, t);
 
 // ── routing ──
@@ -38,7 +40,7 @@ async function route() {
   try {
     if (!S.meta) { S.meta = await api('GET', '/meta'); $('#who').textContent = S.meta.user === 'local' ? '' : S.meta.user; }
     const m = location.hash.match(/^#\/a\/([\w-]+)(?:\/(\w+))?/);
-    if (m) { S.id = m[1]; S.tab = m[2] || 'braki'; await load(); renderAudit(); } else { S.id = null; await renderList(); }
+    if (m) { S.id = m[1]; S.tab = m[2] || 'podsumowanie'; await load(); renderAudit(); } else { S.id = null; await renderList(); }
   } catch (e) {
     app.replaceChildren(h('div', { class: 'err' }, e.status === 404 ? 'Nie znaleziono audytu.' : e.status === 403 ? 'Brak dostępu (Cloudflare Access).' : e.status === 501 ? 'Baza D1 nie jest podłączona do Workera.' : 'Błąd: ' + e.message), h('p', {}, h('a', { href: '#/' }, '← Lista audytów')));
   }
@@ -56,51 +58,78 @@ async function renderList() {
     h('label', { text: '1. Nazwa audytu' }), f.name, h('label', { text: '2. Adres strony (https://…)' }), f.url, h('label', { text: '3. Twoja rola' }), f.role, h('label', { text: '4. Podstawa uprawnienia do skanowania (zapisywana w dzienniku)' }), f.note,
     h('label', { class: 'chk' }, f.ok, h('span', { text: 'Potwierdzam, że jestem właścicielem tej strony lub mam zgodę właściciela na jej skanowanie. Skaner pobiera tylko publiczne strony (identyfikuje się jako LegalSiteAuditBot, respektuje robots.txt).' })),
     msg, h('button', { class: 'pri', onclick: async (ev) => { ev.target.disabled = true; msg.replaceChildren(); try { const r = await api('POST', '/audits', { name: f.name.value, url: f.url.value, role: f.role.value, authNote: f.note.value, authorized: f.ok.checked }); location.hash = '#/a/' + r.id + '/profil'; } catch (e) { msg.replaceChildren(h('div', { class: 'err', text: e.message })); ev.target.disabled = false; } } }, 'Utwórz audyt'));
-  $('#app').replaceChildren(h('h1', { text: 'Audyty' }), audits.length ? h('div', { class: 'grid' }, audits.map((a) => h('a', { class: 'card', href: '#/a/' + a.id + '/braki', style: 'text-decoration:none;color:inherit' }, h('h3', { text: a.name }), h('div', { class: 'muted small', text: a.host }), h('div', { class: 'muted small', text: 'Ostatnia zmiana: ' + fmtDate(a.updated) })))) : h('p', { class: 'muted', text: 'Brak audytów – utwórz pierwszy poniżej.' }), form);
+  $('#app').replaceChildren(h('h1', { text: 'Audyty' }), audits.length ? h('div', { class: 'grid' }, audits.map((a) => h('a', { class: 'card', href: '#/a/' + a.id + '/podsumowanie', style: 'text-decoration:none;color:inherit' }, h('h3', { text: a.name }), h('div', { class: 'muted small', text: a.host }), h('div', { class: 'muted small', text: 'Ostatnia zmiana: ' + fmtDate(a.updated) })))) : h('p', { class: 'muted', text: 'Brak audytów – utwórz pierwszy poniżej.' }), form);
 }
 
 // ── widok audytu ──
-const TABS = [['braki', 'Braki'], ['weryfikacja', 'Weryfikacja'], ['skan', 'Skan'], ['profil', 'Profil'], ['dostawcy', 'Dostawcy'], ['dokumenty', 'Dokumenty'], ['raport', 'Raport'], ['dziennik', 'Dziennik']];
+const TABS = [['podsumowanie', 'Podsumowanie'], ['braki', 'Braki'], ['weryfikacja', 'Weryfikacja'], ['skan', 'Skan'], ['profil', 'Profil'], ['dostawcy', 'Dostawcy'], ['dokumenty', 'Dokumenty'], ['raport', 'Raport'], ['dziennik', 'Dziennik']];
 function renderAudit() {
   const { a, rep } = S, app = $('#app');
   const flash = S.flash; S.flash = null;
-  const st = rep.stats;
-  const body = { braki: tabBraki, weryfikacja: tabWeryf, skan: tabSkan, profil: tabProfil, dostawcy: tabDostawcy, dokumenty: tabDok, raport: tabRaport, dziennik: tabLog }[S.tab] || tabBraki;
+  const body = { podsumowanie: tabPodsumowanie, braki: tabBraki, weryfikacja: tabWeryf, skan: tabSkan, profil: tabProfil, dostawcy: tabDostawcy, dokumenty: tabDok, raport: tabRaport, dziennik: tabLog }[S.tab] || tabPodsumowanie;
+  const sp = split(rep), nGap = sp.main.length + sp.side.length;
   app.replaceChildren(...[
     h('p', { class: 'noprint small' }, h('a', { href: '#/' }, '← Wszystkie audyty')),
-    h('div', { class: 'row sp' }, h('div', {}, h('h1', { text: a.audit.name }), h('div', { class: 'muted small' }, h('a', { href: a.audit.url }, a.audit.url), ' · ostatni skan: ' + (a.scan && a.scan.status === 'done' ? fmtDate(a.scan.finished) : 'brak'))),
-      h('div', { class: 'row noprint' }, h('label', { class: 'chk', style: 'margin:0' }, h('input', { type: 'checkbox', checked: document.body.classList.contains('client'), onchange: (e) => { document.body.classList.toggle('client', e.target.checked); } }), h('span', { text: 'Tryb klienta (ukryj warstwę wykonawcy)' })), h('button', { class: 'gold', onclick: () => { location.hash = '#/a/' + S.id + '/skan'; setTimeout(() => $('#scanbtn') && $('#scanbtn').click(), 50); } }, 'Skanuj ponownie'))),
-    h('div', { class: 'stats' }, ['gap', 'check', 'unknown', 'pending', 'ok_detected', 'ok_confirmed', 'na'].map((k) => h('div', { class: 'stat s-' + k, title: STLONG[k] }, h('b', { text: st[k] }), ST[k]))),
-    h('div', { class: 'muted small' }, 'Liczby dotyczą pozycji z oceny reguł (' + rep.rulesVersion + '). Aplikacja nie podaje łącznego wskaźnika zgodności – brak pozycji „Do naprawy” nie oznacza, że strona jest zgodna z prawem.'),
-    h('nav', { class: 'tabs noprint' }, TABS.map(([k, l]) => h('a', { href: '#/a/' + S.id + '/' + k, class: S.tab === k ? 'on' : '' }, l, k === 'braki' ? h('span', { class: 'n', text: rep.open.length }) : null))),
+    h('div', { class: 'ahead' }, h('div', {}, h('h1', { text: a.audit.name }), h('div', { class: 'muted small' }, h('a', { href: a.audit.url }, a.audit.url), ' · ostatni skan: ' + (a.scan && a.scan.status === 'done' ? fmtDate(a.scan.finished) : 'brak'))),
+      h('div', { class: 'row noprint' }, h('label', { class: 'chk', style: 'margin:0' }, h('input', { type: 'checkbox', checked: document.body.classList.contains('client'), onchange: (e) => { document.body.classList.toggle('client', e.target.checked); if (S.tab === 'raport') renderAudit(); } }), h('span', { text: 'Tryb klienta (ukryj warstwę wykonawcy)' })), h('button', { class: 'gold', onclick: goScan }, 'Skanuj ponownie'))),
+    h('nav', { class: 'tabs noprint' }, TABS.map(([k, l]) => h('a', { href: '#/a/' + S.id + '/' + k, class: S.tab === k ? 'on' : '' }, l, k === 'podsumowanie' && nGap ? h('span', { class: 'n red', title: 'Nieprawidłowości', text: nGap }) : null, k === 'braki' ? h('span', { class: 'n', title: 'Otwarte pozycje', text: rep.open.length }) : null))),
     flash ? h('div', { class: 'ok', text: flash }) : null,
     body()].filter(Boolean));
 }
 
-// ── pozycja (CO / DLACZEGO / JAK) ──
-function builderBox(b, label) {
+// ── podział ustaleń: główne / poboczne / do potwierdzenia ──
+function split(rep) {
+  const act = rep.items.filter((i) => i.status !== 'na');
+  const rank = (a, b) => SEVN[b.sev] - SEVN[a.sev] || (a.kind === 'obowiazek' ? 0 : 1) - (b.kind === 'obowiazek' ? 0 : 1);
+  const isMain = (i) => i.kind === 'obowiazek' || i.sev === 'wysoki' || (i.kind === 'zalezny' && i.sev !== 'niski');
+  return {
+    main: act.filter((i) => i.status === 'gap' && isMain(i)).sort(rank),
+    side: act.filter((i) => i.status === 'gap' && !isMain(i)).sort(rank),
+    confirm: act.filter((i) => ['check', 'unknown', 'pending'].includes(i.status)).sort(rank),
+    ok: act.filter((i) => i.status === 'ok_detected' || i.status === 'ok_confirmed'),
+    na: rep.items.filter((i) => i.status === 'na'),
+  };
+}
+const delivTitles = (i) => (i.deliver || []).map((id) => (S.rep.deliverables.find((d) => d.id === id) || {}).title).filter(Boolean);
+function kv(rows) {
+  const r = rows.filter(([, v]) => v && (v.nodeType || String(v).trim()));
+  return r.length ? h('dl', { class: 'kv' }, r.map(([k, v]) => [h('dt', { text: k }), h('dd', {}, v)])) : null;
+}
+const evList = (i) => (i.ev && i.ev.length ? h('ul', { class: 'ev' }, i.ev.map((e) => h('li', { text: e }))) : null);
+const srcLinks = (i) => (i.src && i.src.length ? [' — ', i.src.map((u, k) => [k ? ', ' : '', h('a', { href: u }, 'źródło ' + (k + 1))])] : null);
+
+// ── warstwa wykonawcy (zwijana; w trybie klienta ukryta) ──
+function builderBox(b, label, open) {
   if (!b) return null;
-  return h('div', { class: 'builder' }, h('span', { class: 'tag', text: label || 'DLA WYKONAWCY – JAK TO ZAPEWNIĆ' }),
+  return h('details', { class: 'builder', open: !!open }, h('summary', {}, h('span', { class: 'tag', text: 'DLA WYKONAWCY' }), ' ' + (label || 'jak to zapewnić – gdzie, kroki, linki')),
     b.where ? h('div', {}, h('b', { text: 'Gdzie: ' }), b.where) : null,
     b.steps && b.steps.length ? h('ol', { class: 'st' }, b.steps.map((s) => h('li', { text: s }))) : null,
     b.verify ? h('div', {}, h('b', { text: 'Jak sprawdzić: ' }), b.verify) : null,
     b.links && b.links.length ? h('div', { class: 'small' }, h('b', { text: 'Linki: ' }), b.links.map((l, i) => [i ? ' · ' : '', h('a', { href: l.u }, l.t)])) : null);
 }
-function itemCard(i, n, o = {}) {
-  const dl = (i.deliver || []).map((id) => (S.rep.deliverables.find((d) => d.id === id) || {}).title).filter(Boolean);
-  return h('div', { class: 'card item i-' + i.status, id: 'r-' + i.id },
-    h('div', { class: 'head' }, h('span', { class: 'num', text: n + '.' }), h('h3', { text: i.title }), chip('c-' + i.status, ST[i.status], STLONG[i.status]), i.status !== 'na' ? chip('c-sev', SEV[i.sev]) : null, chip('c-v', i.kindLabel), chip('c-v', VER[i.verify] + ' (' + i.verifiedOn + ')')),
-    i.status === 'na' ? h('div', { class: 'q muted', text: i.reason }) : [
-      i.open ? h('div', { class: 'q' }, h('b', { class: 'k', text: 'Co zrobić' }), i.fix) : null,
-      h('div', { class: 'q' }, h('b', { class: 'k', text: 'Dlaczego' }), i.why),
-      h('div', { class: 'q' }, h('b', { class: 'k', text: 'Podstawa' }), i.basis.join(' · '), i.src && i.src.length ? [' — ', i.src.map((u, k) => [k ? ', ' : '', h('a', { href: u }, 'źródło ' + (k + 1))])] : null),
-      i.ev.length ? h('div', { class: 'q' }, h('b', { class: 'k', text: 'Ustalenia' }), h('ul', { class: 'ev' }, i.ev.map((e) => h('li', { text: e })), i.conf ? h('li', { class: 'muted', text: 'Pewność: ' + i.conf }) : null)) : null,
-      i.open && i.consequence ? h('div', { class: 'q' }, h('b', { class: 'k', text: 'Skutek' }), i.consequence) : null,
-      i.conflict ? h('div', { class: 'warn', text: 'Uwaga: potwierdzenie użytkownika jest sprzeczne z wynikiem skanu – zachowaj dowód (dokument/zrzut).' }) : null,
-      o.deliver && dl.length ? h('div', { class: 'q' }, h('b', { class: 'k', text: 'Klient dostarcza' }), dl.join('; ')) : null,
-      o.builder !== false && (i.open || o.always) ? builderBox(i.builder) : null,
-      o.answers ? answerUi(i) : (i.answer ? h('div', { class: 'q small muted', text: 'Odpowiedź: ' + i.answerLabel + (i.note ? ' – ' + i.note : '') }) : null)]);
+const itemHead = (i, n) => h('div', { class: 'head' }, h('span', { class: 'num', text: n }), h('div', { class: 'ttl' }, h('h3', { text: i.title }),
+  h('div', { class: 'chips' }, chip('c-' + i.status, ST[i.status], STLONG[i.status]), i.status !== 'na' ? chip('c-sev s-' + i.sev, SEV[i.sev]) : null, chip('c-v', AREA[i.group] || i.groupLabel), chip('c-v', i.kindLabel))));
+
+// ── karta skrócona (dla klienta): CO WYKRYTO → SKUTEK → CO ZROBIĆ ──
+function findingCard(i, n) {
+  const dl = delivTitles(i);
+  return h('div', { class: 'card item f-card i-' + i.status, id: 'f-' + i.id }, itemHead(i, n),
+    kv([['Co wykryto', evList(i)], ['Skutek', i.consequence], ['Co zrobić', h('b', { class: 'fix', text: i.fix })], ['Klient dostarcza', dl.join('; ')]]),
+    h('div', { class: 'basis' }, 'Podstawa: ' + i.basis.join(' · ') + (i.verify !== 'verified' ? ' (podstawa do weryfikacji w źródle)' : '')));
 }
+// ── karta pełna (dla wykonawcy): + uzasadnienie, jak zapewnić, odpowiedzi ──
+function itemCard(i, n, o = {}) {
+  if (i.status === 'na') return h('div', { class: 'card item i-na', id: 'r-' + i.id }, itemHead(i, n), h('div', { class: 'muted small', text: i.reason }));
+  const more = h('details', { class: 'more', open: !!o.open }, h('summary', { text: 'Podstawa prawna i uzasadnienie' }),
+    kv([['Dlaczego', i.why], ['Podstawa', h('span', {}, i.basis.join(' · '), srcLinks(i))], ['Weryfikacja podstawy', VER[i.verify] + ' (' + i.verifiedOn + ')'], ['Pewność ustaleń', i.conf || '']]));
+  return h('div', { class: 'card item i-' + i.status, id: 'r-' + i.id }, itemHead(i, n),
+    kv([['Co wykryto', evList(i)], ['Skutek', i.open ? i.consequence : ''], ['Co zrobić', i.open ? h('b', { class: 'fix', text: i.fix }) : ''], ['Klient dostarcza', o.deliver ? delivTitles(i).join('; ') : '']]),
+    i.conflict ? h('div', { class: 'warn', text: 'Uwaga: potwierdzenie użytkownika jest sprzeczne z wynikiem skanu – zachowaj dowód (dokument/zrzut).' }) : null,
+    more,
+    o.builder !== false && (i.open || o.always) ? builderBox(i.builder, null, o.open) : null,
+    o.answers ? answerUi(i) : (i.answer ? h('div', { class: 'small muted', text: 'Odpowiedź: ' + i.answerLabel + (i.note ? ' – ' + i.note : '') }) : null));
+}
+
 function answerUi(i) {
   const note = h('input', { type: 'text', placeholder: 'Notatka (opcjonalnie)', value: i.note || '' });
   const ev = h('input', { type: 'url', placeholder: 'Link do dowodu (np. plik na Dysku Google) – wymagany dla „Potwierdzam i załączam dokument”', value: i.evidence || '' });
@@ -112,19 +141,81 @@ function answerUi(i) {
     i.answer ? h('div', { class: 'small muted', text: 'Ostatnia odpowiedź: ' + i.answerLabel + ' · ' + (i.answerBy || '') + ' · ' + fmtDate(i.answerAt) }) : null);
 }
 
-// ── Braki: warstwa klienta + wykonawcy ──
+// ── Podsumowanie: widok dla klienta (główne → poboczne) ──
+const cut = (t, n) => (t && t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t || '');
+const goScan = () => { location.hash = '#/a/' + S.id + '/skan'; setTimeout(() => $('#scanbtn') && $('#scanbtn').click(), 50); };
+const KEY = [['cookies.cmp', 'Baner zgód na cookies'], ['cookies.prior', 'Skrypty śledzące blokowane do czasu zgody'], ['cookies.info', 'Polityka cookies'], ['rodo.policy', 'Polityka prywatności'], ['rodo.form_clause', 'Klauzula informacyjna przy formularzach'], ['rodo.consent_checkbox', 'Poprawne pola zgody w formularzach'], ['rodo.newsletter', 'Newsletter: zgoda i potwierdzenie zapisu'], ['rodo.health', 'Dane o zdrowiu: odrębna zgoda'], ['tech.https', 'HTTPS i HSTS'], ['tech.headers', 'Nagłówki bezpieczeństwa'], ['tech.cookie_flags', 'Zabezpieczenia ciasteczek'], ['shop.withdrawal', 'Pouczenie o odstąpieniu od umowy']];
+function tiles(sp) {
+  const T = (cls, n, label, sub) => h('div', { class: 'tile t-' + cls }, h('b', { text: n }), h('span', { class: 'tl', text: label }), h('span', { class: 'ts', text: sub }));
+  return h('div', { class: 'tiles' }, T('gap', sp.main.length + sp.side.length, 'Nieprawidłowości', sp.main.length + ' istotnych · ' + sp.side.length + ' rekomendacji'), T('check', sp.confirm.length, 'Do potwierdzenia', 'skan nie rozstrzyga – potrzebne dane od klienta'), T('ok', sp.ok.length, 'Wykryte jako w porządku', 'obecność wykryta – treść do weryfikacji'), T('na', sp.na.length, 'Nie dotyczy', 'wg profilu strony'));
+}
+function keyPoints(rep) {
+  const by = new Map(rep.items.map((i) => [i.id, i])), kind = (s) => (s === 'gap' ? 'gap' : s.startsWith('ok') ? 'ok' : 'check'), ICO = { gap: '✖', check: '?', ok: '✔' };
+  const rows = KEY.map(([id, label]) => [by.get(id), label]).filter(([i]) => i && i.status !== 'na');
+  if (!rows.length) return null;
+  return h('div', { class: 'kps' }, rows.map(([i, label]) => h('div', { class: 'kp k-' + kind(i.status) }, h('span', { class: 'ico', 'aria-hidden': 'true', text: ICO[kind(i.status)] }), h('div', {}, h('b', { text: label }), h('span', { class: 'kst', text: ' – ' + ST[i.status].toLowerCase() }), h('div', { class: 'small muted', text: cut(i.ev[0] || '', 120) })))));
+}
+function areaBar(main) {
+  const by = {}; main.forEach((i) => { by[i.group] = (by[i.group] || 0) + 1; });
+  const mk = (k, label, n) => h('button', { class: 'pill' + (S.area === k ? ' on' : ''), onclick: () => { S.area = S.area === k ? '' : k; const y = scrollY; renderAudit(); scrollTo(0, y); } }, label + ' ', h('b', { text: n }));
+  return h('div', { class: 'row noprint pills' }, h('span', { class: 'small muted', text: 'Obszar:' }), mk('', 'Wszystkie', main.length), Object.entries(by).sort((x, y) => y[1] - x[1]).map(([k, n]) => mk(k, AREA[k] || k, n)));
+}
+const confirmRow = (i, n) => h('div', { class: 'crow i-' + i.status }, h('span', { class: 'num', text: n }), h('div', {}, h('div', { class: 'ctitle' }, h('b', { text: i.title }), chip('c-' + i.status, ST[i.status], STLONG[i.status]), chip('c-sev s-' + i.sev, SEV[i.sev])), i.ask ? h('div', { class: 'cask' }, h('span', { class: 'k', text: 'Do ustalenia: ' }), i.ask) : null, i.ev[0] ? h('div', { class: 'small muted', text: i.ev[0] }) : null));
+const sideRow = (i, n) => h('div', { class: 'srow' }, h('span', { class: 'num', text: n }), h('div', {}, h('b', { text: i.title }), ' ', chip('c-sev s-' + i.sev, SEV[i.sev]), h('div', { class: 'small', text: i.fix }), i.ev[0] ? h('div', { class: 'small muted', text: cut(i.ev[0], 170) }) : null));
+function deliverCards(open, pre) {
+  return S.rep.deliverables.map((d, k) => h('div', { class: 'client-box' }, h('span', { class: 'tag', text: 'DLA KLIENTA' }), h('h3', { text: pre + (k + 1) + ' ' + d.title }), h('p', { class: 'q', text: d.ask }), h('div', { class: 'small' }, h('b', { text: 'Forma: ' }), d.format), h('div', { class: 'small' }, h('b', { text: 'Potrzebne do: ' }), d.rules.map((r, j) => [j ? '; ' : '', r.title])), builderBox(d.builder, null, open)));
+}
+function summaryBlocks(o = {}) {
+  const { rep } = S, sp = split(rep), out = [], rp = !!o.report;
+  let sn = 0; const sec = (t, n, id) => h('h2', { id }, ++sn + '. ' + t, n != null ? h('span', { class: 'cnt', text: n }) : null);
+  out.push(tiles(sp), h('p', { class: 'muted small', text: 'Liczby dotyczą ' + (rep.stats.applicable) + ' punktów z oceny reguł (wersja ' + rep.rulesVersion + '). Aplikacja nie podaje łącznego wskaźnika zgodności – brak nieprawidłowości nie oznacza, że strona jest zgodna z prawem.' }));
+  const kp = keyPoints(rep); if (kp) out.push(sec('Zgody i zabezpieczenia – szybki przegląd'), kp);
+  out.push(sec('Najważniejsze nieprawidłowości', sp.main.length, 'sec-main')); const mn = sn;
+  out.push(h('p', { class: 'muted small', text: 'Obowiązki prawne i punkty o wysokim priorytecie, wykryte na stronie – od najważniejszych. Każdy punkt: co wykryto → skutek → co zrobić.' }));
+  if (!sp.main.length) out.push(h('div', { class: 'ok', text: 'Skan nie wykrył istotnych nieprawidłowości. To nie oznacza zgodności z prawem – zob. „Do potwierdzenia” i ograniczenia audytu poniżej.' }));
+  else { if (!rp && sp.main.length > 1) out.push(areaBar(sp.main)); sp.main.filter((i) => rp || !S.area || i.group === S.area).forEach((i) => out.push(findingCard(i, mn + '.' + (sp.main.indexOf(i) + 1)))); }
+  if (sp.confirm.length) { out.push(sec('Do potwierdzenia z klientem', sp.confirm.length, 'sec-confirm'), h('p', { class: 'muted small', text: 'Skan statyczny nie rozstrzyga tych punktów (dokumenty wewnętrzne, konfiguracja, zachowanie w przeglądarce). Potrzebna informacja lub dowód od klienta.' })); const cn = sn; sp.confirm.forEach((i, k) => out.push(confirmRow(i, cn + '.' + (k + 1)))); }
+  if (rep.deliverables.length) {
+    out.push(sec('Co klient musi dostarczyć', rep.deliverables.length, 'sec-deliver'));
+    if (rp) out.push(...deliverCards(true, sn + '.'));
+    else out.push(h('table', { class: 'dtab' }, h('tr', {}, ['Nr', 'Co dostarcza klient', 'Forma', 'Punktów'].map((t) => h('th', { text: t }))), rep.deliverables.map((d, k) => h('tr', {}, h('td', { text: sn + '.' + (k + 1) }), h('td', {}, h('b', { text: d.title }), h('div', { class: 'small muted', text: d.ask })), h('td', { class: 'small', text: d.format }), h('td', { text: String(d.rules.length) })))), h('p', { class: 'noprint small' }, h('a', { href: '#/a/' + S.id + '/braki' }, 'Instrukcje dla wykonawcy (gdzie, jak, linki) → zakładka Braki')));
+  }
+  if (sp.side.length) { out.push(sec('Rekomendacje dodatkowe (poboczne)', sp.side.length, 'sec-side'), h('p', { class: 'muted small', text: 'Dobre praktyki i rekomendacje techniczne o niższym priorytecie – warto wdrożyć przy okazji.' })); const sd = sn; sp.side.forEach((i, k) => out.push(sideRow(i, sd + '.' + (k + 1)))); }
+  if (sp.ok.length) out.push(sec('Co jest w porządku', sp.ok.length), h('details', { class: 'more', open: rp }, h('summary', { text: 'Pokaż listę' }), h('ul', { class: 'ev' }, sp.ok.map((i) => h('li', {}, h('b', { text: i.title }), ' – ' + ST[i.status].toLowerCase() + ' · ' + (AREA[i.group] || ''))))), h('p', { class: 'small muted', text: '„Wykryte” oznacza, że element jest na stronie; jego treść i kompletność wymagają weryfikacji merytorycznej.' }));
+  out.push(sec('Ograniczenia tego audytu'), h('div', { class: 'limits' }, h('ul', { class: 'ev' },
+    h('li', { text: 'Skan statyczny: do 12 stron, kod HTML i nagłówki – bez wykonywania JavaScriptu (narzędzia ładowane przez GTM mogą być niewidoczne).' }),
+    h('li', {}, rep.behavior.done ? 'Test zachowania cookies przed i po zgodzie: wykonany (' + rep.behavior.at + ').' : [h('b', { text: 'Test zachowania cookies przed i po zgodzie: niewykonany' }), ' – punkty o cookies to ocena prawdopodobna ze skanu statycznego. ', rp ? null : h('a', { href: '#/a/' + S.id + '/skan' }, 'Dodaj wynik testu →')]),
+    h('li', { text: 'Dokumentów wewnętrznych (umowy powierzenia, rejestr czynności, procedury) nie widać ze strony – wymagają informacji od klienta.' }),
+    h('li', { text: 'Raport nie jest poradą prawną i nie stwierdza zgodności. Przed wdrożeniem zmian zalecany przegląd prawnika.' }))));
+  if (sp.na.length) out.push(h('details', { class: 'more', open: rp }, h('summary', { text: 'Punkty, które nie dotyczą tej strony (' + sp.na.length + ')' }), h('ul', { class: 'ev' }, sp.na.map((i) => h('li', {}, h('b', { text: i.title }), ' – ' + i.reason)))));
+  return out;
+}
+function tabPodsumowanie() {
+  const done = S.a.scan && S.a.scan.status === 'done', out = [];
+  if (!done) out.push(h('div', { class: 'cta' }, h('div', {}, h('b', { text: 'Skan nie został jeszcze wykonany.' }), h('div', { class: 'small', text: 'Poniższe liczby wynikają tylko z profilu strony – po skanie zobaczysz wykryte nieprawidłowości.' })), h('button', { class: 'gold', onclick: goScan }, 'Uruchom skan')));
+  out.push(...summaryBlocks());
+  return h('div', {}, out);
+}
+
+// ── Braki: warstwa wykonawcy (pełne karty, instrukcje) ──
 function tabBraki() {
-  const { rep } = S, out = [];
+  const { rep } = S, sp = split(rep), out = [];
   const noScan = !(S.a.scan && S.a.scan.status === 'done');
   if (noScan) out.push(h('div', { class: 'warn' }, 'Skan nie został jeszcze wykonany – pozycje zależne od strony pokazują „Brak danych”. ', h('a', { href: '#/a/' + S.id + '/skan' }, 'Przejdź do skanu →')));
   if (!rep.behavior.done) out.push(h('div', { class: 'warn' }, 'Test zachowania cookies w przeglądarce nie został wykonany – reguły o cookies opierają się na skanie statycznym (oznaczone jako „prawdopodobne”). ', h('a', { href: '#/a/' + S.id + '/skan' }, 'Dodaj wynik testu →')));
-  out.push(h('h2', { text: '1. Co klient musi dostarczyć' }));
+  const jump = (id, label, n) => h('button', { class: 'pill', onclick: () => { const e = document.getElementById(id); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, label + ' ', h('b', { text: n }));
+  out.push(h('div', { class: 'row noprint pills' }, h('span', { class: 'small muted', text: 'Przejdź do:' }), jump('b-gap', 'Nieprawidłowości', sp.main.length + sp.side.length), jump('b-confirm', 'Do potwierdzenia', sp.confirm.length), jump('b-deliver', 'Co klient dostarcza', rep.deliverables.length)));
+  out.push(h('h2', { id: 'b-gap' }, '1. Nieprawidłowości', h('span', { class: 'cnt', text: sp.main.length + sp.side.length })));
+  if (!sp.main.length && !sp.side.length) out.push(h('p', { class: 'muted', text: 'Brak wykrytych nieprawidłowości. To nie oznacza pełnej zgodności – sprawdź „Do potwierdzenia” i zakładkę Weryfikacja.' }));
+  let k = 0;
+  if (sp.main.length) { out.push(h('h3', { class: 'sub', text: 'Istotne (obowiązki prawne, priorytet wysoki)' })); sp.main.forEach((i) => out.push(itemCard(i, '1.' + ++k, { deliver: true }))); }
+  if (sp.side.length) { out.push(h('h3', { class: 'sub', text: 'Rekomendacje dodatkowe (poboczne)' })); sp.side.forEach((i) => out.push(itemCard(i, '1.' + ++k, { deliver: true }))); }
+  out.push(h('h2', { id: 'b-confirm' }, '2. Do potwierdzenia z klientem', h('span', { class: 'cnt', text: sp.confirm.length })));
+  if (!sp.confirm.length) out.push(h('p', { class: 'muted', text: 'Brak punktów do potwierdzenia.' }));
+  sp.confirm.forEach((i, j) => out.push(itemCard(i, '2.' + (j + 1), { deliver: true })));
+  out.push(h('h2', { id: 'b-deliver' }, '3. Co klient musi dostarczyć', h('span', { class: 'cnt', text: rep.deliverables.length })));
   if (!rep.deliverables.length) out.push(h('p', { class: 'muted', text: 'Brak otwartych pozycji wymagających materiałów od klienta.' }));
-  rep.deliverables.forEach((d, k) => out.push(h('div', { class: 'client-box' }, h('span', { class: 'tag', text: 'DLA KLIENTA' }), h('h3', { text: '1.' + (k + 1) + ' ' + d.title }), h('p', { class: 'q', text: d.ask }), h('div', { class: 'small' }, h('b', { text: 'Forma: ' }), d.format), h('div', { class: 'small' }, h('b', { text: 'Potrzebne do: ' }), d.rules.map((r, j) => [j ? '; ' : '', r.title])), builderBox(d.builder))));
-  out.push(h('h2', { text: '2. Ustalenia do załatwienia (wg ważności)' }));
-  const open = rep.open.map((id) => rep.items.find((i) => i.id === id));
-  if (!open.length) out.push(h('p', { class: 'muted', text: 'Brak otwartych ustaleń. To nie oznacza pełnej zgodności – sprawdź zakładkę Weryfikacja i zastrzeżenia w Raporcie.' }));
-  open.forEach((i, k) => out.push(itemCard(i, '2.' + (k + 1), { deliver: true })));
+  out.push(...deliverCards(false, '3.'));
   return h('div', {}, out);
 }
 
@@ -150,7 +241,7 @@ function tabSkan() {
       const { scanId } = await api('POST', '/audits/' + S.id + '/scan'); let r, n = 0;
       do { r = await api('POST', '/scans/' + scanId + '/step'); bar.style.width = Math.min(100, Math.round(((r.n || 0) / 12) * 100)) + '%'; info.textContent = r.pre && !r.n ? 'Sprawdzono robots.txt, sitemapę i przekierowanie HTTPS…' : `Przeskanowano stron: ${r.n || 0}, w kolejce: ${r.queued || 0}`; } while (!r.done && ++n < 80);
       if (r.status === 'error') throw new Error(r.err || 'Skan zakończył się błędem');
-      await reload('Skan zakończony: ' + r.n + ' stron.');
+      S.flash = 'Skan zakończony: ' + r.n + ' stron. Poniżej wykryte nieprawidłowości.'; location.hash = '#/a/' + S.id + '/podsumowanie';
     } catch (e) { msg.replaceChildren(h('div', { class: 'err', text: e.message })); btn.disabled = false; }
   } }, a.scan && a.scan.status === 'done' ? 'Uruchom skan ponownie' : 'Uruchom skan');
   out.push(h('div', { class: 'card' }, h('h3', { text: 'Skan statyczny strony' }), h('p', { class: 'muted small', text: 'Pobiera do 12 stron tej samej domeny (najpierw polityki, regulamin, kontakt, sklep), analizuje kod HTML i nagłówki. Nie wykonuje JavaScriptu – dlatego narzędzia ładowane przez GTM lub skrypty dynamiczne są widoczne tylko częściowo. Nie wykonuje też testu zachowania cookies w przeglądarce (patrz niżej).' }), h('div', { class: 'row' }, btn), h('div', { class: 'bar', style: 'margin-top:8px' }, bar), info, msg));
@@ -210,22 +301,19 @@ function tabDok() {
     mk('clause', 'Klauzula informacyjna pod formularzem', 'Krótka klauzula (RODO art. 13) do wstawienia pod przyciskiem wysyłki.'), mk('policy', 'Szkielet polityki prywatności', 'Sekcje zgodne z art. 13, uzupełnione o wykryte procesy i dostawców.'), mk('rcp', 'Rejestr czynności przetwarzania (CSV)', 'Szkielet rejestru (RODO art. 30) wypełniony wykrytymi czynnościami – do uzupełnienia z klientem.', true));
 }
 
-// ── Raport (druk/PDF) ──
+// ── Raport (druk/PDF): okładka + Podsumowanie + załączniki ──
 function tabRaport() {
   const { rep } = S, out = [];
-  out.push(h('div', { class: 'row noprint' }, h('button', { class: 'pri', onclick: () => window.print() }, 'Drukuj / zapisz jako PDF'), h('a', { class: 'btn', href: BASE + 'api/lsa/audits/' + S.id + '/report.csv' }, 'Pobierz CSV'), h('span', { class: 'muted small', text: 'Tryb klienta (przełącznik u góry) ukrywa warstwę wykonawcy w wydruku.' })));
-  out.push(h('div', { class: 'card' }, h('h2', { text: 'Raport z audytu: ' + rep.audit.name }), h('div', { class: 'small' }, 'Strona: ' + rep.audit.url + ' · Data raportu: ' + fmtDate(rep.generatedAt) + ' · Reguły: ' + rep.rulesVersion), h('div', { class: 'small' }, 'Uprawnienie do skanowania: ' + (rep.audit.auth.role === 'owner' ? 'właściciel' : 'wykonawca') + ', potwierdził ' + (rep.audit.auth.by || '?') + ' ' + fmtDate(rep.audit.auth.at) + (rep.audit.auth.note ? ' (' + rep.audit.auth.note + ')' : '')), h('p', { class: 'small', text: rep.disclaimer }),
-    h('div', { class: 'small' }, 'Skan: ' + (rep.scan ? rep.scan.status + ', stron: ' + rep.scan.n : 'niewykonany') + ' · Test zachowania cookies: ' + (rep.behavior.done ? 'wykonany (' + rep.behavior.at + ')' : 'niewykonany'))));
-  out.push(h('div', { class: 'stats' }, ['gap', 'check', 'unknown', 'pending', 'ok_detected', 'ok_confirmed', 'na'].map((k) => h('div', { class: 'stat s-' + k }, h('b', { text: rep.stats[k] }), ST[k]))));
-  out.push(h('h2', { text: '1. Co klient musi dostarczyć' }));
-  rep.deliverables.forEach((d, k) => out.push(h('div', { class: 'client-box' }, h('span', { class: 'tag', text: 'DLA KLIENTA' }), h('h3', { text: '1.' + (k + 1) + ' ' + d.title }), h('p', { class: 'q', text: d.ask }), h('div', { class: 'small' }, 'Forma: ' + d.format), builderBox(d.builder))));
-  if (!rep.deliverables.length) out.push(h('p', { class: 'muted', text: 'Brak otwartych pozycji.' }));
-  out.push(h('h2', { text: '2. Ustalenia' }));
-  let n = 0;
-  for (const g of rep.groups) { const its = g.items.filter((i) => i.status !== 'na'); if (!its.length) continue; out.push(h('h3', { text: g.label, style: 'margin-top:14px' })); for (const i of its) out.push(itemCard(i, '2.' + ++n, { deliver: true })); }
-  const na = rep.items.filter((i) => i.status === 'na');
-  if (na.length) out.push(h('h2', { text: '3. Pozycje, które nie dotyczą tego profilu' }), h('ul', { class: 'ev' }, na.map((i) => h('li', {}, h('b', { text: i.title }), ' – ' + i.reason))));
-  if (rep.unverifiedBasis.length) out.push(h('h2', { text: '4. Podstawy prawne o ograniczonej weryfikacji' }), h('p', { class: 'small muted', text: 'Dla tych pozycji treść przepisu nie została w pełni zweryfikowana z aktualnym tekstem w dniu rozstrzygania reguł – sprawdź w źródle przed wydaniem opinii.' }), h('ul', { class: 'ev' }, rep.unverifiedBasis.map((i) => h('li', {}, h('b', { text: i.title }), ' – ' + (i.verify === 'partial' ? 'częściowo' : 'niezweryfikowana') + ': ' + i.basis.join('; ')))));
+  out.push(h('div', { class: 'row noprint' }, h('button', { class: 'pri', onclick: () => window.print() }, 'Drukuj / zapisz jako PDF'), h('a', { class: 'btn', href: BASE + 'api/lsa/audits/' + S.id + '/report.csv' }, 'Pobierz CSV'), h('span', { class: 'muted small', text: 'Dla klienta: włącz „Tryb klienta” u góry – wydruk bez warstwy wykonawcy.' })));
+  out.push(h('div', { class: 'card cover' }, h('h2', { text: 'Raport z audytu: ' + rep.audit.name }), h('div', { class: 'small' }, 'Strona: ' + rep.audit.url + ' · Data raportu: ' + fmtDate(rep.generatedAt) + ' · Reguły: ' + rep.rulesVersion), h('div', { class: 'small' }, 'Uprawnienie do skanowania: ' + (rep.audit.auth.role === 'owner' ? 'właściciel' : 'wykonawca') + ', potwierdził ' + (rep.audit.auth.by || '?') + ' ' + fmtDate(rep.audit.auth.at) + (rep.audit.auth.note ? ' (' + rep.audit.auth.note + ')' : '')),
+    h('div', { class: 'small' }, 'Skan: ' + (rep.scan ? rep.scan.status + ', stron: ' + rep.scan.n : 'niewykonany') + ' · Test zachowania cookies: ' + (rep.behavior.done ? 'wykonany (' + rep.behavior.at + ')' : 'niewykonany')), h('p', { class: 'small muted', text: rep.disclaimer })));
+  out.push(...summaryBlocks({ report: true }));
+  const open = rep.items.filter((i) => i.open), client = document.body.classList.contains('client');
+  if (open.length && !client) { // w trybie klienta karty skrócone w sekcji 2 zawierają już podstawę prawną – bez duplikatu
+    out.push(h('h2', { class: 'pbreak', text: 'Załącznik A. Szczegóły: podstawa prawna, uzasadnienie, instrukcje wykonawcy' }));
+    let n = 0; for (const g of rep.groups) { const its = g.items.filter((i) => i.open); if (!its.length) continue; out.push(h('h3', { class: 'sub', text: g.label })); for (const i of its) out.push(itemCard(i, 'A.' + ++n, { deliver: true, open: true })); }
+  }
+  if (rep.unverifiedBasis.length) out.push(h('h2', { text: 'Załącznik B. Podstawy prawne o ograniczonej weryfikacji' }), h('p', { class: 'small muted', text: 'Dla tych pozycji treść przepisu nie została w pełni zweryfikowana z aktualnym tekstem w dniu rozstrzygania reguł – sprawdź w źródle przed wydaniem opinii.' }), h('ul', { class: 'ev' }, rep.unverifiedBasis.map((i) => h('li', {}, h('b', { text: i.title }), ' – ' + (i.verify === 'partial' ? 'częściowo' : 'niezweryfikowana') + ': ' + i.basis.join('; ')))));
   return h('div', {}, out);
 }
 
