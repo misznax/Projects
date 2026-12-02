@@ -45,6 +45,16 @@ Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projec
 1. Analiza w przeglądarce (canvas, bez kluczy): poświaty (kolor i pozycja), pasek postępu, stopka, bloki tekstu, zdjęcie, akcenty → „DNA” układu, które steruje wszystkimi szablonami.
 2. Wzorzec domyślny: karuzela „Po kontuzji” (v4). Własny materiał (obrazy lub wideo rolki) nadpisuje DNA w projekcie; rodzaje slajdów są rozpoznawane zgrubnie.
 
+## Zmiany v0.34 (dowód każdego zdania)
+
+1. Przyczyna „kosztuje cię 10 lat życia”: zdanie wymyślił model, a kod je przepuścił (kontrola liczb pomijała „lat” i liczby <10, „10” brało się z numeru DOI, ocena hooka premiowała cyfry i stawkę). Naprawione w kodzie, wpis w `CHECKLISTA_TEKSTU.md` (punkty 19-23, dziennik błędów).
+2. Dowód zdanie po zdaniu: AI wskazuje numery fragmentów (fakty, punkty, abstrakty), kod podstawia dosłowny tekst, a drugie, niezależne wywołanie ocenia, czy zdanie z nich wynika. Zdanie bez dowodu jest przepisywane z faktów, a gdy się nie da, usuwane. Błąd liczby usuwany zawsze, także gdy AI nie działa (wtedy tekst jest oznaczony „niesprawdzony”). Zabezpieczenie: gdy bez dowodu jest ponad 40% zdań, nic nie jest usuwane, tylko ostrzeżenia.
+3. Hook: wybierany dopiero po dowodzie. Język statystyki w hooku daje 0, a tryb dowodowy generuje 6 kandydatów wyłącznie z faktów.
+4. Ostrzeżenia po ludzku: zdanie, co z nim zrobić i przycisk. Surowe uwagi modelu zniknęły; pomysły na ujęcia są osobną listą „Do nagrania”. Nowe przyciski: „✓ Sprawdź zdania w badaniach” (tylko sprawdza) i „🛠 Popraw zdania bez dowodu”. Panel „Dowody” pokazuje fragment przy każdej linii.
+5. Źródła w opisie: co najmniej 3 prace skrótem po przecinku („Autor Rok (DOI/PMID)”), tylko zaznaczone w ramce „Badania do tekstu”; odznaczenie pracy usuwa ją z opisu. Ostrzeżenie, gdy w tekście są liczby, a źródeł mniej niż 3. Źródła dopisuje kod, nie model.
+6. Tekst alternatywny dopracowuje wersję główną (dostaje ją jako „WERSJA GŁÓWNA AUTORA”), przechodzi te same bramki co główny i ma własne „Dowody”. „↶ Cofnij przepisanie” nazywa się teraz „↶ Przywróć poprzednią wersję”.
+7. Koszt: ok. 9-12 zapytań AI i 1500-2500 neuronów na tekst (15-25% dziennego limitu 10 000 w planie Free). Nieprzetestowane na żywo: Europe PMC i Worker w prawdziwej przeglądarce; zgłoś log z terminala, gdy ramka badań pokaże „niedostępna”.
+
 ## Zmiany v0.33
 
 1. Prawdziwe szukanie badań: ramka „Badania do tekstu” w kroku 2 szuka w Europe PMC (PubMed, recenzowane; najpierw metaanalizy i przeglądy systematyczne, bez wycofanych). Zapytanie po angielsku buduje AI z tematu (do poprawienia ręcznie), prace zaznaczasz na liście, a ich abstrakty trafiają do AI jako DANE. Zdanie „AI nie szuka źródeł” usunięte.
@@ -55,7 +65,7 @@ Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projec
 
 ## Zmiany v0.32
 
-1. Checklista tekstu rolki: `CHECKLISTA_TEKSTU.md` (18 punktów: zrozumiałość, wyjaśnione badanie, prawda ze źródła, zaciekawienie, wykonalna prośba, test końcowy) plus dziennik błędów R005.
+1. Checklista tekstu rolki: `CHECKLISTA_TEKSTU.md` (23 punkty: zrozumiałość, wyjaśnione badanie, prawda ze źródła, zaciekawienie, wykonalna prośba, test końcowy, dowód zdanie po zdaniu) plus dziennik błędów R005.
 2. Pisarz AI (`src/writer.js`): nowe reguły 9-12 w `SYS` (wyjaśnij badanie dla laika, wynik słowami „częściej / tak samo / rzadziej”, wykonalna prośba, nic spoza danych); fakty R005 (`EVID.T07`) przepisane po ludzku, rada autora osobno.
 3. `Writer.check()` ostrzega o języku statystyki („związek słaby”, „korelacja”, „metaanaliza”), kalce „przestanie dbania” i prośbie „sprawdź, która…”.
 4. Tekst R005 w `public/ideas.json` napisany od nowa według checklisty (hook 100/100, 8 linii, ok. 36 s, 8 kart, źródła: Hill i Curran 2016 oraz komunikat prasowy SPSP 2015).

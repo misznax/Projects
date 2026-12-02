@@ -22,9 +22,10 @@ const Writer = {
     '11. Puenta i prośba muszą być wykonalne dla widza w ciągu dnia, bez narzędzi. Nigdy „sprawdź, która twoja cecha…” ani „zbadaj” bez sposobu. Radę podaj tylko wtedy, gdy jest w DANE (jako rada autorów); inaczej jedna prośba: wyślij komuś albo zapisz.',
     '12. Nie dopisuj niczego spoza DANE: przyczyn, mechanizmów, „ryzyko rośnie z…”. Zależność opisuj słowami „częściej”, „wiązało się”, nigdy „powoduje”.',
     '13. BADANIA: w DANE.badania są abstrakty (po angielsku) recenzowanych prac z bazy Europe PMC. Wolno użyć tylko tego, co w nich napisano: kto badał (autorzy, rok), ile prac lub osób, co porównano, co wyszło. Przetłumacz sens na prosty polski, nie kalkuj. Gdy abstrakt nie podaje liczby, nie podawaj jej. Dwie prace o różnym wyniku to spór: pokaż obie strony. Wniosku z zawodników czy laboratorium nie przenoś na „twój trening” bez słowa „u badanych”.',
+    '14. PRAWDA: każde twierdzenie, liczba, skutek i porównanie w tekście musi mieć dosłowne potwierdzenie w DANE (kod sprawdza to po napisaniu i usuwa zdania bez dowodu). Nigdy nie dopisuj skutków życiowych ani zdrowotnych (lata życia, procenty, straty, pieniądze), których nie ma w DANE, nawet jeśli brzmią efektownie. Stawką rolki jest tylko to, co mówią badania. Gdy nie masz dowodu, napisz pytanie do widza albo prośbę (zapisz, wyślij komuś), nie twierdzenie.',
   ].join('\n'),
 
-  STRUCT: 'STRUKTURA ROLKI: HOOK (0 do 2 s) → STAWKA (do 0:07, jedno zdanie: co traci lub zyskuje widz) → TREŚĆ (3 do 4 beatów, każdy to jedna myśl z konkretem: liczba, scena, nazwa; co beat zmiana kadru) → PUENTA (spełnia obietnicę hooka + jedna prośba: zapisz, wyślij komuś, obserwuj) → PĘTLA (ostatnia linia wraca do słowa z hooka). Tempo mówienia: 2,5 słowa na sekundę.',
+  STRUCT: 'STRUKTURA ROLKI: HOOK (0 do 2 s) → STAWKA (do 0:07, jedno zdanie: dlaczego to dotyczy widza, wyłącznie na podstawie DANE, bez zmyślonych strat) → TREŚĆ (3 do 4 beatów, każdy to jedna myśl z konkretem: liczba, scena, nazwa; co beat zmiana kadru) → PUENTA (spełnia obietnicę hooka + jedna prośba: zapisz, wyślij komuś, obserwuj) → PĘTLA (ostatnia linia wraca do słowa z hooka). Tempo mówienia: 2,5 słowa na sekundę.',
 
   FORMULAS: ['Cost Confession: kwota albo cena jednego błędu', 'Negative Command: Przestań X. Zrób Y', 'Nobody Tells You: nikt ci nie mówi, że…', 'The Replacement: to zastąpiło drogie coś', 'Time Collapse: to zajmowało długo, teraz krótko', 'The Receipt: robiłem X przez N dni, oto liczby', 'Wrong Way, Right Way: robisz X źle i to nie twoja wina', 'Insider Leak: tego nam nie wolno było mówić', 'The Steal: weź gotowiec', 'If This, Then Watch: jeśli sytuacja, ten krótki czas to naprawia', 'Numbered With A Favourite: N rzeczy, numer k jest nieużywany', 'The Objection: „zarzut, który słyszysz”. Dobra, oto wersja, która działa', 'Before And After: stare, nowe, jedno zdanie o dźwigni', 'The Callout: konkretna grupa, to jedyne, co ignorujecie', 'The Flop Record: pierwsze N prób nic nie dało', 'The Verbatim Question: pytanie słowo w słowo, które słyszysz co tydzień', 'Head To Head: A kontra B', 'Cold Open Demo: start w trakcie czynności', 'The Deadline: coś zmienia się, zrób akcję przed tym', 'Permission: nie potrzebujesz tego, co wszyscy mówią, że trzeba', 'Mid-Sentence Start: …i wtedy zwrot akcji', 'Contrarian Flip: znane powiedzenie odwrócone', 'The Statistic: N% grupy i zaskakujący fakt', 'The Reveal: to jest nowe coś', 'Someone Else\'s Result: był jeden człowiek, który osiągnął efekt', 'The Superlative: najszybszy, największy, jedyny X to odpowiedź'].map((s, i) => (i + 1) + ' ' + s).join('\n'),
 
@@ -56,16 +57,16 @@ const Writer = {
   // wszystko, co wiemy o temacie: pola pomysłu + dowody z EVID (źródło i poziom dopisują się, gdy pomysł ich nie ma)
   data(it, d, res) { // res: wynik Writer.research (badania zaznaczone przez użytkownika wchodzą do DANE razem z abstraktami)
     const ev = this.EVID[it.topicId || it.id] || {}, facts = [].concat(it.facts || []).map((f) => (f.label || '') + ': ' + (f.txt || f.value)), more = (ev.facts || []).filter((x) => !facts.includes(x));
-    const used = ((res && res.items) || []).filter((p) => p.use), base = d.src || it.src || ev.src || '', lv = it.level || ev.level || '';
+    const used = ((res && res.items) || []).filter((p) => p.use), base = this.baseSrc(it, d), lv = it.level || ev.level || '';
     return { tytul: it.title, hook_z_banku: d.hook || it.hook || '', notatka: it.note || ev.note || '', streszczenie: it.summary || '', fakty: [...facts, ...more], punkty: it.items || [], zrodlo: this.srcOf(base, used), poziom_dowodow: this.lowLevel([lv, ...used.map((p) => p.level)]), spor_w_literaturze: it.compare ? 'tak' : '',
-      badania: used.map((p) => ({ zrodlo: p.cite, rodzaj: p.kindPl, poziom: p.level, liczba_prac: p.k || '', liczba_osob: p.n || '', abstrakt: p.abstract.slice(0, 1500) })) };
+      badania: used.map((p) => ({ zrodlo: p.cite, skrot: p.short, rodzaj: p.kindPl, poziom: p.level, liczba_prac: p.k || '', liczba_osob: p.n || '', abstrakt: p.abstract.slice(0, 1500) })) };
   },
   // ── BADANIA (v0.33): Europe PMC (PubMed, recenzowane), najpierw metaanalizy i przeglądy systematyczne. Źródło i poziom buduje KOD z metadanych, nie model ──
   EPMC: 'https://www.ebi.ac.uk/europepmc/webservices/rest/search',
   KINDPL: { MA: 'metaanaliza', SR: 'przegląd systematyczny', R: 'przegląd', X: 'badanie' },
   lowLevel(a) { const o = ['M', 'U', 'O', 'H'], l = a.filter(Boolean); return l.length ? l.sort((x, y) => o.indexOf(y) - o.indexOf(x))[0] : ''; }, // najniższy (najostrożniejszy) poziom
-  srcOf(base, used) { // źródło pomysłu + zaznaczone badania (bez dubli po DOI / PMID)
-    const add = used.filter((p) => !(p.doi && base.includes(p.doi)) && !(p.pmid && base.includes(p.pmid))).map((p) => p.cite); return [base, ...add].filter(Boolean).join('; ');
+  srcOf(base, used) { // źródło pomysłu + zaznaczone badania skrótami po przecinku „Autor Rok (DOI / PMID)” (bez dubli po DOI / PMID)
+    const add = used.filter((p) => !(p.doi && base.includes(p.doi)) && !(p.pmid && base.includes(p.pmid))).map((p) => p.short); return [base, add.join(', ')].filter(Boolean).join('; ');
   },
   epmcParams(q, tier) { // tier 0: metaanalizy i przeglądy systematyczne, 1: + przeglądy, 2: bez ograniczenia rodzaju
     const q2 = String(q).replace(/[^\p{L}\p{N}\s"-]/gu, ' ').replace(/\s+/g, ' ').trim(), ty = ['PUB_TYPE:"Meta-Analysis" OR PUB_TYPE:"Systematic Review"', 'PUB_TYPE:"Meta-Analysis" OR PUB_TYPE:"Systematic Review" OR PUB_TYPE:"Review"', ''][tier];
@@ -89,7 +90,7 @@ const Writer = {
     const jn = (r.journalInfo && r.journalInfo.journal && r.journalInfo.journal.title) || r.journalTitle || '', pmid = String(r.pmid || (r.source === 'MED' ? r.id : '') || ''), doi = String(r.doi || '');
     const km = abs.match(/\b(\d{1,4})\s+(?:[\w-]+\s+){0,3}?(?:studies|trials|samples|articles|papers|reports|investigations)\b/i), nm = abs.match(/\b(\d{1,3}(?:[,.]\d{3})+|\d{3,7})\s+(?:[\w-]+\s+){0,2}?(?:participants|patients|individuals|subjects|athletes|students|employees|adults|persons|people|children|women|men|respondents)\b/i) || abs.match(/\bN\s*=\s*(\d[\d,]*)/);
     const p = { id: pmid || doi || String(r.id || ''), pmid, doi, title: this.htmlText(r.title).replace(/\.$/, ''), who, year, journal: jn, kind, kindPl: this.KINDPL[kind], cites: +r.citedByCount || 0, abstract: abs, k: km ? +km[1] : 0, n: nm ? +String(nm[1]).replace(/[,.]/g, '') : 0, oa: r.isOpenAccess === 'Y' };
-    p.level = this.levelOf(p); p.cite = who + ' ' + (year || '') + (jn ? ', ' + jn : '') + ', ' + (doi ? 'DOI ' + doi : pmid ? 'PMID ' + pmid : '');
+    p.level = this.levelOf(p); p.cite = who + ' ' + (year || '') + (jn ? ', ' + jn : '') + ', ' + (doi ? 'DOI ' + doi : pmid ? 'PMID ' + pmid : ''); p.short = who + ' ' + (year || '') + ' (' + (doi ? 'DOI ' + doi : pmid ? 'PMID ' + pmid : p.kindPl) + ')';
     p.url = pmid ? 'https://pubmed.ncbi.nlm.nih.gov/' + pmid + '/' : doi ? 'https://doi.org/' + doi : '';
     return p;
   },
@@ -112,18 +113,106 @@ const Writer = {
       for (let tier = 0; tier < 3 && items.length < 2; tier++) { const j = await this.epmcGet(this.epmcParams(q, tier)); for (const p of this.rank(((j.resultList && j.resultList.result) || []).map((r) => this.paper(r)).filter(Boolean))) if (!items.some((x) => x.id === p.id)) items.push(p); }
       status = items.length ? 'ok' : 'empty';
     } catch (e) { status = 'error'; err = errText(e); }
-    items = items.sort((a, b) => b.rk - a.rk).slice(0, 6); items.forEach((p, i) => { p.use = i < 3; }); return { q, ts: Date.now(), status, err, items };
+    items = items.sort((a, b) => b.rk - a.rk).slice(0, 8); items.forEach((p, i) => { p.use = i < 5; }); return { q, ts: Date.now(), status, err, items };
   },
-  numCheck(texts, data) { // liczby w tekście, których nie ma w DANE (±6%): AI zmyśla liczby najczęściej
-    const norm = (s) => { const m = String(s).replace(/\s/g, '').match(/^(\d+)(?:[.,](\d+))?$/); return m ? +(m[1] + (m[2] ? '.' + m[2] : '')) : NaN; }, src = JSON.stringify(data), pool = [];
-    for (const m of src.matchAll(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?/g)) { const v = m[0].includes(',') && /^\d{1,3}(,\d{3})+/.test(m[0]) ? +m[0].replace(/,/g, '') : norm(m[0]); if (!isNaN(v)) pool.push(v); }
-    const out = [];
-    for (const m of String(texts).matchAll(/(\d+(?:[  ]\d{3})*(?:[.,]\d+)?)\s*(tys\.?|tysi\p{L}*|mln|milion\p{L}*)?(?![\p{L}\d])(\s*(?:s|sek\p{L}*|min\p{L}*|godz\p{L}*|dni|dzie\p{L}*|tygod\p{L}*|lat\p{L}*|razy))?/gu)) {
-      if (m[3]) continue; let v = norm(m[1].replace(/[ ]/g, ' ')); if (isNaN(v)) continue; if (m[2]) v *= /^mln|^milion/i.test(m[2]) ? 1e6 : 1000; if (v < 10 && v === Math.floor(v)) continue;
-      if (!pool.some((p) => Math.abs(p - v) <= Math.max(0.06 * p, 0.005))) out.push(m[0].trim());
+  // ── PRAWDA (v0.34) ──
+  // Skąd wzięło się „Kosztuje cię 10 lat życia”: stara kontrola liczb pomijała liczby z jednostką czasu („lat”), numer DOI („10.1177…”) wpuszczał „10” do puli dozwolonych liczb,
+  // a punktacja hooka nagradzała liczbę i słowo „kosztuje”, więc model je zmyślał. Teraz: (1) pula liczb tylko z treści faktów i abstraktów, (2) nic nie jest pomijane,
+  // (3) każde zdanie musi mieć dowód: wskazany po numerze dosłowny fragment faktów lub abstraktu (tekst fragmentu bierze KOD, nie model),
+  // (4) drugi, osobny recenzent ocenia samą parę „zdanie + fragmenty”. Zdanie bez dowodu jest przepisywane, a gdy się nie da: usuwane. Hook bez dowodu nie może wygrać.
+  STAT: /zwi[ąa]z\p{L}*\s+(s[łl]ab|[śs]redni|silny|nieistotn|du[żz]|ma[łl])|(s[łl]ab|[śs]redni|silny|siln|du[żz]|ma[łl])\p{L}*\s+zwi[ąa]z\p{L}*|korelac\p{L}*|istotn\p{L}*\s+statystyczn\p{L}*|(?<![\p{L}])efekt(em|u)?\s+(ma[łl]|[śs]redni|du[żz])\p{L}*|meta-?analiz\p{L}*/iu,
+  CTA: /(?<![\p{L}])(wy[śs]lij|zapisz|obserwuj|komentuj|oznacz|podziel|prze[śs]lij|napisz|daj znać|podaj dalej|poka[żz])(?![\p{L}])/iu,
+  poolText(data) { // treść, z której wolno brać liczby: fakty i abstrakty (BEZ numerów DOI/PMID); lata tylko ze źródeł
+    const s = (x) => (typeof x === 'string' ? x : JSON.stringify(x)), b = (data.badania || []).map((x) => [x.abstrakt, x.liczba_prac, x.liczba_osob].join(' ')), yrs = String(data.zrodlo || '').match(/(?<![\d.])(?:19|20)\d{2}(?![\d])/g) || [];
+    return [data.tytul, data.hook_z_banku, data.streszczenie, data.notatka, ...(data.fakty || []).map(s), ...(data.punkty || []).map(s), ...b, ...yrs].join(' | ');
+  },
+  numCheck(texts, data) { // liczby w tekście, których nie ma w treści DANE (±6%); „10 lat”, „3 razy częściej” i „dziesięć lat” też podlegają kontroli
+    const norm = (s) => { const m = String(s).replace(/\s/g, '').match(/^(\d+)(?:[.,](\d+))?$/); return m ? +(m[1] + (m[2] ? '.' + m[2] : '')) : NaN; }, pool = [], T = String(texts || '');
+    for (const m of this.poolText(data).matchAll(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?/g)) { const v = m[0].includes(',') && /^\d{1,3}(,\d{3})+/.test(m[0]) ? +m[0].replace(/,/g, '') : norm(m[0]); if (!isNaN(v)) pool.push(v); }
+    const inPool = (v) => pool.some((p) => Math.abs(p - v) <= Math.max(0.06 * p, 0.005)), out = [], UNIT = /^\s*(%|proc|razy|krotn|lat(?![\p{L}])|lata|miesi|tygod|dni(?![\p{L}])|godz|os[óo]b|bada|pacjent|uczestni)/iu;
+    for (const m of T.matchAll(/(\d+(?:[\s ]\d{3})*(?:[.,]\d+)?)\s*(tys\.?|tysi\p{L}*|mln|milion\p{L}*)?(?![\p{L}\d])/gu)) {
+      let v = norm(m[1]); if (isNaN(v)) continue; if (m[2]) v *= /^mln|^milion/i.test(m[2]) ? 1e6 : 1000;
+      const unit = UNIT.test(T.slice(m.index + m[0].length, m.index + m[0].length + 18)); if (v < 10 && v === Math.floor(v) && !unit) continue; // małe liczby bez jednostki to zwykłe słowa („2 grupy”)
+      if (!inPool(v)) out.push(m[0].trim());
+    }
+    for (const [st, v] of [['dziesi', 10], ['pi[ęe]tna', 15], ['dwadzie', 20], ['dwudziest', 20], ['trzydzie', 30], ['czterdzie', 40], ['pi[ęe][ćc]dziesi', 50], ['sto(?![\\p{L}])|stu(?![\\p{L}])', 100]]) { // liczby słowami z jednostką
+      for (const m of T.matchAll(new RegExp('(?<![\\p{L}])(?:' + st + ')\\p{L}*\\s+(?:lat(?![\\p{L}])|lata|razy|proc\\p{L}*|miesi\\p{L}*|tygod\\p{L}*|dni(?![\\p{L}])|godz\\p{L}*)', 'giu'))) if (!inPool(v)) out.push(m[0].trim());
     }
     return [...new Set(out)];
   },
+  nrm(s) { return String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); },
+  snips(data) { // fragmenty DANE z numerami (fakty, streszczenie, zdania abstraktów): dowodem jest zawsze dosłowny fragment, wskazany po numerze
+    const out = [], add = (id, text, from) => { const t = String(text || '').replace(/\s+/g, ' ').trim(); if (t.length > 2) out.push({ id, t: t.slice(0, 420), from }); }, s = (x) => (typeof x === 'string' ? x : JSON.stringify(x));
+    (data.fakty || []).forEach((x, i) => add('F' + (i + 1), s(x), 'fakty tematu')); (data.punkty || []).forEach((x, i) => add('P' + (i + 1), s(x), 'fakty tematu')); add('S1', data.streszczenie, 'fakty tematu'); add('N1', data.notatka, 'fakty tematu');
+    (data.badania || []).forEach((b, i) => { const f = b.skrot || b.zrodlo || 'badanie ' + (i + 1); add('B' + (i + 1) + '.0', f + ': ' + [b.rodzaj, b.liczba_prac ? b.liczba_prac + ' prac' : '', b.liczba_osob ? b.liczba_osob + ' osób' : ''].filter(Boolean).join(', '), f); String(b.abstrakt || '').split(/(?<=[.!?])\s+(?=[A-Z0-9])/).slice(0, 14).forEach((t, k) => add('B' + (i + 1) + '.' + (k + 1), t, f)); });
+    return out;
+  },
+  async verify(lines, data) { // → [{st:'ok'|'no'|'weak', why, q:[fragmenty], from, hard}]: liczby sprawdza kod, dowody wskazuje AI (po numerach fragmentów), parę „zdanie + fragmenty” ocenia drugi, osobny recenzent
+    const res = lines.map(() => null), sn = this.snips(data), byId = {}; sn.forEach((x) => { byId[x.id] = x; });
+    lines.forEach((t, i) => { const nb = this.numCheck(t, data); if (nb.length) res[i] = { st: 'no', hard: true, why: 'liczba „' + nb[0] + '” nie występuje w badaniach ani w danych tematu', q: [], from: '' }; });
+    const rest = lines.map((t, i) => i).filter((i) => !res[i]); if (!rest.length) return res;
+    const A = await AI.json('Jesteś redaktorem naukowym. Nie piszesz tekstów: wskazujesz dowody we fragmentach.', 'FRAGMENTY (id: tekst):\n' + sn.map((x) => x.id + ': ' + x.t).join('\n') + '\n\nLINIE (JSON): ' + JSON.stringify(rest.map((i) => ({ i, t: lines[i] }))) + '\n\nDla każdej linii wskaż id fragmentów, które razem potwierdzają WSZYSTKIE jej twierdzenia, liczby i skutki (1 do 4 id). Gdy żaden fragment tego nie potwierdza: "id":[]. Linia będąca wyłącznie pytaniem do widza lub prośbą (zapisz, wyślij komuś), bez żadnego twierdzenia: "id":["-"]. Zwróć JSON: {"dowody":[{"i":0,"id":["F2","B1.3"]}]}', 1200);
+    const ev = {}; for (const e of [].concat((A && A.dowody) || [])) if (e && e.i != null) ev[+e.i] = [].concat(e.id || e.ids || []).map((x) => String(x).trim().toUpperCase()).filter(Boolean);
+    const judge = [];
+    for (const i of rest) {
+      const ids = ev[i], t = lines[i]; if (!ids) { res[i] = { st: 'weak', why: 'recenzent nie odpowiedział o to zdanie', q: [], from: '' }; continue; }
+      if (ids.length === 1 && ids[0] === '-') { res[i] = (/\?\s*$/.test(t) || this.CTA.test(t)) && !/\d|%/.test(t) ? { st: 'ok', why: '', q: [], from: '' } : { st: 'weak', why: 'to zdanie brzmi jak twierdzenie, a nie wskazano dowodu', q: [], from: '' }; continue; }
+      if (!ids.length) { res[i] = { st: 'no', why: 'nie znalazłem w badaniach ani w danych tematu dowodu na to zdanie', q: [], from: '' }; continue; }
+      const got = ids.map((id) => byId[id]).filter(Boolean); if (!got.length) { res[i] = { st: 'weak', why: 'wskazany fragment nie istnieje', q: [], from: '' }; continue; }
+      judge.push({ i, linia: t, fragmenty: got.map((g) => g.t), from: [...new Set(got.map((g) => g.from))].join(', ') });
+    }
+    if (judge.length) {
+      const B = await AI.json('Jesteś surowym recenzentem naukowym. Oceniasz wyłącznie parę: linia i fragmenty.', 'Dla każdej pary oceń, czy FRAGMENTY potwierdzają WSZYSTKO, co mówi LINIA: liczby, skutki, przyczyny, grupy, porównania, słowa „zawsze” i „każdy”. wynika=true tylko gdy nic w linii nie wykracza poza fragmenty. Jeśli linia dodaje cokolwiek, czego nie ma we fragmentach (skutek, lata życia, mechanizm, przyczynę, inną grupę), wynika=false, a w polu "dodaje" napisz co. Pary: ' + JSON.stringify(judge.map((x) => ({ i: x.i, linia: x.linia, fragmenty: x.fragmenty }))) + '\nZwróć JSON: {"oceny":[{"i":0,"wynika":true,"dodaje":""}]}', 900);
+      const jm = {}; for (const e of [].concat((B && B.oceny) || [])) if (e && e.i != null) jm[+e.i] = e;
+      for (const x of judge) { const e = jm[x.i]; res[x.i] = !e ? { st: 'weak', why: 'recenzent nie ocenił tego zdania', q: x.fragmenty, from: x.from } : (e.wynika === true || e.wynika === 'true') ? { st: 'ok', why: '', q: x.fragmenty, from: x.from } : { st: 'no', why: 'dodaje coś, czego nie ma w badaniach: ' + String(e.dodaje || 'skutek lub liczbę').slice(0, 120), q: x.fragmenty, from: x.from }; }
+    }
+    return res.map((x) => x || { st: 'weak', why: '', q: [], from: '' });
+  },
+  async statFix(spoken, cards, fixes) { // język statystyki → zwykły polski: jedna poprawka AI tylko dla linii, które go mają (hook ma osobną kontrolę)
+    const L = [...spoken.map((t, i) => ({ k: 's', i, t })).slice(1), ...cards.map((c, i) => ({ k: 'c', i, t: c.text }))].filter((x) => this.STAT.test(x.t)); if (!L.length) return { spoken, cards };
+    try {
+      const j = await AI.json('Jesteś redaktorem tekstów mówionych po polsku.', 'Przepisz każdą linię prostym językiem dla laika: bez słów „metaanaliza”, „korelacja”, „istotny statystycznie”, „efekt”, „związek słaby / średni / silny”. Zamiast tego powiedz, co z tego wynika dla ludzi („wypalali się częściej / tak samo często / rzadziej”). Zachowaj liczby i fakty, niczego nie dodawaj i nie zmieniaj sensu. Karty: WIELKIMI LITERAMI, najwyżej 6 słów. LINIE: ' + JSON.stringify(L.map((x, n) => ({ n, rodzaj: x.k === 'c' ? 'karta' : 'lektor', t: x.t }))) + '\nZwróć JSON: {"linie":[{"n":0,"t":"…"}]}', 900);
+      const sp = spoken.slice(), cd = cards.map((c) => Object.assign({}, c));
+      for (const e of [].concat((j && j.linie) || [])) { const x = e && L[+e.n]; if (!x) continue; const t = this.clean(String(e.t || ''), x.k === 'c' ? 'card' : 'spoken').t; if (!t || this.STAT.test(t) || (x.k === 'c' && this.wc(t) > 6)) continue; if (x.k === 's') sp[x.i] = t; else cd[x.i].text = t; fixes.add('język statystyki zamieniony na zwykły'); }
+      return { spoken: sp, cards: cd };
+    } catch (e) { console.warn('uproszczenie języka statystyki nie wyszło', e); return { spoken, cards }; }
+  },
+  async audit(r, data, o) { // r: {spoken[], cards[{t,text}], caption}; o: {step, hook (już sprawdzony: pomijany), dry (tylko ocena, bez zmian), keep0 (nie usuwaj 1. zdania)} → {spoken, cards, caption, removed, weak, lines, n, ok, fixed, unchecked, mass}
+    const step = o.step || (() => {}), hookN = this.nrm(o.hook || ''), items = [], push = (x) => { const t = x.vt || x.t; if (this.wc(t) >= 2 && this.nrm(t) !== hookN) items.push(x); };
+    r.spoken.forEach((t, i) => push({ k: 's', i, t })); r.cards.forEach((c, i) => push({ k: 'c', i, t: c.text }));
+    const skip = (ln) => /^\s*(źr[oó]d[łl]\p{L}*\s*:|#)/iu.test(ln), capL = String(r.caption || '').split('\n').map((ln) => (skip(ln) ? [ln] : ln.split(/(?<=[.!?])\s+/)));
+    capL.forEach((a, li) => { if (a.length === 1 && skip(a[0])) return; a.forEach((sn, si) => { const vt = sn.replace(/[\p{Extended_Pictographic}️‍]/gu, '').trim(); if (this.wc(vt) >= 4) push({ k: 'p', li, si, t: sn, vt }); }); });
+    const run = async (arr) => { let out = []; for (let i = 0; i < arr.length; i += 20) out = out.concat(await this.verify(arr.slice(i, i + 20).map((x) => x.vt || x.t), data)); return out; };
+    let unchecked = false, fixed = 0;
+    try { const v = await run(items); items.forEach((x, i) => { x.v = v[i]; }); } catch (e) { console.warn('kontrola prawdy: AI nie odpowiedziało', e); unchecked = true; items.forEach((x) => { const nb = this.numCheck(x.vt || x.t, data); x.v = nb.length ? { st: 'no', hard: true, why: 'liczba „' + nb[0] + '” nie występuje w badaniach', q: [], from: '' } : { st: 'weak', why: 'kontrola AI nie odpowiedziała', q: [], from: '' }; }); }
+    const bad = items.filter((x) => x.v.st !== 'ok');
+    if (bad.length && !unchecked && !o.dry) {
+      step(0.95, 'poprawiam zdania bez dowodu (' + bad.length + ')');
+      try {
+        const j = await AI.json('Jesteś redaktorem tekstów mówionych po polsku. Piszesz wyłącznie to, co wynika z DANE.', 'DANE (JSON): ' + JSON.stringify(data) + '\n\nPoniższe linie rolki NIE mają potwierdzenia w DANE (powód przy każdej). Przepisz każdą tak, by KAŻDE twierdzenie, liczba i skutek wynikały dosłownie z DANE. Zachowaj rytm, długość i rolę linii (karty: WIELKIMI LITERAMI, najwyżej 6 słów). Nie wymyślaj skutków, liczb ani porównań. Jeśli linii nie da się oprzeć na DANE, zwróć dla niej "". LINIE: ' + JSON.stringify(bad.map((x, n) => ({ n, rodzaj: x.k === 'c' ? 'karta' : x.k === 'p' ? 'opis' : 'lektor', t: x.vt || x.t, powod: x.v.why }))) + '\nZwróć JSON: {"linie":[{"n":0,"t":"…"}]}', 1400);
+        const ch = [];
+        for (const e of [].concat((j && j.linie) || [])) { const x = e && bad[+e.n]; if (!x) continue; const t = this.clean(String(e.t || ''), x.k === 'c' ? 'card' : x.k === 's' ? 'spoken' : 'x').t; if (!t || (x.k === 'c' && this.wc(t) > 6) || this.nrm(t) === this.nrm(x.vt || x.t)) continue; x.t2 = t; ch.push(x); }
+        if (ch.length) { step(0.97, 'sprawdzam poprawione zdania'); const v2 = await run(ch.map((x) => ({ t: x.t2 }))); ch.forEach((x, i) => { if (v2[i].st === 'ok') { x.t = x.t2; if (x.vt) x.vt = x.t2; x.v = v2[i]; x.fixed = true; fixed++; } }); }
+      } catch (e) { console.warn('poprawka zdań bez dowodu nie wyszła', e); }
+    }
+    const soft = items.filter((x) => x.v.st === 'no' && !x.v.hard).length, mass = soft > Math.ceil(items.length * 0.4); // gdy „brak dowodu” dotyczy większości zdań, to raczej zawiodła kontrola niż tekst: nic nie usuwam, ostrzegam
+    const removed = [], weak = [], sp = r.spoken.slice(), cd = r.cards.map((c) => Object.assign({}, c)), cap = capL.map((a) => a.slice()), lines = [];
+    for (const x of items) {
+      const st = x.v.st, txt = x.vt || x.t, rm = st === 'no' && !o.dry && (x.v.hard || !mass) && !(o.keep0 && x.k === 's' && x.i === 0);
+      lines.push({ k: x.k, t: txt, st, why: x.v.why || '', q: (x.v.q || [])[0] || '', from: x.v.from || '', fixed: !!x.fixed });
+      if (o.dry) continue;
+      if (x.k === 's') { if (x.fixed) sp[x.i] = x.t; if (rm) { sp[x.i] = null; removed.push(txt); } } else if (x.k === 'c') { if (x.fixed) cd[x.i].text = x.t; if (rm) { cd[x.i] = null; removed.push(txt); } } else { if (x.fixed) cap[x.li][x.si] = x.t; if (rm) { cap[x.li][x.si] = null; removed.push(txt); } }
+      if ((st === 'weak' && !x.fixed && !unchecked) || (st === 'no' && !rm)) weak.push(txt);
+    }
+    if (o.dry) items.forEach((x) => { if (x.v.st !== 'ok') weak.push(x.vt || x.t); });
+    const orig = String(r.caption || '').split('\n'), caption = o.dry ? r.caption : cap.map((a, li) => (orig[li].trim() ? a.filter((s) => s != null).join(' ') : '')).filter((s, li) => s.trim() || !orig[li].trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    return { spoken: sp.filter((s) => s != null), cards: cd.filter(Boolean), caption, removed, weak: [...new Set(weak)], lines, n: items.length, ok: lines.filter((l) => l.st === 'ok').length, fixed, unchecked, mass };
+  },
+  srcN(s) { const t = String(s || ''); return Math.max((t.match(/\b(?:DOI|PMID)\b/gi) || []).length, (t.match(/(?<![\d.])(?:19|20)\d{2}(?![\d])/g) || []).length); }, // ile źródeł wymieniono (grubo: DOI/PMID albo lata)
+  stripSrc(c) { return String(c || '').split('\n').filter((ln) => !/^\s*(?:📚\s*)?[zź]r[oó]d[łl]\p{L}*\s*:/iu.test(ln)).join('\n').replace(/\n{3,}/g, '\n\n').trim(); },
+  cardSafe(e, data) { const c = this.cardOf(e); return c && !this.STAT.test(c) && !this.numCheck(c, data).length ? c : ''; }, // karta hooka na ekran: bez języka statystyki i bez liczb spoza DANE
+  srcManual(it, d) { return !!(d.src && d.src !== d.srcAuto && d.src !== (it.src || '')); }, // źródło wpisane ręcznie wygrywa; automatyczne (z poprzedniego pisania) jest liczone od nowa
+  baseSrc(it, d) { const ev = this.EVID[it.topicId || it.id] || {}; return this.srcManual(it, d) ? d.src : (it.src || ev.src || ''); },
   sample(it) { // wzór: pierwsza gotowa rolka z pomysłów (inny temat), w przeciwnym razie wbudowany
     const r = ((SYNC.ideas && SYNC.ideas.items) || []).find((x) => x.id !== it.id && x.spoken && x.spoken.length >= 4 && x.cards && x.cards.length >= 4);
     const s = r ? { hook: r.hook || r.spoken[0], spoken: r.spoken, cards: r.cards } : this.SAMPLE;
@@ -148,7 +237,7 @@ const Writer = {
     if (/(pamiętaj o tym|zapisz się i obserwuj|dowiedz się więcej|to bardzo ważne|jak widać)/i.test(x.spoken.join(' '))) out.push({ lv: 'warn', text: 'Wata w lektorze („pamiętaj o tym”, „obserwuj mnie” itp.): zamień na konkret albo jedną prośbę (zapisz / wyślij komuś).' });
     if (this.ANTI.test(x.spoken.join('. '))) out.push({ lv: 'warn', text: 'Wygląda na antytezę „nie X, tylko Y”. Powiedz wprost, co jest prawdą.' });
     const say = x.spoken.join(' | ') + ' | ' + x.cards.map((c) => c.text).join(' | ');
-    if (/zwi[ąa]z\p{L}*\s+(s[łl]ab|[śs]redni|silny|nieistotn|du[żz]|ma[łl])|(s[łl]ab|[śs]redni|silny|siln|du[żz]|ma[łl])\p{L}*\s+zwi[ąa]z\p{L}*|korelac|istotn\p{L}*\s+statystyczn|(?<![\p{L}])efekt(em|u)?\s+(ma[łl]|[śs]redni|du[żz])|metaanaliz/iu.test(say)) out.push({ lv: 'warn', text: 'Język statystyki w lektorze lub na ekranie („związek słaby / średni”, „korelacja”, „istotny”, „metaanaliza”). Widz tego nie zrozumie: powiedz, co z tego wynika („wypalali się częściej / tak samo często / rzadziej”).' });
+    if (this.STAT.test(say)) out.push({ lv: 'warn', text: 'Język statystyki w lektorze lub na ekranie („związek słaby / średni”, „korelacja”, „istotny”, „metaanaliza”). Widz tego nie zrozumie: powiedz, co z tego wynika („wypalali się częściej / tak samo często / rzadziej”).' });
     if (/przestani[ea]\s+dbani/i.test(say)) out.push({ lv: 'warn', text: 'Kalka z angielskiego („przestanie dbania”). Po polsku: „przestaje ci zależeć”.' });
     if (/(sprawd[źz]|zbadaj|oce[ńn]|zmierz|okre[śs]l)[,:]?\s+(kt[óo]r\p{L}*|jak\p{L}*|czy|ile|co)\s/iu.test(x.spoken.slice(-2).join(' '))) out.push({ lv: 'warn', text: 'Wezwanie, którego widz nie wykona („sprawdź, która…”: skąd ma to wiedzieć?). Podaj jak, albo zamień na jedną prostą prośbę: wyślij komuś, zapisz.' });
     if (this.HELLO.test(x.hook) || this.HELLO.test(x.spoken[0] || '')) out.push({ lv: 'warn', text: 'Rolka zaczyna się od powitania lub zapowiedzi. Zacznij od zdania, które normalnie padłoby w szóstej sekundzie.' });
@@ -162,7 +251,7 @@ const Writer = {
   // ocena hooka 0-100 (skill ig-reel: długość, konkret, stawka, front, adres); wybiera hook z kodu, nie z „wyboru” modelu
   scoreHookParts(t) { // pięć testów 0-100 (L długość, K konkret, S stawka, F front, A adres) i wynik
     t = String(t || '').trim(); const w = this.wc(t), ws = t.split(/\s+/);
-    if (this.HELLO.test(t)) return { L: 0, K: 0, S: 0, F: 0, A: 0, w, total: 0 };
+    if (this.HELLO.test(t) || this.STAT.test(t)) return { L: 0, K: 0, S: 0, F: 0, A: 0, w, total: 0 };
     const L = w < 5 ? 60 : w <= 7 ? 100 : w <= 9 ? 80 : w <= 12 ? 60 : w <= 14 ? 40 : 20;
     const K = /\d/.test(t) ? 100 : /(?<![\p{L}])(dwa|dwie|dwóch|trzy|trzech|jeden|jedna|jedno|pierwsz\p{L}*)(?![\p{L}])/iu.test(t) ? 60 : 20;
     const st = /(nikt ci nie mówi|wypal|strat|koszt|błąd|błęd|ryzyk|kradn|niszcz|szkodz|zabij|marnuj|boli|sekret|kłamst|pułapk|myl)/i, S = st.test(t) ? 100 : 40;
@@ -174,9 +263,10 @@ const Writer = {
   hookFails(t) { // czego brakuje do 100/100 (po polsku, także jako polecenie dla AI)
     const p = this.scoreHookParts(t), o = [];
     if (this.HELLO.test(String(t).trim())) return ['zacznij od sedna, nie od powitania'];
+    if (this.STAT.test(String(t))) return ['język statystyki (korelacja, metaanaliza, efekt, związek słaby): powiedz po ludzku, co z tego wynika'];
     if (p.L < 100) o.push(p.w < 5 ? 'za krótki: ma być 5 do 7 słów' : 'za długi: skróć do 5 do 7 słów');
     if (p.K < 100) o.push('brak liczby zapisanej cyfrą (weź ją z DANE)');
-    if (p.S < 100) o.push('brak słowa stawki (np. wypala, kosztuje, błąd, ryzyko, kradnie, niszczy, szkodzi, marnuje, boli, sekret, kłamstwo, pułapka, myli)');
+    if (p.S < 100) o.push('brak słowa stawki, które wynika z DANE (np. wypala, błąd, ryzyko, kradnie, boli, sekret, pułapka, myli)');
     if (p.F < 100) o.push('liczba albo słowo stawki muszą paść w pierwszych 3 słowach');
     if (p.A < 100) o.push('brak zwrotu do widza (ty, cię, ci, twój albo nazwa grupy, np. „Perfekcjonisto”)');
     return o;
@@ -186,20 +276,28 @@ const Writer = {
     const s = String(t || '').trim(), a = s.replace(/(?<![\p{L}])co\s+(wypala|kosztuje|kradnie|niszczy|marnuje|boli|myli)(?![\p{L}])/iu, 'co cię $1').replace(/(?<![\p{L}])co\s+szkodzi(?![\p{L}])/iu, 'co ci szkodzi'); return a !== s && this.scoreHook(a) > this.scoreHook(s) ? a : s;
   },
   bestOf(list) { let b = null; for (const x of list) if (!b || x.score > b.score) b = x; return b; }, // najwyższy wynik; remis: wcześniejszy na liście
-  async optimizeHook(sys, data, pool, o) { // pula kandydatów → do 2 rund poprawek z informacją, czego brakuje; wybór najwyższego wyniku KODEM
-    const mk = (t, s, f) => { const tt = this.clean(String(t || '').trim(), 'spoken').t; if (!tt) return null; const fx = this.hookFix(tt); return { t: fx, s: this.cardOf(s), f: String(f || '').replace(/^\d+\s*/, '').split(':')[0].trim(), score: this.scoreHook(fx) }; };
+  async optimizeHook(sys, data, pool, o) { // pula kandydatów → do 2 rund poprawek wyniku → DOWÓD w badaniach (hook bez dowodu nie wygra); wybór najwyższego wyniku KODEM spośród sprawdzonych
+    const mk = (t, s, f) => { const tt = this.clean(String(t || '').trim(), 'spoken').t; if (!tt) return null; const fx = this.hookFix(tt); return { t: fx, s: this.cardSafe(s, data), f: String(f || '').replace(/^\d+\s*/, '').split(':')[0].trim(), score: this.scoreHook(fx) }; };
     const add = (x) => { if (x && !pool.some((p) => p.t.toLowerCase() === x.t.toLowerCase())) pool.push(x); };
+    const RULES = 'Każdy hook musi mieć naraz: (1) 5 do 7 słów, (2) liczbę zapisaną cyfrą wziętą z DANE (np. liczba badań lub osób), (3) słowo stawki, ale PRAWDZIWE: tylko skutek, który mówią DANE (np. „wypala”, gdy badania mówią o wypaleniu), bez zmyślonych strat, lat życia, procentów i pieniędzy, (4) liczbę lub słowo stawki w pierwszych 3 słowach, (5) zwrot do widza: ty, cię, ci, twój albo nazwę grupy (np. „Perfekcjonisto”). Każde twierdzenie w hooku musi mieć dosłowne potwierdzenie w DANE, inaczej hook odpada po kontroli. Bez powitania i bez języka statystyki (korelacja, metaanaliza, efekt).';
+    const ask = async (n, extra, max) => { const j = await AI.json(sys, 'DANE (JSON): ' + JSON.stringify(data) + '\n' + (o.angle ? 'KĄT: ' + o.angle + '\n' : '') + (o.avoid && o.avoid.length ? 'NIE POWTARZAJ hooków: ' + o.avoid.map((s) => '„' + s + '”').join(', ') + '\n' : '') + '\nZADANIE: napisz ' + n + ' hooków (każdy z innej formuły) do rolki o tym temacie. ' + RULES + (extra || '') + '\nZwróć JSON: {"hooki":[{"formula":"nazwa formuły","tekst":"hook","ekran":"do 6 słów na ekran"}]}\nFormuły:\n' + this.FORMULAS, max); [].concat(j.hooki || []).forEach((x) => add(mk(x.tekst || x.hook, x.ekran, x.formula))); };
+    pool.filter((x) => x.f === 'z banku pomysłów').forEach((x) => { x.v = { st: 'ok', why: 'hook z banku pomysłów, zatwierdzony przez autora', q: [], from: 'zatwierdzony przez autora' }; });
     let best = this.bestOf(pool);
     for (let round = 0; round < 2 && (!best || best.score < 100); round++) {
       o.step(0.2 + round * 0.05, 'poprawiam hook (najlepszy ' + (best ? best.score : 0) + '/100)');
-      try {
-        const fb = best ? 'Najlepszy dotąd: „' + best.t + '” = ' + best.score + '/100; brakuje: ' + this.hookFails(best.t).join('; ') + '.' : '';
-        const j = await AI.json(sys, 'DANE (JSON): ' + JSON.stringify(data) + '\n' + (o.angle ? 'KĄT: ' + o.angle + '\n' : '') + (o.avoid && o.avoid.length ? 'NIE POWTARZAJ hooków: ' + o.avoid.map((s) => '„' + s + '”').join(', ') + '\n' : '') + '\nZADANIE: napisz 8 hooków (8 hooków, każdy z innej formuły) do rolki o tym temacie. KAŻDY hook musi mieć naraz: (1) 5 do 7 słów, (2) liczbę zapisaną cyfrą wziętą z DANE (np. liczba badań lub osób), (3) słowo stawki: wypala, kosztuje, błąd, ryzyko, kradnie, niszczy, szkodzi, marnuje, boli, sekret, kłamstwo, pułapka albo myli, (4) liczbę lub słowo stawki w pierwszych 3 słowach, (5) zwrot do widza: ty, cię, ci, twój albo nazwę grupy (np. „Perfekcjonisto”). Bez powitania. Wzór poprawnego hooka: „Perfekcjonisto, 43 badania sprawdziły, co cię wypala”. ' + fb + '\nZwróć JSON: {"hooki":[{"formula":"nazwa formuły","tekst":"hook","ekran":"do 6 słów na ekran"}]}\nFormuły:\n' + this.FORMULAS, 900);
-        [].concat(j.hooki || []).forEach((x) => add(mk(x.tekst || x.hook, x.ekran, x.formula)));
-      } catch (e) { console.warn('poprawa hooka nie wyszła', e); }
+      try { await ask(8, ' Wzór poprawnego hooka: „Perfekcjonisto, 43 badania sprawdziły, co cię wypala”. ' + (best ? 'Najlepszy dotąd: „' + best.t + '” = ' + best.score + '/100; brakuje: ' + this.hookFails(best.t).join('; ') + '.' : ''), 900); } catch (e) { console.warn('poprawa hooka nie wyszła', e); }
       best = this.bestOf(pool);
     }
-    return best;
+    const vet = async (n) => {
+      const c = pool.filter((x) => !x.v).sort((a, b) => b.score - a.score).slice(0, n); if (!c.length) return; let v;
+      try { v = await this.verify(c.map((x) => x.t), data); } catch (e) { console.warn('kontrola hooków: AI nie odpowiedziało', e); v = c.map((x) => { const nb = this.numCheck(x.t, data); return nb.length ? { st: 'no', hard: true, why: 'liczba „' + nb[0] + '” nie występuje w badaniach ani w danych tematu', q: [], from: '' } : { st: 'weak', why: 'kontrola AI nie odpowiedziała', q: [], from: '' }; }); }
+      c.forEach((x, i) => { x.v = v[i]; });
+    };
+    const win = () => this.bestOf(pool.filter((x) => x.v && x.v.st === 'ok'));
+    o.step(0.3, 'sprawdzam hooki w badaniach'); await vet(4); let w = win();
+    if (!w) { o.step(0.32, 'sprawdzam kolejne hooki'); await vet(4); w = win(); }
+    if (!w) { o.step(0.34, 'hooki bez dowodu odpadły: piszę nowe z faktów'); try { await ask(6, ' TRYB DOWODOWY: oprzyj każdy hook na jednym konkretnym fakcie z DANE (liczba badań albo osób, wynik). Pytanie do widza też jest dobre. Żadnego skutku, którego nie ma w DANE.', 800); } catch (e) { console.warn('hooki z faktów nie wyszły', e); } await vet(6); w = win(); }
+    return w || this.bestOf(pool.filter((x) => x.v && x.v.st === 'weak')) || null;
   },
 
   // ── Główna procedura: plan → skrypt → kontrola i rozwinięcie → czyszczenie ──
@@ -216,17 +314,17 @@ const Writer = {
     step(0.14, 'plan: kąt i hooki');
     let plan = null;
     try {
-      plan = await AI.json(sys, 'DANE (JSON): ' + JSON.stringify(data) + hint + var2 + '\n\nKROK 1 z 2: zaplanuj rolkę na ok. ' + dur + ' s. Zwróć JSON:\n{"kat":"jedno zdanie: nieoczywisty kąt, mit, pytanie albo spór wynikający z DANE","hooki":[{"formula":"numer i nazwa formuły","tekst":"hook","ekran":"do 6 słów na ekran"}],"wybor":0,"fakty":["do 6 twierdzeń, które wolno użyć, każde z DANE, przy liczbie dopisz źródło z DANE"],"pojecia":["żargon do objaśnienia w tekście, jeśli jest"],"brak":["czego brakuje, aby rolka była w pełni gotowa: liczba, źródło, scena do nagrania"]}\nDokładnie 6 hooków, z 6 RÓŻNYCH formuł. Każdy hook ma mieć naraz: 5 do 7 słów, liczbę cyfrą z DANE, słowo stawki (wypala, kosztuje, błąd, ryzyko, kradnie, niszczy, szkodzi, marnuje, boli, sekret, kłamstwo, pułapka, myli), liczbę lub stawkę w pierwszych 3 słowach i zwrot do widza (ty, cię, ci, twój albo nazwa grupy, np. „Perfekcjonisto”). Wzór: „Perfekcjonisto, 43 badania sprawdziły, co cię wypala”. Formuły:\n' + this.FORMULAS, 1800);
+      plan = await AI.json(sys, 'DANE (JSON): ' + JSON.stringify(data) + hint + var2 + '\n\nKROK 1 z 2: zaplanuj rolkę na ok. ' + dur + ' s. Zwróć JSON:\n{"kat":"jedno zdanie: nieoczywisty kąt, mit, pytanie albo spór wynikający z DANE","hooki":[{"formula":"numer i nazwa formuły","tekst":"hook","ekran":"do 6 słów na ekran"}],"wybor":0,"fakty":["do 6 twierdzeń, które wolno użyć, każde z DANE, przy liczbie dopisz źródło z DANE"],"pojecia":["żargon do objaśnienia w tekście, jeśli jest"],"brak":["tylko sceny lub ujęcia, które autor musi nagrać; NIE liczby ani źródła"]}\nDokładnie 6 hooków, z 6 RÓŻNYCH formuł. Każdy hook ma mieć naraz: 5 do 7 słów, liczbę cyfrą z DANE, słowo stawki, ale tylko PRAWDZIWE, czyli wynikające z DANE (np. wypala, błąd, ryzyko, boli, sekret, pułapka, myli: bez zmyślonych skutków, lat życia, procentów i strat), liczbę lub stawkę w pierwszych 3 słowach i zwrot do widza (ty, cię, ci, twój albo nazwa grupy, np. „Perfekcjonisto”). Każde twierdzenie ma mieć potwierdzenie w DANE. Wzór: „Perfekcjonisto, 43 badania sprawdziły, co cię wypala”. Formuły:\n' + this.FORMULAS, 1800);
     } catch (e) { console.warn('plan AI nie wyszedł, piszę bez planu', e); }
-    const mkHook = (x) => { const t = this.hookFix(this.clean(String(x.tekst || x.hook || '').trim(), 'spoken').t); return t ? { f: String(x.formula || '').replace(/^\d+\s*/, '').split(':')[0].trim(), t, s: this.cardOf(x.ekran), score: this.scoreHook(t) } : null; };
+    const mkHook = (x) => { const t = this.hookFix(this.clean(String(x.tekst || x.hook || '').trim(), 'spoken').t); return t ? { f: String(x.formula || '').replace(/^\d+\s*/, '').split(':')[0].trim(), t, s: this.cardSafe(x.ekran, data), score: this.scoreHook(t) } : null; };
     const pool = []; for (const x of (plan && plan.hooki) || []) { const k = mkHook(x); if (k && !pool.some((p) => p.t.toLowerCase() === k.t.toLowerCase())) pool.push(k); }
     const bank = !o.variant && it.hook ? mkHook({ tekst: it.hook, formula: 'z banku pomysłów' }) : null; if (bank && !pool.some((p) => p.t.toLowerCase() === bank.t.toLowerCase())) pool.push(bank);
-    const best = (await this.optimizeHook(sys, data, pool, { step, angle, avoid: avoid.hooks })) || null, hooks = pool.slice().sort((a, b) => b.score - a.score).slice(0, 6), hook = best ? best.t : (d.hook || it.hook || '');
+    const best = (await this.optimizeHook(sys, data, pool, { step, angle, avoid: avoid.hooks })) || null, hooks = pool.filter((x) => !x.v || x.v.st !== 'no').sort((a, b) => b.score - a.score).slice(0, 6), hook = best ? best.t : (d.hook || it.hook || '');
     // 2. skrypt z rozpiską ról i czasów
     step(0.4, 'skrypt z rozpiską czasu');
-    const ask = (extra) => AI.json(sys, 'DANE (JSON): ' + JSON.stringify(data) + hint + var2 + '\nPLAN (z kroku 1): ' + JSON.stringify({ kat: plan && plan.kat || '', hook, fakty: plan && plan.fakty || [], pojecia: plan && plan.pojecia || [] }) + '\nWZÓR STRUKTURY I RYTMU (inny temat: nie kopiuj treści ani liczb): ' + JSON.stringify(ex)
-      + '\n\nKROK 2 z 2: napisz pełną rolkę na ' + dur + ' s. Mówione razem ok. ' + words + ' słów (od ' + Math.round(words * 0.85) + ' do ' + Math.round(words * 1.15) + '), czyli 7 do 9 zdań. Zwróć JSON:\n{"spoken":[{"rola":"HOOK","text":"…"},{"rola":"STAWKA","text":"…"},{"rola":"TRESC","text":"…"},{"rola":"TRESC","text":"…"},{"rola":"TRESC","text":"…"},{"rola":"PUENTA","text":"…"}],"cards":[{"t":0,"text":"WIELKIMI LITERAMI, max 6 słów"}],"caption":"opis posta","hashtags":["trzy bez #"],"todo":["co autor musi sprawdzić albo nagrać"]}\n'
-      + 'Wymagania: pierwsze zdanie = dokładnie wybrany hook. Role w kolejności: HOOK, STAWKA, 3 do 4 razy TRESC, PUENTA; ostatnie zdanie wraca do słowa z hooka (pętla). Zdań TRESC ma być tyle, ile jest beatów, każde z konkretem z DANE albo PLANU. Karty: 6 do 8, czasy w sekundach rosnące od 0, ostatnia najpóźniej ' + (dur - 2) + ' s, jedna karta na beat, pierwsza to hook albo nazwa zjawiska, ostatnia to hasło pętli. Opis: pierwsza linia = hook (musi przeżyć ucięcie „… więcej”), 2 do 4 krótkich zdań, jedno wezwanie, 2 do 3 emotikony, linia „Źródło: …” z pola zrodlo z DANE, jeśli jest; kropki w opisie dozwolone. Hashtagi dokładnie 3. W todo wpisz każdą brakującą liczbę, źródło lub scenę do nagrania.' + (extra || ''), 3000);
+    const ask = (extra) => AI.json(sys, 'DANE (JSON): ' + JSON.stringify(data) + hint + var2 + '\nPLAN (z kroku 1): ' + JSON.stringify({ kat: plan && plan.kat || '', hook, fakty: plan && plan.fakty || [], pojecia: plan && plan.pojecia || [] }) + (o.base ? '\nWERSJA GŁÓWNA AUTORA (punkt wyjścia: zachowaj jej zdania, które wynikają z DANE, i dopracuj resztę: jasność, rytm, hook; nie dodawaj niczego spoza DANE): ' + JSON.stringify(o.base) : '') + '\nWZÓR STRUKTURY I RYTMU (inny temat: nie kopiuj treści ani liczb): ' + JSON.stringify(ex)
+      + '\n\nKROK 2 z 2: napisz pełną rolkę na ' + dur + ' s. Mówione razem ok. ' + words + ' słów (od ' + Math.round(words * 0.85) + ' do ' + Math.round(words * 1.15) + '), czyli 7 do 9 zdań. Zwróć JSON:\n{"spoken":[{"rola":"HOOK","text":"…"},{"rola":"STAWKA","text":"…"},{"rola":"TRESC","text":"…"},{"rola":"TRESC","text":"…"},{"rola":"TRESC","text":"…"},{"rola":"PUENTA","text":"…"}],"cards":[{"t":0,"text":"WIELKIMI LITERAMI, max 6 słów"}],"caption":"opis posta","hashtags":["trzy bez #"],"todo":["tylko sceny lub ujęcia do nagrania"]}\n'
+      + 'Wymagania: pierwsze zdanie = dokładnie wybrany hook. Role w kolejności: HOOK, STAWKA, 3 do 4 razy TRESC, PUENTA; ostatnie zdanie wraca do słowa z hooka (pętla). Zdań TRESC ma być tyle, ile jest beatów, każde z konkretem z DANE albo PLANU. Karty: 6 do 8, czasy w sekundach rosnące od 0, ostatnia najpóźniej ' + (dur - 2) + ' s, jedna karta na beat, pierwsza to hook albo nazwa zjawiska, ostatnia to hasło pętli. Opis: pierwsza linia = hook (musi przeżyć ucięcie „… więcej”), 2 do 4 krótkich zdań, jedno wezwanie, 2 do 3 emotikony, linia „Źródło: …” z pola zrodlo z DANE, jeśli jest; kropki w opisie dozwolone. Hashtagi dokładnie 3. W todo wpisz wyłącznie sceny lub ujęcia do nagrania (nie liczby i nie źródła: te sprawdza kod). Każde zdanie musi wynikać z DANE: nie dopisuj skutków ani liczb.' + (extra || ''), 3000);
     let j = await ask(''); let r = this.shape(j, dur, hook), bad = this.defects(r, words, dur);
     // 3. kontrola długości i zasad: jedno rozwinięcie z konkretną listą braków
     if (bad.length) {
@@ -235,13 +333,25 @@ const Writer = {
     }
     step(0.92, 'czyszczenie wg zasad marki');
     const fixes = new Set(), cl = (arr, k) => arr.map((s) => { const c = this.clean(s, k); c.fx.forEach((f) => fixes.add(f)); return c.t; }).filter(Boolean);
-    const spoken = cl(r.spoken, 'spoken'), cards = r.cards.map((c) => { const q = this.clean(c.text, 'card'); q.fx.forEach((f) => fixes.add(f)); return { t: c.t, text: q.t }; }).filter((c) => c.text);
-    // hook wybrany kodem (najwyższy wynik w 5 testach) jest pierwszym zdaniem i pierwszą kartą: model nie może go po cichu zmienić
+    let spoken = cl(r.spoken, 'spoken'), cards = r.cards.map((c) => { const q = this.clean(c.text, 'card'); q.fx.forEach((f) => fixes.add(f)); return { t: c.t, text: q.t }; }).filter((c) => c.text);
+    // hook wybrany kodem (najwyższy wynik w 5 testach, po kontroli prawdy) jest pierwszym zdaniem i pierwszą kartą: model nie może go po cichu zmienić
     if (best && best.t) { const first = spoken[0] || ''; if (first.toLowerCase() !== best.t.toLowerCase()) { if (!first || this.wc(first) <= 12) spoken[0] = best.t; else spoken.unshift(best.t); } if (best.s) { if (cards.length && cards[0].t <= 1) cards[0].text = best.s; else cards.unshift({ t: 0, text: best.s }); } }
-    const fin = spoken[0] || hook, parts = this.scoreHookParts(fin), nb = this.numCheck([fin, ...spoken, ...cards.map((c) => c.text)].join(' | '), data);
-    const rs = res.status === 'ok' ? '' : 'Baza badań: ' + (res.status === 'empty' ? 'brak wyników dla „' + res.q + '”, zmień zapytanie' : res.status === 'noquery' ? res.err : 'niedostępna (' + res.err + ')') + '. Tekst oparty tylko na faktach pomysłu.';
-    const todo = [...new Set([rs, ...(plan && plan.brak || []), ...r.todo, ...nb.map((x) => 'Liczba „' + x + '” nie występuje w danych ani w abstraktach badań: sprawdź albo usuń')].map((s) => String(s).trim()).filter(Boolean))].slice(0, 8);
-    return { hook: fin, hookScore: parts.total, hookParts: parts, hookF: best ? best.f : '', hooks, kat: (plan && plan.kat) || '', angle, spoken, cards, caption: this.capFix(r.caption, data.zrodlo), hashtags: r.hashtags.slice(0, 3), todo, fixes: [...fixes], short: bad, src: data.zrodlo, level: data.poziom_dowodow, note: data.notatka, res };
+    step(0.93, 'upraszczam język statystyki');
+    ({ spoken, cards } = await this.statFix(spoken, cards, fixes));
+    // PRAWDA (v0.34): każde zdanie lektora, każda karta i zdanie opisu musi mieć dowód w DANE; bez dowodu: przepisanie, a gdy się nie da, usunięcie
+    step(0.94, 'sprawdzam każde zdanie w badaniach');
+    const A = await this.audit({ spoken, cards, caption: this.stripSrc(String(r.caption || '').replace(/\s*[—–]\s*/g, ', ')) }, data, { step, hook: spoken[0] || hook, keep0: true });
+    spoken = A.spoken; cards = A.cards; A.removed.forEach((t) => fixes.add('usunięte zdanie bez dowodu: „' + t.slice(0, 60) + (t.length > 60 ? '…' : '') + '”')); if (A.fixed) fixes.add('przepisane zdania bez dowodu: ' + A.fixed);
+    const fin = spoken[0] || hook, parts = this.scoreHookParts(fin), caption = this.capFix(A.caption, data.zrodlo), bad2 = this.defects({ spoken, cards, roles: r.roles, caption }, words, dur), has = (t) => [fin, ...spoken, ...cards.map((c) => c.text), caption].join(' \n ').toLowerCase().includes(String(t).toLowerCase());
+    // ostrzeżenia: tylko takie, z którymi autor może coś zrobić (nic z surowych próśb modelu)
+    const warn = [];
+    if (res.status !== 'ok') warn.push({ lv: 'warn', text: 'Baza badań: ' + (res.status === 'empty' ? 'brak wyników dla „' + res.q + '”, zmień zapytanie' : res.status === 'noquery' ? res.err : 'niedostępna (' + res.err + ')') + '. Tekst oparty tylko na faktach pomysłu.' });
+    if (A.unchecked) warn.push({ lv: 'warn', text: 'Kontrola prawdy nie odpowiedziała (AI niedostępne): liczby sprawdził kod, ale zdania NIE zostały sprawdzone w badaniach. Kliknij „✓ Sprawdź zdania w badaniach”, gdy AI wróci.' });
+    if (A.mass) warn.push({ lv: 'warn', text: 'Kontrola nie znalazła dowodu dla większości zdań, więc niczego nie usunąłem. To zwykle znaczy, że w ramce „Badania do tekstu” brakuje pracy o tym temacie: zmień zapytanie albo zaznacz inne prace.' });
+    if (best && best.v && best.v.st === 'weak') warn.push({ lv: 'warn', s: fin, text: 'Hook nie ma pewnego dowodu w badaniach („' + fin + '”): ' + (best.v.why || 'brak oceny') + '. Wybierz inny z listy wariantów albo przepisz.' });
+    A.weak.forEach((t) => warn.push({ lv: 'warn', s: t, text: 'Zdanie bez pewnego dowodu: „' + t + '”. Zmień je albo usuń (przycisk „🛠 Popraw zdania bez dowodu” zrobi to za Ciebie).' }));
+    const hv = best && best.v ? best.v : null, proofs = [...(best ? [{ k: 'h', t: fin, st: hv ? hv.st : 'weak', why: hv ? hv.why : '', q: (hv && hv.q && hv.q[0]) || '', from: (hv && hv.from) || '', fixed: false }] : []), ...A.lines], shots = [...new Set([...(plan && plan.brak || []), ...r.todo].map((s) => String(s).trim()).filter((s) => /nagra|scen|ujęci|kadr|pokaż|zdjęci|film/i.test(s)))].slice(0, 3);
+    return { hook: fin, hookScore: parts.total, hookParts: parts, hookF: best ? best.f : '', hooks, kat: (plan && plan.kat) || '', angle, spoken, cards, caption, hashtags: r.hashtags.slice(0, 3), warn: warn.filter((w) => !w.s || has(w.s)), shots, proofs, removed: A.removed, checked: { n: A.n, ok: A.ok, unchecked: A.unchecked }, fixes: [...fixes], short: bad2, src: data.zrodlo, level: data.poziom_dowodow, note: data.notatka, res };
   },
   shape(j, dur, hook) { // ujednolicenie odpowiedzi modelu
     const sp = [].concat(j.spoken || []).map((x) => (typeof x === 'string' ? { rola: '', text: x } : { rola: String(x.rola || '').toUpperCase(), text: String(x.text || x.tekst || '') })).filter((x) => x.text.trim());
@@ -259,5 +369,5 @@ const Writer = {
     if (!r.caption) out.push('brak opisu posta');
     return out;
   },
-  capFix(c, src) { let t = String(c || '').replace(/\s*[—–]\s*/g, ', ').trim(); if (src && t && !/[zź]r[oó]d[łl]/i.test(t)) t += '\n\nŹródło: ' + src; return t; },
+  capFix(c, src) { let t = String(c || '').replace(/\s*[—–]\s*/g, ', ').trim(); if (src && t) t = this.stripSrc(t) + '\n\nŹródła: ' + src; return t; }, // linia źródeł powstaje z kodu (skrótami), nie z tego, co napisze model
 };

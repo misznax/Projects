@@ -1,6 +1,6 @@
 # Checklista tekstu rolki (przed pokazaniem Michałowi)
 
-Bez przejścia wszystkich punktów tekst nie wychodzi. Każde „nie” = poprawka, nie tłumaczenie.
+Bez przejścia wszystkich punktów (A-G, 23) tekst nie wychodzi. Każde „nie” = poprawka, nie tłumaczenie.
 
 ## A. Zrozumiałość
 1. Czy każde zdanie zrozumie osoba, która nie zna psychologii? Czy dałoby się je powiedzieć koledze na głos?
@@ -32,6 +32,21 @@ Bez przejścia wszystkich punktów tekst nie wychodzi. Każde „nie” = popraw
 17. Przeczytaj każdą linię jako ktoś, kto nie zna tematu: po każdej wiem „o co chodzi i po co mi to”? Jeśli nie, popraw linię.
 18. Czas 15-45 s (2,5 słowa/s), minimum 7 linii mówionych, karty do 6 słów, 3 hashtagi, źródło w opisie.
 
+## G. Dowód zdanie po zdaniu (twarda bramka, v0.34)
+To jest kilka linijek, więc każde słowo ma pokrycie. Bez przejścia G tekst nie wychodzi, nawet jeśli A-F są zielone.
+19. Każde zdanie z liczbą, skutkiem, ryzykiem lub twierdzeniem o ludziach ma w danych dosłowny fragment (fakt, punkt, abstrakt), z którego wynika. Brak fragmentu = zdanie wypada albo jest przepisane z faktów. Nie ma wyjątku dla „brzmi prawdopodobnie”.
+20. Skutek („kosztuje cię X lat życia”, „traci się Y”) i stawka są dowolnie mocne tylko tak, jak mocne jest źródło. Stawkę bierzemy z danych, nie dokładamy jej, żeby hook dostał punkty. Hook wygrywa tylko z dowodem.
+21. Liczba w tekście = ta sama liczba w danych (nie z numeru DOI, PMID ani roku). Dotyczy też „10 lat”, „2 razy”, „trzy badania”, „połowa”. Nic nie jest pomijane z założenia, że „małe liczby nic nie znaczą”.
+22. Źródła w opisie: co najmniej 3 prace, skrótem po przecinku („Autor Rok (DOI/PMID)”), tylko te, które naprawdę sprawdziliśmy. Jedna meta-analiza liczy się za jedno źródło, choć zawiera dziesiątki badań. Źródło dopisuje kod, nie model.
+23. Ostrzeżenia dla autora mówią, które zdanie, co z nim zrobić i którym przyciskiem. Nigdy surowa prośba modelu („sprawdź liczbę badań”). Pomysły na ujęcia do nagrania to osobna lista, nie ostrzeżenie.
+
+## Wbudowane w aplikację (v0.34)
+- Punkty 19 i 21: `Writer.numCheck` (liczby ze zbioru faktów i abstraktów, bez DOI/PMID, bez wyjątków) oraz `Writer.verify` (AI wskazuje numery fragmentów, kod podstawia dosłowny tekst, drugie, niezależne wywołanie ocenia, czy zdanie z nich wynika). `Writer.audit` przepisuje zdania bez dowodu z faktów i usuwa te, których nie da się uratować; błędy liczb usuwa zawsze.
+- Punkt 20: hook przechodzi `vet` (dowód) przed wyborem; hook z „STAT” albo liczbą spoza danych dostaje 0; tryb dowodowy generuje 6 kandydatów tylko z faktów.
+- Punkt 22: `p.short`, `srcOf`, `capFix` składają „Źródła: Autor Rok (DOI), …”; ostrzeżenie, gdy w tekście są liczby, a zaznaczone są mniej niż 3 prace.
+- Punkt 23: ostrzeżenia mają zdanie i działanie; przyciski „✓ Sprawdź zdania w badaniach” i „🛠 Popraw zdania bez dowodu”; panel „Dowody” pokazuje fragment przy każdej linii.
+- Awaria AI: tekst oznaczony jako niesprawdzony, a kod usuwa mimo to wszystko, co ma liczbę spoza danych.
+
 ## Wbudowane w aplikację (v0.32)
 - Pisarz AI: reguły 9-12 w `SYS` (jasność, wyjaśnienie badania, wykonalna prośba, nic spoza danych).
 - Ostrzeżenia w `Writer.check()`: język statystyki, kalka „przestanie dbania”, prośba „sprawdź, która…”.
@@ -51,3 +66,8 @@ Bez przejścia wszystkich punktów tekst nie wychodzi. Każde „nie” = popraw
 5. Brak zaciekawienia: hook bez pytania, odpowiedź na dłuższą metę płaska.
 6. „Sprawdź, która twoja cecha wypala”: prośba niewykonalna (skąd widz ma to wiedzieć?).
 7. Dopisana fraza „ryzyko rośnie wraz ze zmęczeniem” nie pochodziła ze źródła (zasada 8).
+
+## Dziennik błędów v0.33 (2 grudnia)
+8. „Kosztuje cię 10 lat życia”: wymyślone przez model (Llama), nie ma tego w repozytorium ani w żadnym abstrakcie. Przeszło, bo: (a) stara kontrola liczb pomijała liczby przed „lat” i liczby poniżej 10; (b) pula liczb powstawała z całego JSON-a, więc „10” wzięło się z numeru DOI „10.1177/…”; (c) ocena hooka dawała punkty za cyfry i słowa o stawce (hook miał 100/100), a prompt tego żądał. Naprawa: punkty 19-21 i kod z v0.34.
+9. Ostrzeżenia „AI prosi o sprawdzenie: nagrać scenę z trenerem” to były surowe notatki modelu, nie ostrzeżenia dla autora. Naprawa: punkt 23.
+10. W opisie stało jedno źródło, choć tekst powoływał się na dziesiątki badań. Naprawa: punkt 22.
