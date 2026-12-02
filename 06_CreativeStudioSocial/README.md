@@ -45,6 +45,14 @@ Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projec
 1. Analiza w przeglądarce (canvas, bez kluczy): poświaty (kolor i pozycja), pasek postępu, stopka, bloki tekstu, zdjęcie, akcenty → „DNA” układu, które steruje wszystkimi szablonami.
 2. Wzorzec domyślny: karuzela „Po kontuzji” (v4). Własny materiał (obrazy lub wideo rolki) nadpisuje DNA w projekcie; rodzaje slajdów są rozpoznawane zgrubnie.
 
+## Zmiany v0.33
+
+1. Prawdziwe szukanie badań: ramka „Badania do tekstu” w kroku 2 szuka w Europe PMC (PubMed, recenzowane; najpierw metaanalizy i przeglądy systematyczne, bez wycofanych). Zapytanie po angielsku buduje AI z tematu (do poprawienia ręcznie), prace zaznaczasz na liście, a ich abstrakty trafiają do AI jako DANE. Zdanie „AI nie szuka źródeł” usunięte.
+2. Źródło i poziom dowodów liczy kod z metadanych pracy (autorzy, rok, czasopismo, DOI/PMID; M tylko dla metaanalizy ≥10 randomizowanych prac bez języka korelacji, inaczej U, przegląd O). Liczby w tekście, których nie ma w danych ani w abstraktach, trafiają na listę „AI prosi o sprawdzenie” (tolerancja 6%).
+3. Przeglądarka woła Europe PMC bezpośrednio, a gdy to się nie uda, przez Workera (`/api/s/epmc`: tylko ten host, tylko wyszukiwanie, limit 300/h). Gdy baza nie odpowiada albo nic nie zwróciła, jest to napisane w ramce i w „do sprawdzenia”, a tekst powstaje z samych faktów pomysłu.
+4. Tekst alternatywny (pod polami tekstu): „✨ Generuj tekst alternatywny”, „↧ Przepisz do głównego pola” (poprzednia wersja do „↶ Cofnij przepisanie”), „↻ Generuj w inny sposób” (kolejny z 6 kątów, bez powtórek hooków i kątów; badania z pamięci, bez nowych zapytań).
+5. Hook 100/100: sześć kandydatów z różnych formuł, ocena w 5 testach robiona kodem (rozbicie widać pod polem hooka), do 2 rund poprawek AI z informacją, czego brakuje, oraz naprawa bez AI („co wypala” → „co cię wypala”). Wybrany hook jest pierwszym zdaniem i (gdy ma tekst na ekran do 6 słów) pierwszą kartą. 100/100 to wynik testów skilla ig-reel, nie gwarancja zasięgu; decydują skip rate i retencja w Insights.
+
 ## Zmiany v0.32
 
 1. Checklista tekstu rolki: `CHECKLISTA_TEKSTU.md` (18 punktów: zrozumiałość, wyjaśnione badanie, prawda ze źródła, zaciekawienie, wykonalna prośba, test końcowy) plus dziennik błędów R005.

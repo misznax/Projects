@@ -83,6 +83,8 @@ h3{margin:14px 0 6px;font-size:15px}.fine{font-size:12px;color:var(--mut)}
 .lv{display:inline-block;min-width:20px;text-align:center;padding:0 6px;border-radius:99px;font-size:11px;font-weight:800;color:#1a0800}.lvM{background:#58d68d}.lvU{background:#ffc24a}.lvO{background:#ff8a5e}.lvH{background:#ff6b5e}
 .tag.off{background:var(--p3);color:var(--mut)}
 .warnrow{margin:8px 0;padding:7px 10px;border-radius:9px;font-size:13px;border:1px solid #6b5a22;background:#2a2410}.warnrow.bad{border-color:#7a3a2c;background:#2e1712}.warnrow a{color:var(--acc2)}
+.altbox{margin:12px 0;padding:10px 12px;border:1px solid var(--acc2);border-radius:var(--r);background:var(--p2)}.altbox h4{margin:0 0 6px;font-size:14px}.althook{font-weight:700;font-size:15px;margin:4px 0}.altbox ol{margin:6px 0;padding-left:20px;line-height:1.55;font-size:13.5px}.altcards{font-size:12px;color:var(--mut);line-height:1.6;margin:6px 0}.sc{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:700;border:1px solid var(--bd);margin-left:8px}.sc.ok{color:var(--ok);border-color:#22492f}.sc.warn{color:var(--warn);border-color:#6b5a22}
+.resbox{margin:8px 0;padding:8px 10px;border:1px solid var(--bd);border-radius:var(--r);background:var(--p2)}.resitem{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--bd);cursor:pointer}.resitem input{width:auto;margin-top:3px;flex:none}.resitem .ttl{font-size:13px;line-height:1.4}.resitem a{color:var(--acc2)}
 .strip{display:flex;gap:10px;overflow-x:auto;padding:6px 2px 10px}.strip .card.sm{flex:none;padding:6px}.strip canvas{width:auto;height:auto;max-width:none}
 .thumbs.wide .th{width:54px;height:68px}
 table.qc td{vertical-align:top}
@@ -721,7 +723,7 @@ class AacWasmEncoder {
 }
 
 /* Creative Studio Social — rdzeń: narzędzia, magazyn (IndexedDB), projekt, historia, UI-pomocniki */
-const APP = { name: 'Creative Studio Social', ver: 'v0.32', author: 'Michał Rzekiecki', mail: 'kontakt@smialo.org' };
+const APP = { name: 'Creative Studio Social', ver: 'v0.33', author: 'Michał Rzekiecki', mail: 'kontakt@smialo.org' };
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const uid = (p = 'x') => p + Math.random().toString(36).slice(2, 9);
@@ -4316,6 +4318,7 @@ const Writer = {
     '10. Każde zdanie ma być zrozumiałe dla kogoś, kto nie zna psychologii, i odpowiadać na pytanie widza „po co mi to”. Zdanie, którego nie umiałbyś powiedzieć koledze na głos, wyrzuć.',
     '11. Puenta i prośba muszą być wykonalne dla widza w ciągu dnia, bez narzędzi. Nigdy „sprawdź, która twoja cecha…” ani „zbadaj” bez sposobu. Radę podaj tylko wtedy, gdy jest w DANE (jako rada autorów); inaczej jedna prośba: wyślij komuś albo zapisz.',
     '12. Nie dopisuj niczego spoza DANE: przyczyn, mechanizmów, „ryzyko rośnie z…”. Zależność opisuj słowami „częściej”, „wiązało się”, nigdy „powoduje”.',
+    '13. BADANIA: w DANE.badania są abstrakty (po angielsku) recenzowanych prac z bazy Europe PMC. Wolno użyć tylko tego, co w nich napisano: kto badał (autorzy, rok), ile prac lub osób, co porównano, co wyszło. Przetłumacz sens na prosty polski, nie kalkuj. Gdy abstrakt nie podaje liczby, nie podawaj jej. Dwie prace o różnym wyniku to spór: pokaż obie strony. Wniosku z zawodników czy laboratorium nie przenoś na „twój trening” bez słowa „u badanych”.',
   ].join('\n'),
 
   STRUCT: 'STRUKTURA ROLKI: HOOK (0 do 2 s) → STAWKA (do 0:07, jedno zdanie: co traci lub zyskuje widz) → TREŚĆ (3 do 4 beatów, każdy to jedna myśl z konkretem: liczba, scena, nazwa; co beat zmiana kadru) → PUENTA (spełnia obietnicę hooka + jedna prośba: zapisz, wyślij komuś, obserwuj) → PĘTLA (ostatnia linia wraca do słowa z hooka). Tempo mówienia: 2,5 słowa na sekundę.',
@@ -4348,9 +4351,75 @@ const Writer = {
   HELLO: /^(cześć|czesc|hej|witaj|witajcie|jestem|nazywam się|dzisiaj|dziś)(?![\p{L}])/iu,
 
   // wszystko, co wiemy o temacie: pola pomysłu + dowody z EVID (źródło i poziom dopisują się, gdy pomysł ich nie ma)
-  data(it, d) {
+  data(it, d, res) { // res: wynik Writer.research (badania zaznaczone przez użytkownika wchodzą do DANE razem z abstraktami)
     const ev = this.EVID[it.topicId || it.id] || {}, facts = [].concat(it.facts || []).map((f) => (f.label || '') + ': ' + (f.txt || f.value)), more = (ev.facts || []).filter((x) => !facts.includes(x));
-    return { tytul: it.title, hook_z_banku: d.hook || it.hook || '', notatka: it.note || ev.note || '', streszczenie: it.summary || '', fakty: [...facts, ...more], punkty: it.items || [], zrodlo: d.src || it.src || ev.src || '', poziom_dowodow: it.level || ev.level || '', spor_w_literaturze: it.compare ? 'tak' : '' };
+    const used = ((res && res.items) || []).filter((p) => p.use), base = d.src || it.src || ev.src || '', lv = it.level || ev.level || '';
+    return { tytul: it.title, hook_z_banku: d.hook || it.hook || '', notatka: it.note || ev.note || '', streszczenie: it.summary || '', fakty: [...facts, ...more], punkty: it.items || [], zrodlo: this.srcOf(base, used), poziom_dowodow: this.lowLevel([lv, ...used.map((p) => p.level)]), spor_w_literaturze: it.compare ? 'tak' : '',
+      badania: used.map((p) => ({ zrodlo: p.cite, rodzaj: p.kindPl, poziom: p.level, liczba_prac: p.k || '', liczba_osob: p.n || '', abstrakt: p.abstract.slice(0, 1500) })) };
+  },
+  // ── BADANIA (v0.33): Europe PMC (PubMed, recenzowane), najpierw metaanalizy i przeglądy systematyczne. Źródło i poziom buduje KOD z metadanych, nie model ──
+  EPMC: 'https://www.ebi.ac.uk/europepmc/webservices/rest/search',
+  KINDPL: { MA: 'metaanaliza', SR: 'przegląd systematyczny', R: 'przegląd', X: 'badanie' },
+  lowLevel(a) { const o = ['M', 'U', 'O', 'H'], l = a.filter(Boolean); return l.length ? l.sort((x, y) => o.indexOf(y) - o.indexOf(x))[0] : ''; }, // najniższy (najostrożniejszy) poziom
+  srcOf(base, used) { // źródło pomysłu + zaznaczone badania (bez dubli po DOI / PMID)
+    const add = used.filter((p) => !(p.doi && base.includes(p.doi)) && !(p.pmid && base.includes(p.pmid))).map((p) => p.cite); return [base, ...add].filter(Boolean).join('; ');
+  },
+  epmcParams(q, tier) { // tier 0: metaanalizy i przeglądy systematyczne, 1: + przeglądy, 2: bez ograniczenia rodzaju
+    const q2 = String(q).replace(/[^\p{L}\p{N}\s"-]/gu, ' ').replace(/\s+/g, ' ').trim(), ty = ['PUB_TYPE:"Meta-Analysis" OR PUB_TYPE:"Systematic Review"', 'PUB_TYPE:"Meta-Analysis" OR PUB_TYPE:"Systematic Review" OR PUB_TYPE:"Review"', ''][tier];
+    return { query: '(' + q2 + ')' + (ty ? ' AND (' + ty + ')' : '') + ' AND SRC:MED AND HAS_ABSTRACT:y NOT PUB_TYPE:"Retracted Publication"', format: 'json', resultType: 'core', pageSize: '12' };
+  },
+  async epmcGet(params) { // najpierw bezpośrednio z przeglądarki (Europe PMC zezwala na CORS), awaryjnie przez Workera
+    const qs = new URLSearchParams(params).toString(); let last = null;
+    for (const base of [this.EPMC, 'api/s/epmc']) {
+      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 14000);
+      try { const r = await fetch(base + '?' + qs, { signal: ctl.signal, cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); const j = await r.json(); clearTimeout(tm); if (j && j.resultList) return j; throw new Error('nieoczekiwana odpowiedź bazy'); } catch (e) { clearTimeout(tm); last = e; }
+    }
+    throw last;
+  },
+  htmlText(s) { return String(s || '').replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#?\w+;/g, ' ').replace(/\s+/g, ' ').trim(); },
+  paper(r) { // rekord Europe PMC → badanie (null, gdy to nie recenzowana praca z abstraktem)
+    const T = [].concat((r.pubTypeList && r.pubTypeList.pubType) || String(r.pubType || '').split(';')).map((s) => String(s).trim().toLowerCase()).join(' ; ');
+    if (/retract|erratum|comment|editorial|letter|preprint|withdrawn/.test(T)) return null;
+    const abs = this.htmlText(r.abstractText); if (abs.length < 300) return null;
+    const kind = /meta-analysis/.test(T) ? 'MA' : /systematic review/.test(T) ? 'SR' : /review/.test(T) ? 'R' : 'X', year = +r.pubYear || 0, au = String(r.authorString || '').replace(/\.$/, '').split(',').map((s) => s.trim()).filter(Boolean);
+    const sur = (au[0] || '').split(/\s+/)[0], who = au.length > 2 ? sur + ' i wsp.' : au.length === 2 ? sur + ' i ' + au[1].split(/\s+/)[0] : sur;
+    const jn = (r.journalInfo && r.journalInfo.journal && r.journalInfo.journal.title) || r.journalTitle || '', pmid = String(r.pmid || (r.source === 'MED' ? r.id : '') || ''), doi = String(r.doi || '');
+    const km = abs.match(/\b(\d{1,4})\s+(?:[\w-]+\s+){0,3}?(?:studies|trials|samples|articles|papers|reports|investigations)\b/i), nm = abs.match(/\b(\d{1,3}(?:[,.]\d{3})+|\d{3,7})\s+(?:[\w-]+\s+){0,2}?(?:participants|patients|individuals|subjects|athletes|students|employees|adults|persons|people|children|women|men|respondents)\b/i) || abs.match(/\bN\s*=\s*(\d[\d,]*)/);
+    const p = { id: pmid || doi || String(r.id || ''), pmid, doi, title: this.htmlText(r.title).replace(/\.$/, ''), who, year, journal: jn, kind, kindPl: this.KINDPL[kind], cites: +r.citedByCount || 0, abstract: abs, k: km ? +km[1] : 0, n: nm ? +String(nm[1]).replace(/[,.]/g, '') : 0, oa: r.isOpenAccess === 'Y' };
+    p.level = this.levelOf(p); p.cite = who + ' ' + (year || '') + (jn ? ', ' + jn : '') + ', ' + (doi ? 'DOI ' + doi : pmid ? 'PMID ' + pmid : '');
+    p.url = pmid ? 'https://pubmed.ncbi.nlm.nih.gov/' + pmid + '/' : doi ? 'https://doi.org/' + doi : '';
+    return p;
+  },
+  levelOf(p) { // M: metaanaliza z ≥10 prac, z randomizacją i bez języka korelacji; U: metaanaliza lub przegląd systematyczny; O: reszta
+    const a = p.abstract.toLowerCase(); if (p.kind === 'MA' && p.k >= 10 && /randomi[sz]ed/.test(a) && !/correlat|associat|cross-sectional|observational/.test(a)) return 'M'; return p.kind === 'MA' || p.kind === 'SR' ? 'U' : 'O';
+  },
+  rank(list) { // jakość rodzaju badania + cytowania + świeżość; kolejność z bazy (trafność) jako premia
+    return list.map((p, i) => Object.assign(p, { rk: ({ MA: 30, SR: 20, R: 8, X: 0 })[p.kind] + Math.min(20, Math.log2(1 + p.cites) * 2.5) + (p.year >= 2018 ? 10 : p.year >= 2010 ? 6 : p.year >= 2000 ? 2 : 0) + Math.max(0, 12 - i) })).sort((a, b) => b.rk - a.rk);
+  },
+  async makeQuery(it) { // polski temat → angielskie słowa kluczowe literatury naukowej
+    const base = [it.title, it.summary, (it.items || []).join(' ')].filter(Boolean).join('. ').slice(0, 400);
+    try { const j = await AI.json('Jesteś bibliotekarzem naukowym. Zamieniasz polski temat rolki o treningu i psychologii na zapytanie do bazy PubMed.', 'TEMAT: ' + base + '\nZwróć JSON: {"q":"2 do 5 angielskich słów kluczowych, jakich używa literatura naukowa, np. perfectionism burnout; bez operatorów i bez cudzysłowów"}', 200); const q = String(j.q || '').replace(/[^\p{L}\p{N}\s-]/gu, ' ').replace(/\s+/g, ' ').trim(); if (q.split(' ').length >= 2 && /^[\x20-\x7E]+$/.test(q)) return q.slice(0, 80); } catch (e) { console.warn('zapytanie do bazy badań: AI nie odpowiedziało', e); }
+    return '';
+  },
+  async research(it, d, o) { // o: {q (edytowane przez autora), step(p, txt)} → {q, ts, status: ok|empty|noquery|error, err, items:[{…, use}]}
+    const step = o.step || (() => {}); let q = String(o.q || '').trim(); if (!q) { step(0.07, 'tłumaczę temat na zapytanie do bazy badań'); q = await this.makeQuery(it); }
+    if (!q) return { q: '', ts: Date.now(), status: 'noquery', err: 'AI nie zbudowało zapytania: wpisz je ręcznie po angielsku (np. perfectionism burnout)', items: [] };
+    step(0.1, 'szukam badań (Europe PMC): ' + q); let items = [], status = 'empty', err = '';
+    try {
+      for (let tier = 0; tier < 3 && items.length < 2; tier++) { const j = await this.epmcGet(this.epmcParams(q, tier)); for (const p of this.rank(((j.resultList && j.resultList.result) || []).map((r) => this.paper(r)).filter(Boolean))) if (!items.some((x) => x.id === p.id)) items.push(p); }
+      status = items.length ? 'ok' : 'empty';
+    } catch (e) { status = 'error'; err = errText(e); }
+    items = items.sort((a, b) => b.rk - a.rk).slice(0, 6); items.forEach((p, i) => { p.use = i < 3; }); return { q, ts: Date.now(), status, err, items };
+  },
+  numCheck(texts, data) { // liczby w tekście, których nie ma w DANE (±6%): AI zmyśla liczby najczęściej
+    const norm = (s) => { const m = String(s).replace(/\s/g, '').match(/^(\d+)(?:[.,](\d+))?$/); return m ? +(m[1] + (m[2] ? '.' + m[2] : '')) : NaN; }, src = JSON.stringify(data), pool = [];
+    for (const m of src.matchAll(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?/g)) { const v = m[0].includes(',') && /^\d{1,3}(,\d{3})+/.test(m[0]) ? +m[0].replace(/,/g, '') : norm(m[0]); if (!isNaN(v)) pool.push(v); }
+    const out = [];
+    for (const m of String(texts).matchAll(/(\d+(?:[  ]\d{3})*(?:[.,]\d+)?)\s*(tys\.?|tysi\p{L}*|mln|milion\p{L}*)?(?![\p{L}\d])(\s*(?:s|sek\p{L}*|min\p{L}*|godz\p{L}*|dni|dzie\p{L}*|tygod\p{L}*|lat\p{L}*|razy))?/gu)) {
+      if (m[3]) continue; let v = norm(m[1].replace(/[ ]/g, ' ')); if (isNaN(v)) continue; if (m[2]) v *= /^mln|^milion/i.test(m[2]) ? 1e6 : 1000; if (v < 10 && v === Math.floor(v)) continue;
+      if (!pool.some((p) => Math.abs(p - v) <= Math.max(0.06 * p, 0.005))) out.push(m[0].trim());
+    }
+    return [...new Set(out)];
   },
   sample(it) { // wzór: pierwsza gotowa rolka z pomysłów (inny temat), w przeciwnym razie wbudowany
     const r = ((SYNC.ideas && SYNC.ideas.items) || []).find((x) => x.id !== it.id && x.spoken && x.spoken.length >= 4 && x.cards && x.cards.length >= 4);
@@ -4388,32 +4457,71 @@ const Writer = {
   },
   wc(s) { return (String(s || '').match(/\S+/g) || []).length; },
   // ocena hooka 0-100 (skill ig-reel: długość, konkret, stawka, front, adres); wybiera hook z kodu, nie z „wyboru” modelu
-  scoreHook(t) {
+  scoreHookParts(t) { // pięć testów 0-100 (L długość, K konkret, S stawka, F front, A adres) i wynik
     t = String(t || '').trim(); const w = this.wc(t), ws = t.split(/\s+/);
-    if (this.HELLO.test(t)) return 0;
+    if (this.HELLO.test(t)) return { L: 0, K: 0, S: 0, F: 0, A: 0, w, total: 0 };
     const L = w < 5 ? 60 : w <= 7 ? 100 : w <= 9 ? 80 : w <= 12 ? 60 : w <= 14 ? 40 : 20;
     const K = /\d/.test(t) ? 100 : /(?<![\p{L}])(dwa|dwie|dwóch|trzy|trzech|jeden|jedna|jedno|pierwsz\p{L}*)(?![\p{L}])/iu.test(t) ? 60 : 20;
     const st = /(nikt ci nie mówi|wypal|strat|koszt|błąd|błęd|ryzyk|kradn|niszcz|szkodz|zabij|marnuj|boli|sekret|kłamst|pułapk|myl)/i, S = st.test(t) ? 100 : 40;
     const first3 = ws.slice(0, 3).join(' '), first6 = ws.slice(0, 6).join(' '), F = (/\d/.test(first3) || st.test(first3)) ? 100 : (/\d/.test(first6) || st.test(first6)) ? 70 : 40;
     const A = /(?<![\p{L}])(ty|ci|cię|cie|tobie|twoj\p{L}*|wasz\p{L}*|perfekcjonist\p{L}*|biegac\p{L}*|początkując\p{L}*)(?![\p{L}])/iu.test(t) ? 100 : /(?<![\p{L}])(mój|moja|moje|robiłem|robiłam)(?![\p{L}])/iu.test(t) ? 70 : 40;
-    return Math.max(0, Math.round((L + K + S + F + A) / 5) - (S < 100 && A < 100 ? 20 : 0)); // bez stawki i bez adresu = goły temat
+    return { L, K, S, F, A, w, total: Math.max(0, Math.round((L + K + S + F + A) / 5) - (S < 100 && A < 100 ? 20 : 0)) }; // bez stawki i bez adresu = goły temat
+  },
+  scoreHook(t) { return this.scoreHookParts(t).total; },
+  hookFails(t) { // czego brakuje do 100/100 (po polsku, także jako polecenie dla AI)
+    const p = this.scoreHookParts(t), o = [];
+    if (this.HELLO.test(String(t).trim())) return ['zacznij od sedna, nie od powitania'];
+    if (p.L < 100) o.push(p.w < 5 ? 'za krótki: ma być 5 do 7 słów' : 'za długi: skróć do 5 do 7 słów');
+    if (p.K < 100) o.push('brak liczby zapisanej cyfrą (weź ją z DANE)');
+    if (p.S < 100) o.push('brak słowa stawki (np. wypala, kosztuje, błąd, ryzyko, kradnie, niszczy, szkodzi, marnuje, boli, sekret, kłamstwo, pułapka, myli)');
+    if (p.F < 100) o.push('liczba albo słowo stawki muszą paść w pierwszych 3 słowach');
+    if (p.A < 100) o.push('brak zwrotu do widza (ty, cię, ci, twój albo nazwa grupy, np. „Perfekcjonisto”)');
+    return o;
+  },
+  cardOf(e) { const c = this.clean(String(e || '').trim(), 'card').t; return c && this.wc(c) <= 6 ? c : ''; }, // tekst hooka na ekran: tylko podany przez model i do 6 słów, inaczej zostaje karta z tekstu
+  hookFix(t) { // naprawa bez AI: „co wypala” → „co cię wypala” (dodaje adres, gdy to jedyny brak)
+    const s = String(t || '').trim(), a = s.replace(/(?<![\p{L}])co\s+(wypala|kosztuje|kradnie|niszczy|marnuje|boli|myli)(?![\p{L}])/iu, 'co cię $1').replace(/(?<![\p{L}])co\s+szkodzi(?![\p{L}])/iu, 'co ci szkodzi'); return a !== s && this.scoreHook(a) > this.scoreHook(s) ? a : s;
+  },
+  bestOf(list) { let b = null; for (const x of list) if (!b || x.score > b.score) b = x; return b; }, // najwyższy wynik; remis: wcześniejszy na liście
+  async optimizeHook(sys, data, pool, o) { // pula kandydatów → do 2 rund poprawek z informacją, czego brakuje; wybór najwyższego wyniku KODEM
+    const mk = (t, s, f) => { const tt = this.clean(String(t || '').trim(), 'spoken').t; if (!tt) return null; const fx = this.hookFix(tt); return { t: fx, s: this.cardOf(s), f: String(f || '').replace(/^\d+\s*/, '').split(':')[0].trim(), score: this.scoreHook(fx) }; };
+    const add = (x) => { if (x && !pool.some((p) => p.t.toLowerCase() === x.t.toLowerCase())) pool.push(x); };
+    let best = this.bestOf(pool);
+    for (let round = 0; round < 2 && (!best || best.score < 100); round++) {
+      o.step(0.2 + round * 0.05, 'poprawiam hook (najlepszy ' + (best ? best.score : 0) + '/100)');
+      try {
+        const fb = best ? 'Najlepszy dotąd: „' + best.t + '” = ' + best.score + '/100; brakuje: ' + this.hookFails(best.t).join('; ') + '.' : '';
+        const j = await AI.json(sys, 'DANE (JSON): ' + JSON.stringify(data) + '\n' + (o.angle ? 'KĄT: ' + o.angle + '\n' : '') + (o.avoid && o.avoid.length ? 'NIE POWTARZAJ hooków: ' + o.avoid.map((s) => '„' + s + '”').join(', ') + '\n' : '') + '\nZADANIE: napisz 8 hooków (8 hooków, każdy z innej formuły) do rolki o tym temacie. KAŻDY hook musi mieć naraz: (1) 5 do 7 słów, (2) liczbę zapisaną cyfrą wziętą z DANE (np. liczba badań lub osób), (3) słowo stawki: wypala, kosztuje, błąd, ryzyko, kradnie, niszczy, szkodzi, marnuje, boli, sekret, kłamstwo, pułapka albo myli, (4) liczbę lub słowo stawki w pierwszych 3 słowach, (5) zwrot do widza: ty, cię, ci, twój albo nazwę grupy (np. „Perfekcjonisto”). Bez powitania. Wzór poprawnego hooka: „Perfekcjonisto, 43 badania sprawdziły, co cię wypala”. ' + fb + '\nZwróć JSON: {"hooki":[{"formula":"nazwa formuły","tekst":"hook","ekran":"do 6 słów na ekran"}]}\nFormuły:\n' + this.FORMULAS, 900);
+        [].concat(j.hooki || []).forEach((x) => add(mk(x.tekst || x.hook, x.ekran, x.formula)));
+      } catch (e) { console.warn('poprawa hooka nie wyszła', e); }
+      best = this.bestOf(pool);
+    }
+    return best;
   },
 
   // ── Główna procedura: plan → skrypt → kontrola i rozwinięcie → czyszczenie ──
-  async write(it, d, o) { // o: {dur, hint, step(p, txt)}
-    const dur = o.dur, words = Math.round(dur * 2.5), data = this.data(it, d), ex = this.sample(it), step = o.step || (() => {}), hint = o.hint ? '\nWSKAZÓWKI AUTORA (mają pierwszeństwo przed Twoimi pomysłami, ale nie zwalniają z zasad): ' + o.hint : '';
-    const sys = this.SYS + '\n' + this.STRUCT;
-    // 1. plan: kąt, 3 hooki z różnych formuł, które fakty wolno użyć, czego brakuje
-    step(0.12, 'plan: kąt i trzy hooki');
+  // kąty kolejnych wersji („Generuj w inny sposób”): każda wersja bierze inny, kod pilnuje, żeby się nie powtarzały
+  SEEDS: ['mit: zacznij od powszechnego przekonania i pokaż, co mówią badania', 'pytanie do widza, na które odpowiedź jest w badaniach', 'liczby od razu: ile badań i osób, a dopiero potem wniosek', 'dobra i zła wiadomość z jednego badania', 'scena z życia widza (praca, siłownia, wieczór po treningu), a potem badanie', 'porównanie dwóch grup z badania: kto częściej, kto rzadziej'],
+  async write(it, d, o) { // o: {dur, hint, res (gotowe badania), variant (0 = pierwsza wersja, 1+ = inny sposób), avoid:{hooks,kat}, step(p, txt)}
+    const dur = o.dur, words = Math.round(dur * 2.5), step = o.step || (() => {}), hint = o.hint ? '\nWSKAZÓWKI AUTORA (mają pierwszeństwo przed Twoimi pomysłami, ale nie zwalniają z zasad): ' + o.hint : '';
+    // 0. badania: szukamy w Europe PMC (recenzowane, najpierw metaanalizy i przeglądy); gotowe wyniki z poprzedniego razu nie kosztują nic
+    let res = o.res && (o.res.status === 'ok' || o.res.status === 'empty') ? o.res : null;
+    if (!res) { step(0.05, 'szukam badań'); try { res = await this.research(it, d, { q: (o.res && o.res.q) || d.q, step }); } catch (e) { res = { q: '', ts: Date.now(), status: 'error', err: errText(e), items: [] }; } }
+    const data = this.data(it, d, res), ex = this.sample(it), sys = this.SYS + '\n' + this.STRUCT, avoid = o.avoid || {}, angle = o.variant ? this.SEEDS[(o.variant - 1) % this.SEEDS.length] : '';
+    const var2 = (angle ? '\nKĄT TEJ WERSJI (obowiązkowy): ' + angle : '') + (avoid.hooks && avoid.hooks.length ? '\nNIE POWTARZAJ poprzednich wersji: hooki ' + avoid.hooks.map((s) => '„' + s + '”').join(', ') + (avoid.kat && avoid.kat.length ? '; kąty: ' + avoid.kat.join(' | ') : '') + '. Napisz INNĄ wersję: inny hook (inna formuła), inny kąt i inne zdania, na tych samych faktach.' : '');
+    // 1. plan: kąt, 6 hooków z różnych formuł (kod ocenia je w 5 testach), które fakty wolno użyć, czego brakuje
+    step(0.14, 'plan: kąt i hooki');
     let plan = null;
     try {
-      plan = await AI.json(sys, 'DANE (JSON): ' + JSON.stringify(data) + hint + '\n\nKROK 1 z 2: zaplanuj rolkę na ok. ' + dur + ' s. Zwróć JSON:\n{"kat":"jedno zdanie: nieoczywisty kąt, mit, pytanie albo spór wynikający z DANE","hooki":[{"formula":"numer i nazwa formuły","tekst":"hook do 9 słów","ekran":"do 6 słów na ekran"}],"wybor":0,"fakty":["do 6 twierdzeń, które wolno użyć, każde z DANE, przy liczbie dopisz źródło z DANE"],"pojecia":["żargon do objaśnienia w tekście, jeśli jest"],"brak":["czego brakuje, aby rolka była w pełni gotowa: liczba, źródło, scena do nagrania"]}\nDokładnie 3 hooki, z 3 RÓŻNYCH formuł. Formuły:\n' + this.FORMULAS, 1500);
+      plan = await AI.json(sys, 'DANE (JSON): ' + JSON.stringify(data) + hint + var2 + '\n\nKROK 1 z 2: zaplanuj rolkę na ok. ' + dur + ' s. Zwróć JSON:\n{"kat":"jedno zdanie: nieoczywisty kąt, mit, pytanie albo spór wynikający z DANE","hooki":[{"formula":"numer i nazwa formuły","tekst":"hook","ekran":"do 6 słów na ekran"}],"wybor":0,"fakty":["do 6 twierdzeń, które wolno użyć, każde z DANE, przy liczbie dopisz źródło z DANE"],"pojecia":["żargon do objaśnienia w tekście, jeśli jest"],"brak":["czego brakuje, aby rolka była w pełni gotowa: liczba, źródło, scena do nagrania"]}\nDokładnie 6 hooków, z 6 RÓŻNYCH formuł. Każdy hook ma mieć naraz: 5 do 7 słów, liczbę cyfrą z DANE, słowo stawki (wypala, kosztuje, błąd, ryzyko, kradnie, niszczy, szkodzi, marnuje, boli, sekret, kłamstwo, pułapka, myli), liczbę lub stawkę w pierwszych 3 słowach i zwrot do widza (ty, cię, ci, twój albo nazwa grupy, np. „Perfekcjonisto”). Wzór: „Perfekcjonisto, 43 badania sprawdziły, co cię wypala”. Formuły:\n' + this.FORMULAS, 1800);
     } catch (e) { console.warn('plan AI nie wyszedł, piszę bez planu', e); }
-    const hooks = ((plan && plan.hooki) || []).map((x) => ({ f: String(x.formula || '').replace(/^\d+\s*/, '').split(':')[0].trim(), t: this.clean(String(x.tekst || x.hook || '').trim(), 'spoken').t, s: this.clean(String(x.ekran || x.tekst || '').trim(), 'card').t })).filter((x) => x.t);
-    hooks.forEach((x) => { x.score = this.scoreHook(x.t); }); const w0 = Math.min(hooks.length - 1, Math.max(0, +(plan && plan.wybor) || 0)); let wi = w0; hooks.forEach((x, i) => { if (x.score > hooks[wi].score) wi = i; }); const hook = hooks.length ? hooks[wi].t : (d.hook || it.hook || '');
+    const mkHook = (x) => { const t = this.hookFix(this.clean(String(x.tekst || x.hook || '').trim(), 'spoken').t); return t ? { f: String(x.formula || '').replace(/^\d+\s*/, '').split(':')[0].trim(), t, s: this.cardOf(x.ekran), score: this.scoreHook(t) } : null; };
+    const pool = []; for (const x of (plan && plan.hooki) || []) { const k = mkHook(x); if (k && !pool.some((p) => p.t.toLowerCase() === k.t.toLowerCase())) pool.push(k); }
+    const bank = !o.variant && it.hook ? mkHook({ tekst: it.hook, formula: 'z banku pomysłów' }) : null; if (bank && !pool.some((p) => p.t.toLowerCase() === bank.t.toLowerCase())) pool.push(bank);
+    const best = (await this.optimizeHook(sys, data, pool, { step, angle, avoid: avoid.hooks })) || null, hooks = pool.slice().sort((a, b) => b.score - a.score).slice(0, 6), hook = best ? best.t : (d.hook || it.hook || '');
     // 2. skrypt z rozpiską ról i czasów
     step(0.4, 'skrypt z rozpiską czasu');
-    const ask = (extra) => AI.json(sys, 'DANE (JSON): ' + JSON.stringify(data) + hint + '\nPLAN (z kroku 1): ' + JSON.stringify({ kat: plan && plan.kat || '', hook, fakty: plan && plan.fakty || [], pojecia: plan && plan.pojecia || [] }) + '\nWZÓR STRUKTURY I RYTMU (inny temat: nie kopiuj treści ani liczb): ' + JSON.stringify(ex)
+    const ask = (extra) => AI.json(sys, 'DANE (JSON): ' + JSON.stringify(data) + hint + var2 + '\nPLAN (z kroku 1): ' + JSON.stringify({ kat: plan && plan.kat || '', hook, fakty: plan && plan.fakty || [], pojecia: plan && plan.pojecia || [] }) + '\nWZÓR STRUKTURY I RYTMU (inny temat: nie kopiuj treści ani liczb): ' + JSON.stringify(ex)
       + '\n\nKROK 2 z 2: napisz pełną rolkę na ' + dur + ' s. Mówione razem ok. ' + words + ' słów (od ' + Math.round(words * 0.85) + ' do ' + Math.round(words * 1.15) + '), czyli 7 do 9 zdań. Zwróć JSON:\n{"spoken":[{"rola":"HOOK","text":"…"},{"rola":"STAWKA","text":"…"},{"rola":"TRESC","text":"…"},{"rola":"TRESC","text":"…"},{"rola":"TRESC","text":"…"},{"rola":"PUENTA","text":"…"}],"cards":[{"t":0,"text":"WIELKIMI LITERAMI, max 6 słów"}],"caption":"opis posta","hashtags":["trzy bez #"],"todo":["co autor musi sprawdzić albo nagrać"]}\n'
       + 'Wymagania: pierwsze zdanie = dokładnie wybrany hook. Role w kolejności: HOOK, STAWKA, 3 do 4 razy TRESC, PUENTA; ostatnie zdanie wraca do słowa z hooka (pętla). Zdań TRESC ma być tyle, ile jest beatów, każde z konkretem z DANE albo PLANU. Karty: 6 do 8, czasy w sekundach rosnące od 0, ostatnia najpóźniej ' + (dur - 2) + ' s, jedna karta na beat, pierwsza to hook albo nazwa zjawiska, ostatnia to hasło pętli. Opis: pierwsza linia = hook (musi przeżyć ucięcie „… więcej”), 2 do 4 krótkich zdań, jedno wezwanie, 2 do 3 emotikony, linia „Źródło: …” z pola zrodlo z DANE, jeśli jest; kropki w opisie dozwolone. Hashtagi dokładnie 3. W todo wpisz każdą brakującą liczbę, źródło lub scenę do nagrania.' + (extra || ''), 3000);
     let j = await ask(''); let r = this.shape(j, dur, hook), bad = this.defects(r, words, dur);
@@ -4425,8 +4533,12 @@ const Writer = {
     step(0.92, 'czyszczenie wg zasad marki');
     const fixes = new Set(), cl = (arr, k) => arr.map((s) => { const c = this.clean(s, k); c.fx.forEach((f) => fixes.add(f)); return c.t; }).filter(Boolean);
     const spoken = cl(r.spoken, 'spoken'), cards = r.cards.map((c) => { const q = this.clean(c.text, 'card'); q.fx.forEach((f) => fixes.add(f)); return { t: c.t, text: q.t }; }).filter((c) => c.text);
-    const todo = [...new Set([...(plan && plan.brak || []), ...r.todo].map((s) => String(s).trim()).filter(Boolean))].slice(0, 6);
-    return { hook: spoken[0] ? spoken[0] : hook, hooks, kat: (plan && plan.kat) || '', spoken, cards, caption: this.capFix(r.caption, data.zrodlo), hashtags: r.hashtags.slice(0, 3), todo, fixes: [...fixes], short: bad, src: data.zrodlo, level: data.poziom_dowodow, note: data.notatka };
+    // hook wybrany kodem (najwyższy wynik w 5 testach) jest pierwszym zdaniem i pierwszą kartą: model nie może go po cichu zmienić
+    if (best && best.t) { const first = spoken[0] || ''; if (first.toLowerCase() !== best.t.toLowerCase()) { if (!first || this.wc(first) <= 12) spoken[0] = best.t; else spoken.unshift(best.t); } if (best.s) { if (cards.length && cards[0].t <= 1) cards[0].text = best.s; else cards.unshift({ t: 0, text: best.s }); } }
+    const fin = spoken[0] || hook, parts = this.scoreHookParts(fin), nb = this.numCheck([fin, ...spoken, ...cards.map((c) => c.text)].join(' | '), data);
+    const rs = res.status === 'ok' ? '' : 'Baza badań: ' + (res.status === 'empty' ? 'brak wyników dla „' + res.q + '”, zmień zapytanie' : res.status === 'noquery' ? res.err : 'niedostępna (' + res.err + ')') + '. Tekst oparty tylko na faktach pomysłu.';
+    const todo = [...new Set([rs, ...(plan && plan.brak || []), ...r.todo, ...nb.map((x) => 'Liczba „' + x + '” nie występuje w danych ani w abstraktach badań: sprawdź albo usuń')].map((s) => String(s).trim()).filter(Boolean))].slice(0, 8);
+    return { hook: fin, hookScore: parts.total, hookParts: parts, hookF: best ? best.f : '', hooks, kat: (plan && plan.kat) || '', angle, spoken, cards, caption: this.capFix(r.caption, data.zrodlo), hashtags: r.hashtags.slice(0, 3), todo, fixes: [...fixes], short: bad, src: data.zrodlo, level: data.poziom_dowodow, note: data.notatka, res };
   },
   shape(j, dur, hook) { // ujednolicenie odpowiedzi modelu
     const sp = [].concat(j.spoken || []).map((x) => (typeof x === 'string' ? { rola: '', text: x } : { rola: String(x.rola || '').toUpperCase(), text: String(x.text || x.tekst || '') })).filter((x) => x.text.trim());
@@ -4513,7 +4625,7 @@ const Flow = {
   async blank() { await startReel('Rolka bez tematu ' + new Date().toLocaleDateString('pl-PL'), null, 'R'); S.go('video', true); },
   newFromBrief() { // przycisk „✨ Asystent”: pomysł własnymi słowami → szkic tekstu od AI → weryfikacja
     const brief = h('textarea', { rows: 4, placeholder: 'np. „3 błędy w przysiadzie, które niszczą kolana. Pokazuję poprawną technikę.”' }), dur = h('select', {}, [20, 30, 45, 60].map((v) => h('option', { value: v, selected: v === 30 }, v + ' s'))), kind = h('select', {}, h('option', { value: 'rolka' }, 'Rolka'), h('option', { value: 'karuzela' }, 'Karuzela'));
-    modal('✨ Własny pomysł → tekst od AI', h('div', {}, h('div', { class: 'fld' }, h('label', {}, 'Pomysł / temat (1 do 3 zdań)'), brief), h('div', { class: 'row' }, h('div', { class: 'fld' }, h('label', {}, 'Format'), kind), h('div', { class: 'fld' }, h('label', {}, 'Długość rolki'), dur)), h('div', { class: 'hint', html: rich('AI napisze szkic (hook, lektor, karty, opis), a Ty go sprawdzisz i poprawisz, zanim powstanie rolka. (AI nie zna źródeł: liczby i badania dopisz sam.)') })),
+    modal('✨ Własny pomysł → tekst od AI', h('div', {}, h('div', { class: 'fld' }, h('label', {}, 'Pomysł / temat (1 do 3 zdań)'), brief), h('div', { class: 'row' }, h('div', { class: 'fld' }, h('label', {}, 'Format'), kind), h('div', { class: 'fld' }, h('label', {}, 'Długość rolki'), dur)), h('div', { class: 'hint', html: rich('AI napisze szkic (hook, lektor, karty, opis), a Ty go sprawdzisz i poprawisz, zanim powstanie rolka. (AI sam poszuka badań w Europe PMC; sprawdzisz je w kroku 2.)') })),
       [{ t: 'Napisz szkic', cls: 'pri', fn: () => { const b = brief.value.trim(); if (!b) { toast('Wpisz pomysł.', 'warn'); return false; } const it = { id: uid('i'), type: 'temat', title: b.split(/[.!?\n]/)[0].slice(0, 70) || b.slice(0, 70), summary: b, status: 'szkic', dur: +dur.value, fmt: kind.value }; (P.cur.ideasLocal = P.cur.ideasLocal || []).push(it); touch(); const it2 = Object.assign({ local: true }, it); if (kind.value === 'karuzela') { Ideas.selId = it.id; S.go('ideas', true); Ideas.aiExpand(it2); } else { delete this.drafts[it.id]; this.draft(it2).dur = +dur.value; this.open(it2); setTimeout(() => this.aiDraft(it2), 60); } } }, { t: 'Anuluj' }]);
   },
 
@@ -4521,12 +4633,12 @@ const Flow = {
   async aiDraft(it) {
     if (this.busy) return; const d = this.draft(it), dur = clamp(+d.dur || 30, 15, 60); this.busy = true; const pr = progressModal('Piszę rolkę (AI): plan, skrypt, kontrola'), run = Term.begin('TEKST', 'rolka „' + it.title.slice(0, 32) + '” na ' + dur + ' s'); pr.set(0.06, 'zbieram dane tematu i źródła');
     try {
-      const r = await Writer.write(it, d, { dur, hint: d.hint, step: (p, txt) => { pr.set(p, txt); Term.info('TEKST', txt); } });
+      const r = await Writer.write(it, d, { dur, hint: d.hint, res: d.res, step: (p, txt) => { pr.set(p, txt); Term.info('TEKST', txt); } });
       if (r.spoken.length < 2) throw new Error('Model zwrócił za mało tekstu. Spróbuj jeszcze raz albo włącz Claude (klucz w Workerze).');
       d.hook = r.hook; d.hooks = r.hooks; d.kat = r.kat; d.spoken = r.spoken.join('\n'); d.cards = r.cards.map((c) => this.t(c.t) + '  ' + c.text).join('\n'); d.caption = r.caption; d.hashtags = r.hashtags.map((s) => '#' + s).join(' ');
-      d.todo = r.todo; d.fixes = r.fixes; d.err = ''; d.dur = dur; d.ai = true; if (!d.src && r.src) d.src = r.src; if (!d.note && r.note) d.note = r.note;
+      d.todo = r.todo; d.fixes = r.fixes; d.err = ''; d.dur = dur; d.ai = true; d.res = r.res; d.q = (r.res && r.res.q) || d.q; if (r.src) d.src = r.src; if (!d.note && r.note) d.note = r.note;
       const w = Writer.wc(d.spoken), warn = r.short.length ? 'uwaga: ' + r.short.join('; ') : '';
-      run.end(warn ? 'warn' : true, w + ' słów · ' + r.spoken.length + ' zdań · ' + r.cards.length + ' kart' + (r.fixes.length ? ' · poprawki: ' + r.fixes.join(', ') : '') + (warn ? ' · ' + warn : ''));
+      run.end(warn ? 'warn' : true, w + ' słów · ' + r.spoken.length + ' zdań · ' + r.cards.length + ' kart · hook ' + r.hookScore + '/100 · badań: ' + (r.res && r.res.status === 'ok' ? r.res.items.filter((x) => x.use).length : 0) + (r.fixes.length ? ' · poprawki: ' + r.fixes.join(', ') : '') + (warn ? ' · ' + warn : ''));
       pr.close(); toast(r.short.length ? 'Szkic gotowy, ale krótszy niż zakładałem (' + r.short[0] + '). Dopisz brakujące beaty albo kliknij ponownie z wskazówkami.' : 'Szkic gotowy. Przeczytaj go uważnie, wybierz hook i popraw, zanim zatwierdzisz.', r.short.length ? 'warn' : 'ok', 7000);
     } catch (e) { d.err = errText(e); run.end(false, d.err); pr.close(); toast('AI nie napisało tekstu: ' + d.err, 'bad', 9000); } finally { this.busy = false; this.pullUsage(2500); if (this.rev === it.id) Ideas.render(); }
   },
@@ -4535,6 +4647,35 @@ const Flow = {
     d.spoken = sp.join('\n'); d.hook = k.t; const cs = String(d.cards || '').split(/\r?\n/); if (cs.length && /^\d{1,2}:\d{2}/.test(cs[0])) cs[0] = cs[0].replace(/^(\d{1,2}:\d{2}(?:[.,]\d+)?)\s+.*$/, '$1  ' + (k.s || k.t)); d.cards = cs.join('\n');
     Term.ok('TEKST', 'hook: ' + k.t.slice(0, 40) + (k.f ? ' (' + k.f + ')' : '')); Ideas.render();
   },
+  // ── Badania (Europe PMC), tekst alternatywny, przepisanie do głównego pola ──
+  async aiResearch(it) {
+    if (this.busy) return; const d = this.draft(it); this.busy = true; const pr = progressModal('Szukam badań (Europe PMC)'), run = Term.begin('BADANIA', d.q ? 'zapytanie: ' + d.q : 'zapytanie z tematu');
+    try {
+      const res = await Writer.research(it, d, { q: d.q, step: (p, txt) => { pr.set(p, txt); Term.info('BADANIA', txt); } }); d.res = res; if (res.q) d.q = res.q;
+      run.end(res.status === 'ok' ? true : 'warn', res.status === 'ok' ? res.items.length + ' ' + plu(res.items.length, 'praca', 'prace', 'prac') + ', zaznaczone ' + res.items.filter((x) => x.use).length : res.status + (res.err ? ': ' + res.err : '')); pr.close();
+      toast(res.status === 'ok' ? 'Znalazłem ' + res.items.length + ' ' + plu(res.items.length, 'pracę', 'prace', 'prac') + '. Zaznacz, na których ma się oprzeć tekst.' : res.status === 'empty' ? 'Brak wyników dla „' + res.q + '”. Zmień zapytanie (po angielsku).' : 'Baza badań: ' + (res.err || res.status), res.status === 'ok' ? 'ok' : 'warn', 8000);
+    } catch (e) { const m = errText(e); run.end(false, m); pr.close(); toast('Szukanie badań nie wyszło: ' + m, 'bad', 9000); } finally { this.busy = false; this.pullUsage(2500); if (this.rev === it.id) Ideas.render(); }
+  },
+  altDraft(a) { return { hook: a.hook, spoken: a.spoken.join('\n'), cards: a.cards.map((c) => this.t(c.t) + '  ' + c.text).join('\n'), dur: a.dur, caption: a.caption, hashtags: a.hashtags.map((x) => '#' + x).join(' '), src: a.src, note: a.note, todo: a.todo || [] }; },
+  async aiAlt(it, again) { // tekst alternatywny: inny kąt i inna formuła hooka, te same badania; „w inny sposób” = kolejny kąt, bez powtórek
+    if (this.busy) return; const d = this.draft(it), dur = clamp(+d.dur || 30, 15, 60); this.busy = true; const n = (d.altN || 0) + 1, pr = progressModal(again ? 'Piszę w inny sposób (wersja ' + n + ')' : 'Piszę tekst alternatywny'), run = Term.begin('TEKST', 'alternatywa #' + n + ' „' + it.title.slice(0, 28) + '”');
+    try {
+      const hist = d.altHist || [], avoid = { hooks: [d.hook, ...hist.map((x) => x.hook)].filter(Boolean).slice(-8), kat: [d.kat, ...hist.map((x) => x.kat)].filter(Boolean).slice(-6) }; pr.set(0.04, 'dane tematu i badania');
+      const r = await Writer.write(it, d, { dur, hint: d.hint, res: d.res, variant: n, avoid, step: (p, txt) => { pr.set(p, txt); Term.info('TEKST', txt); } });
+      if (r.spoken.length < 2) throw new Error('Model zwrócił za mało tekstu. Kliknij „Generuj w inny sposób” jeszcze raz.');
+      d.res = r.res; if (r.res && r.res.q) d.q = r.res.q; d.altN = n; d.altHist = [...hist, { hook: r.hook, kat: r.kat }].slice(-8);
+      d.alt = { n, hook: r.hook, hs: r.hookScore, parts: r.hookParts, f: r.hookF, kat: r.kat, angle: r.angle, spoken: r.spoken, cards: r.cards, caption: r.caption, hashtags: r.hashtags, src: r.src, level: r.level, note: r.note, todo: r.todo, fixes: r.fixes, hooks: r.hooks, dur, short: r.short };
+      run.end(r.short.length ? 'warn' : true, Writer.wc(r.spoken.join(' ')) + ' słów · hook ' + r.hookScore + '/100' + (r.hookF ? ' (' + r.hookF + ')' : '')); pr.close();
+      toast('Alternatywa gotowa (hook ' + r.hookScore + '/100). Podoba się? „↧ Przepisz do głównego pola”. Nie? „↻ Generuj w inny sposób”.', 'ok', 8000);
+    } catch (e) { const m = errText(e); run.end(false, m); pr.close(); toast('AI nie napisało alternatywy: ' + m, 'bad', 9000); } finally { this.busy = false; this.pullUsage(2500); if (this.rev === it.id) Ideas.render(); }
+  },
+  adopt(it) { // alternatywa → główne pola (poprzednia wersja do cofnięcia)
+    const d = this.draft(it), a = d.alt; if (!a) return;
+    d.prev = { hook: d.hook, spoken: d.spoken, cards: d.cards, caption: d.caption, hashtags: d.hashtags, src: d.src, note: d.note, dur: d.dur, hooks: d.hooks, kat: d.kat, todo: d.todo, fixes: d.fixes, adopted: d.adopted || 0 };
+    d.hook = a.hook; d.spoken = a.spoken.join('\n'); d.cards = a.cards.map((c) => this.t(c.t) + '  ' + c.text).join('\n'); d.caption = a.caption; d.hashtags = a.hashtags.map((x) => '#' + x).join(' '); if (a.src) d.src = a.src; if (a.note) d.note = a.note; d.dur = a.dur || d.dur; d.hooks = a.hooks; d.kat = a.kat; d.todo = a.todo || []; d.fixes = a.fixes || []; d.ai = true; d.adopted = a.n;
+    Term.ok('TEKST', 'alternatywa #' + a.n + ' przepisana do głównego pola'); toast('Przepisane do głównego pola. Poprzednia wersja wraca przyciskiem „↶ Cofnij przepisanie”.', 'ok', 7000); Ideas.render();
+  },
+  undoAdopt(it) { const d = this.draft(it); if (!d.prev) return; Object.assign(d, d.prev); d.prev = null; Term.info('TEKST', 'cofnięto przepisanie alternatywy'); Ideas.render(); },
   async fromDoc(it) { // tekst z dokumentu „Rolki” (Agent John)
     const d = this.draft(it), ta = h('textarea', { rows: 9, placeholder: 'Wklej treść dokumentu „Rolki” (Google Docs: Ctrl+A, Ctrl+C)…', style: { width: '100%' } }), link = h('input', { type: 'text', placeholder: 'albo link do dokumentu udostępnionego linkiem', style: { flex: 1, minWidth: 0 } }), sel = h('select', { style: { marginTop: '6px' } });
     const fill = () => { sel.innerHTML = ''; const f = Rolka.parse(ta.value); f.forEach((rk, i) => sel.append(h('option', { value: i }, 'ROLKA #' + rk.n + ' · ' + rk.title + ' (' + rk.cards.length + ' kart, ' + rk.spoken.length + ' linii lektora)'))); sel._f = f; sel.style.display = f.length > 1 ? '' : 'none'; };
@@ -4570,27 +4711,53 @@ const Flow = {
     const field = (label, el, hint) => h('div', { class: 'fld' }, h('label', {}, label), el, hint ? h('div', { class: 'fine' }, hint) : null);
     const inp = (k, o) => { const e = h('input', Object.assign({ type: 'text' }, o || {})); e.value = d[k] || ''; e.addEventListener('input', () => { d[k] = e.value; upd(); }); return e; };
     const area = (k, rows, ph) => { const e = h('textarea', { rows, placeholder: ph || '', style: { width: '100%' } }); e.value = d[k] || ''; e.addEventListener('input', () => { d[k] = e.value; upd(); }); return e; };
-    const stat = h('div', { class: 'hint', style: { margin: '6px 0' } }), probs = h('div', {}), strip = h('div', { class: 'strip' });
+    const stat = h('div', { class: 'hint', style: { margin: '6px 0' } }), probs = h('div', {}), strip = h('div', { class: 'strip' }), hk = h('div', { class: 'fine', style: { margin: '2px 0 8px' } });
     const ok = h('button', { class: 'btn pri', style: { padding: '12px 20px', fontSize: '15px' }, onclick: () => self.approve(it) }, fl ? '↻ Zatwierdzam tekst: zbuduj rolkę od nowa' : '✓ Zatwierdzam tekst: zbuduj rolkę');
+    const lvTxt = { M: 'mocny', U: 'umiarkowany', O: 'ograniczony' };
+    const resBox = () => { // badania znalezione w Europe PMC: autor zaznacza, na których ma się oprzeć tekst
+      const r = d.res, box = h('div', { class: 'resbox' }), src0 = it.src || (Writer.EVID[it.topicId || it.id] || {}).src || '';
+      box.append(h('div', { class: 'row', style: { alignItems: 'center' } }, h('b', { style: { flex: 1 } }, 'Badania do tekstu (Europe PMC)'), h('button', { class: 'btn', onclick: () => self.aiResearch(it) }, r ? '🔎 Szukaj ponownie' : '🔎 Szukaj badań')));
+      if (src0) box.append(h('div', { class: 'fine' }, 'Źródło z pomysłu (zostaje w tekście): ' + src0));
+      box.append(field('Zapytanie po angielsku (puste = AI przetłumaczy temat)', inp('q', { placeholder: 'np. perfectionism burnout' })));
+      if (!r) box.append(h('div', { class: 'fine' }, 'Szukam recenzowanych prac z PubMed: najpierw metaanalizy i przeglądy systematyczne, bez wycofanych. Szukanie robi też „✨ Napisz tekst z AI”. Źródło i poziom dowodów wylicza kod z danych pracy, nie model.'));
+      else if (r.status !== 'ok') box.append(h('div', { class: 'warnrow' }, '⚠ ' + (r.status === 'empty' ? 'Brak wyników dla „' + r.q + '”: zmień zapytanie.' : r.status === 'noquery' ? r.err : 'Baza badań niedostępna: ' + r.err + '. Tekst będzie oparty tylko na faktach pomysłu.')));
+      else { box.append(h('div', { class: 'fine' }, 'Zaznacz prace, na których ma się oprzeć tekst (AI dostaje ich abstrakty, źródło trafia do opisu). Sprawdzono abstrakty, nie pełne teksty.')); r.items.forEach((q) => { const cb = h('input', { type: 'checkbox' }); cb.checked = !!q.use; cb.addEventListener('change', () => { q.use = cb.checked; }); box.append(h('label', { class: 'resitem' }, cb, h('div', { class: 'ttl' }, h('b', {}, q.who + ' ' + q.year), ' · ' + q.kindPl + ' · poziom ' + q.level + (lvTxt[q.level] ? ' (' + lvTxt[q.level] + ')' : '') + (q.k ? ' · ' + q.k + ' ' + plu(q.k, 'praca', 'prace', 'prac') : '') + (q.n ? ' · ' + q.n.toLocaleString('pl-PL') + ' osób' : ''), h('div', { class: 'fine' }, q.title.slice(0, 140) + ' ', q.url ? h('a', { href: q.url, target: '_blank', rel: 'noopener' }, 'otwórz ↗') : null)))); }); }
+      return box;
+    };
+    const altBox = () => { // tekst alternatywny: podgląd, przepisanie do głównych pól, kolejna wersja
+      const a = d.alt, box = h('div', { class: 'altbox' });
+      if (!a) { box.append(h('div', { class: 'row', style: { alignItems: 'center' } }, h('h4', { style: { margin: 0, flex: 1 } }, 'Tekst alternatywny'), h('button', { class: 'btn', onclick: () => self.aiAlt(it, false) }, '✨ Generuj tekst alternatywny')), h('div', { class: 'fine' }, 'Inny kąt i inna formuła hooka na tych samych badaniach. Podoba się? „Przepisz do głównego pola”. Nie? „Generuj w inny sposób”.')); if (d.prev) box.append(h('button', { class: 'btn', style: { marginTop: '6px' }, onclick: () => self.undoAdopt(it) }, '↶ Cofnij przepisanie')); return box; }
+      const ap = a.parts || Writer.scoreHookParts(a.hook), px = (() => { try { return self.parse(self.altDraft(a)).problems; } catch (e) { return []; } })();
+      box.append(h('div', { class: 'row', style: { alignItems: 'center' } }, h('h4', { style: { margin: 0, flex: 1 } }, 'Tekst alternatywny · wersja ' + a.n + (d.adopted === a.n ? ' (przepisana do głównego pola)' : ''))),
+        h('div', { class: 'althook' }, a.hook, h('span', { class: 'sc ' + (ap.total === 100 ? 'ok' : 'warn'), title: 'długość ' + ap.L + ' · konkret ' + ap.K + ' · stawka ' + ap.S + ' · front ' + ap.F + ' · adres ' + ap.A }, ap.total + '/100')),
+        h('div', { class: 'fine' }, (a.f ? 'Formuła hooka: ' + a.f + ' · ' : '') + (a.kat ? 'Kąt: ' + a.kat + ' · ' : '') + Writer.wc(a.spoken.join(' ')) + ' słów, ok. ' + Math.round(Writer.wc(a.spoken.join(' ')) / 2.6) + ' s'));
+      if (ap.total < 100) box.append(h('div', { class: 'warnrow' }, '⚠ Hook ' + ap.total + '/100, brakuje: ' + Writer.hookFails(a.hook).join('; ') + '. Kliknij „Generuj w inny sposób”.'));
+      box.append(h('ol', {}, ...a.spoken.map((l) => h('li', {}, l))), h('div', { class: 'altcards' }, 'Na ekranie: ' + a.cards.map((c) => self.t(c.t) + ' ' + c.text).join('  ·  ')), h('div', { class: 'fine' }, 'Opis: ' + a.caption.replace(/\s+/g, ' ').slice(0, 220) + (a.caption.length > 220 ? '…' : '')), h('div', { class: 'fine' }, 'Źródło: ' + (a.src || 'brak') + (a.level ? ' · poziom dowodów ' + a.level + ' (' + (lvTxt[a.level] || '') + ')' : '')));
+      for (const q of px.slice(0, 5)) box.append(h('div', { class: 'warnrow ' + q.lv }, (q.lv === 'bad' ? '✕ ' : '⚠ ') + q.text));
+      box.append(h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap', margin: '8px 0 0' } }, h('button', { class: 'btn pri', onclick: () => self.adopt(it) }, '↧ Przepisz do głównego pola'), h('button', { class: 'btn', onclick: () => self.aiAlt(it, true) }, '↻ Generuj w inny sposób'), d.prev ? h('button', { class: 'btn', onclick: () => self.undoAdopt(it) }, '↶ Cofnij przepisanie') : null, h('button', { class: 'btn fix', title: 'Usuń alternatywę', onclick: () => { d.alt = null; Ideas.render(); } }, '✕')));
+      return box;
+    };
     const paint = () => {
       let x; try { x = self.parse(d); } catch (e) { stat.textContent = 'Błąd: ' + errText(e); return; }
       stat.textContent = 'Mówione: ' + x.stats.sw + ' słów (ok. ' + x.stats.sec + ' s lektora) · kart na ekranie: ' + x.stats.cards + ' · hook: ' + x.stats.hw + ' słów · czas rolki: ' + x.dur + ' s';
+      hk.innerHTML = ''; if (x.hook) { const hp = Writer.scoreHookParts(x.hook); hk.append(h('span', { class: 'sc ' + (hp.total === 100 ? 'ok' : 'warn'), style: { marginLeft: 0 } }, 'Hook ' + hp.total + '/100'), ' długość ' + hp.L + ' · konkret ' + hp.K + ' · stawka ' + hp.S + ' · front ' + hp.F + ' · adres ' + hp.A + (hp.total < 100 ? ' — brakuje: ' + Writer.hookFails(x.hook).join('; ') : '')); }
       probs.innerHTML = ''; for (const p of x.problems) probs.append(h('div', { class: 'warnrow ' + p.lv }, (p.lv === 'bad' ? '✕ ' : '⚠ ') + p.text));
       ok.disabled = x.problems.some((p) => p.lv === 'bad'); strip.innerHTML = '';
       try { const cards = x.cards.length ? x.cards : x.hook || x.spoken.length ? self.autoCards(x) : []; if (cards.length) Ideas.cardsToScenes({ title: it.title, cards, spoken: x.spoken, dur: x.dur, tag: it.tag }, x.dur).forEach((c, i) => { const sc = makeScene(c.kind, Object.assign({}, c, { total: 0, idx: null, num: c.num != null ? c.num : i }), 'story', i + (hash32(it.id) % 3)); strip.append(h('div', { class: 'card sm' }, thumb(sc, 0, 120), h('div', { class: 'cap' }, h('span', {}, (i + 1) + '. ' + self.t(cards[i].t))))); }); } catch (e) { console.warn(e); }
     }, upd = debounce(paint, 250);
     M.append(h('div', { class: 'row', style: { alignItems: 'center' } }, h('div', { style: { flex: 1 } }, h('div', { class: 'fine' }, '2 z 4 · Weryfikacja tekstu'), h('h3', { style: { margin: '2px 0 0' } }, (it.num ? it.num + ' · ' : '') + it.title)), h('button', { class: 'btn fix', onclick: () => self.back() }, '← Lista pomysłów')));
     for (const c of Ideas.checks(it)) M.append(h('div', { class: 'warnrow ' + c.lv }, '⚠ ' + c.text + ' ', c.url ? h('a', { href: c.url, target: '_blank', rel: 'noopener' }, 'zobacz') : null));
-    if (!(it.src || d.src)) M.append(h('div', { class: 'hint', style: { margin: '6px 0' }, html: rich('Ten pomysł nie ma źródła. AI napisze strukturę i mechanizm, a (liczby i badania) wpisz sam z dokumentu źródłowego.') }));
+    if (!(it.src || d.src)) M.append(h('div', { class: 'hint', style: { margin: '6px 0' }, html: rich('Ten pomysł nie ma własnego źródła: tekst oprze się na badaniach znalezionych w ramce „Badania do tekstu” (Europe PMC). Sprawdź je, zanim zatwierdzisz.') }));
     M.append(h('div', { class: 'row', style: { margin: '10px 0 4px', flexWrap: 'wrap' } }, h('button', { class: 'btn' + (empty ? ' pri' : ''), onclick: () => self.aiDraft(it) }, empty ? '✨ Napisz tekst z AI' : '✨ Przepisz tekst z AI'), h('button', { class: 'btn', onclick: () => self.fromDoc(it) }, '📥 Z dokumentu Agent John'), h('button', { class: 'btn', title: 'Układa karty tekstu na ekranie z mówionych zdań (bez AI)', onclick: () => { const x = self.parse(d); d.cards = self.autoCards(x).map((c) => self.t(c.t) + '  ' + c.text).join('\n'); Ideas.render(); } }, '↻ Ułóż karty z mówionego')),
-      h('div', { class: 'fine' }, 'Szkic od AI to 2 do 3 zapytań: ok. 500 do 900 neuronów (5 do 9% dziennego limitu 10 000). Bez klucza Claude pisze Llama: słabsza po polsku, sprawdź każde zdanie. AI zna tylko fakty z tego pomysłu, nie szuka źródeł.'));
+      h('div', { class: 'fine' }, 'Szkic od AI to 3 do 5 zapytań: ok. 500 do 1000 neuronów (5 do 10% dziennego limitu 10 000); szukanie badań w Europe PMC nic nie kosztuje. Bez klucza Claude pisze Llama: słabsza po polsku, więc zasady, liczby i ocenę hooka sprawdza też kod, a Ty czytasz całość.'));
     if (d.err) M.append(h('div', { class: 'warnrow bad' }, 'Ostatnia próba AI nie wyszła: ' + d.err + '. Kliknij „Napisz tekst z AI” jeszcze raz. Jeśli się powtarza: Start → Terminal → „Kopiuj” i wklej mi log.'));
-    M.append(field('Wskazówki dla AI (opcjonalnie)', inp('hint', { placeholder: 'np. zacznij od mitu o rozciąganiu; ton: żartobliwy; dodaj scenę z siłowni' }), 'Mają pierwszeństwo przed pomysłami AI, ale nie zwalniają z zasad marki.'));
-    if (d.hooks && d.hooks.length > 1) M.append(h('div', { class: 'fld' }, h('label', {}, 'Warianty hooka (kliknij, żeby podmienić)'), h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '6px' } }, ...d.hooks.map((k) => h('button', { class: 'btn' + (k.t === d.hook ? ' pri' : ''), title: (k.f ? 'Formuła: ' + k.f + '. ' : '') + 'Karta na ekran: ' + k.s, onclick: () => self.pickHook(it, k) }, k.t + (k.f ? '  ·  ' + k.f : ''))))));
+    M.append(resBox(), field('Wskazówki dla AI (opcjonalnie)', inp('hint', { placeholder: 'np. zacznij od mitu o rozciąganiu; ton: żartobliwy; dodaj scenę z siłowni' }), 'Mają pierwszeństwo przed pomysłami AI, ale nie zwalniają z zasad marki.'));
+    if (d.hooks && d.hooks.length > 1) M.append(h('div', { class: 'fld' }, h('label', {}, 'Warianty hooka (kliknij, żeby podmienić)'), h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '6px' } }, ...d.hooks.map((k) => h('button', { class: 'btn' + (k.t === d.hook ? ' pri' : ''), title: (k.f ? 'Formuła: ' + k.f + '. ' : '') + 'Karta na ekran: ' + k.s, onclick: () => self.pickHook(it, k) }, k.t + (k.score != null ? '  ·  ' + k.score + '/100' : '') + (k.f ? '  ·  ' + k.f : ''))))));
     if (d.fixes && d.fixes.length) M.append(h('div', { class: 'fine' }, 'Poprawione automatycznie wg zasad marki: ' + d.fixes.join(', ')));
     if (d.todo && d.todo.length) for (const s of d.todo) M.append(h('div', { class: 'warnrow' }, '⚠ AI prosi o sprawdzenie: ' + s));
-    M.append(field('Hook (pierwsze zdanie rolki)', inp('hook', { placeholder: 'max 9 słów' })), field('Mówione (lektor): jedno zdanie w linii', area('spoken', 7, 'Minuta decyduje, czy rozciąganie kradnie ci siłę.\nDo sześćdziesięciu sekund…'), 'Trafia do Audio (prompter) i do scen jako tekst lektora.'),
+    M.append(field('Hook (pierwsze zdanie rolki)', inp('hook', { placeholder: 'max 9 słów' })), hk, field('Mówione (lektor): jedno zdanie w linii', area('spoken', 7, 'Minuta decyduje, czy rozciąganie kradnie ci siłę.\nDo sześćdziesięciu sekund…'), 'Trafia do Audio (prompter) i do scen jako tekst lektora.'),
       field('Tekst na ekranie: czas i tekst, jedna karta w linii', area('cards', 7, '0:00  MINUTA DECYDUJE\n0:04  DO 60 s: SPADEK 1-2%\n0:26  Obserwuj po więcej'), 'Format 0:03  TEKST. Pierwsza karta = okładka rolki, ostatnia = wezwanie do obserwacji; liczby z % dostają dużą kartę.'),
+      altBox(),
       h('div', { class: 'row' }, field('Czas rolki (s)', inp('dur', { type: 'number', min: 8, max: 90 })), field('Źródło (trafi do opisu)', inp('src', { placeholder: 'Autor Rok, PMID / DOI' }))),
       field('Opis posta', area('caption', 5, 'Pierwsza linia = hook. Źródło dopisze się samo, jeśli je podasz.')), h('div', { class: 'row' }, field('Hashtagi', inp('hashtags', { placeholder: '#trening #regeneracja' })), field('Zastrzeżenie (tylko dla Ciebie)', inp('note'))),
       h('div', { class: 'ph', style: { marginTop: '10px' } }, 'Podgląd kart i uwagi'), stat, probs, strip, h('div', { style: { position: 'sticky', bottom: 0, background: 'var(--bg)', padding: '10px 0', display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } }, ok, h('span', { class: 'fine' }, 'Po zatwierdzeniu powstaje projekt z numerem, rolka w Wideo, lektor w Audio i komplet w Publikacji.')));
