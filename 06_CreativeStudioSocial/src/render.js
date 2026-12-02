@@ -95,6 +95,10 @@ function applyPreset(st, cfg, v, l, W, H) {
     case 'words': case 'chars': case 'lines': st.unitKind = p; st.unit = (kind, i, n) => { const u = clamp(vv * (n + 0.9) - i, 0, 1.4), e = EASE.outBack(clamp(u, 0, 1)); return { a: clamp(u * 1.6, 0, 1), dy: (1 - e) * 46, sc: 0.78 + 0.22 * e }; }; break;
   }
 }
+function countStr(s, c, lt) { // zamienia pierwszą liczbę w tekście na wartość pośrednią (0 → cel); znaczniki *~ zostają
+  s = String(s); const m = s.match(/\d+(?:[.,]\d+)?/); if (!m) return s; const raw = m[0], comma = raw.includes(','), dec = (raw.split(/[.,]/)[1] || '').length, to = parseFloat(raw.replace(',', '.')), u = EASE.outCubic(clamp((lt - (c.dl || 0)) / Math.max(0.1, c.d || 1.3), 0, 1));
+  let v = (c.from || 0) + (to - (c.from || 0)) * u; let out = dec ? v.toFixed(dec) : String(Math.round(v)); if (comma) out = out.replace('.', ','); return s.replace(raw, out);
+}
 function layerState(l, t, W, H) {
   const D = Math.max(0.001, l.t1 - l.t0), lt = t - l.t0, a = l.anim || {};
   const st = { x: l.x, y: l.y, dx: 0, dy: 0, s: 1, sx: 1, sy: 1, r: 0, o: 1, blur: 0, clip: null, unit: null, unitKind: null, kb: 1, kbx: 0, kby: 0 };
@@ -109,6 +113,7 @@ function layerState(l, t, W, H) {
     else if (lp.p === 'kenburns') { const u = clamp(lt / D, 0, 1); st.kb = 1 + 0.14 * amp * u; st.kbx = (u - 0.5) * -26 * amp; st.kby = (u - 0.5) * -16 * amp; }
     else if (lp.p === 'parallax') { const u = lt / D; st.dx += (u - 0.5) * 90 * amp; st.kb = 1.06 * (1 + 0.02 * amp); }
   }
+  if (l.type === 'text' && l.text.count && l.t1 < 1e5) st.cs = countStr(l.text.s, l.text.count, lt); // licznik: liczba w tekście rośnie od 0 (poza osią czasu zostaje wartość końcowa)
   return st;
 }
 
@@ -146,7 +151,8 @@ function drawBg(ctx, bg, W, H, t) {
 }
 const HL_DEF = { g: [[0, '#FF5A00'], [0.35, '#FF5A00'], [0.675, '#FFA000'], [1, '#FFE600']], v: '#8B6CFF' };
 function drawText(ctx, l, st) {
-  const tx = l.text, lay = layoutText(ctx, l), pad = lay.pad; if (l.autoH !== false) l.h = Math.max(tx.size * tx.lh, lay.h + 2 * pad);
+  const l0 = l; if (st && st.cs != null) l = Object.assign({}, l, { text: Object.assign({}, l.text, { s: st.cs }) });
+  const tx = l.text, lay = layoutText(ctx, l), pad = lay.pad; if (l0.autoH !== false) l0.h = l.h = Math.max(tx.size * tx.lh, lay.h + 2 * pad);
   const w = l.w, h = l.h, hl = tx.hl || HL_DEF;
   if (tx.bg.on) { ctx.save(); ctx.fillStyle = tx.bg.c; rr(ctx, -w / 2, -h / 2, w, h, tx.bg.r); ctx.fill(); ctx.restore(); }
   ctx.font = fontStr(tx); if ('letterSpacing' in ctx) ctx.letterSpacing = (tx.ls || 0) + 'px'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.lineJoin = 'round'; ctx.miterLimit = 2;
@@ -245,6 +251,26 @@ function drawShape(ctx, l) {
   }
   if (s.stroke && s.stroke.w > 0) { ctx.shadowColor = 'transparent'; shapePath(ctx, s, w, h); ctx.strokeStyle = s.stroke.c; ctx.lineWidth = s.stroke.w; ctx.stroke(); } ctx.restore();
 }
+// ── Glify: ikony wektorowe w stylu marki (jak sceny „Efekt reflektora”): linia + akcent, rysowane w kwadracie [-1,1] ──
+const GLYPHS = ['person', 'doc', 'battery', 'target', 'bulb', 'plane', 'warn', 'bolt', 'chart', 'briefcase', 'cap', 'check'];
+function drawGlyph(ctx, g, s, o) { // s = połowa boku; o: { c: linia, a: akcent, fill: kolor | 'grad', g1, g2, p: 0..1 (np. poziom baterii), lt: czas, ns: bez obrysu }
+  o = o || {}; const c = o.c || '#e9edf2', a = o.a || '#ffa000', lt = o.lt || 0; ctx.save(); ctx.scale(s, s); ctx.lineWidth = 0.11; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = c;
+  let fl = o.fill; if (fl === 'grad') { fl = ctx.createLinearGradient(-1, -1, 1, 1); fl.addColorStop(0, o.g1 || '#FF5A00'); fl.addColorStop(1, o.g2 || '#FFE600'); }
+  const st = (f) => { if (f) { ctx.fillStyle = f; ctx.fill(); } if (!o.ns) ctx.stroke(); }, ln = (pts, col) => { ctx.beginPath(); pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); if (col) ctx.strokeStyle = col; ctx.stroke(); ctx.strokeStyle = c; }, poly = (pts, f) => { ctx.beginPath(); pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); st(f); };
+  if (g === 'person') { ctx.beginPath(); ctx.arc(0, -0.5, 0.3, 0, 7); st(fl); ctx.beginPath(); ctx.moveTo(-0.65, 0.75); ctx.lineTo(-0.65, 0.2); ctx.quadraticCurveTo(-0.65, 0, -0.4, 0); ctx.lineTo(0.4, 0); ctx.quadraticCurveTo(0.65, 0, 0.65, 0.2); ctx.lineTo(0.65, 0.75); ctx.closePath(); st(fl); }
+  else if (g === 'doc') { poly([[-0.5, -0.8], [0.15, -0.8], [0.55, -0.4], [0.55, 0.8], [-0.5, 0.8]], fl); if (!o.ns) ln([[0.15, -0.8], [0.15, -0.4], [0.55, -0.4]]); ctx.lineWidth = 0.09; for (const y of [0, 0.26, 0.52]) ln([[-0.25, y], [0.3, y]], o.ns ? 'rgba(0,0,0,0.35)' : a); }
+  else if (g === 'battery') { const lv = o.p == null ? 1 : clamp(o.p, 0, 1); rr(ctx, -0.92, -0.46, 1.72, 0.92, 0.2); ctx.stroke(); ctx.fillStyle = c; ctx.fillRect(0.84, -0.17, 0.12, 0.34); if (lv > 0.01) { ctx.fillStyle = lv < 0.3 ? '#FF5A00' : a; rr(ctx, -0.8, -0.34, Math.max(0.16, 1.48 * lv), 0.68, 0.1); ctx.fill(); } if (lv < 0.3) { ctx.globalAlpha = 0.5 + 0.5 * Math.sin(lt * 7); ln([[0.05, -0.9], [-0.1, -0.7]], '#FF5A00'); ctx.globalAlpha = 1; } }
+  else if (g === 'target') { for (const r of [0.88, 0.58]) { ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.stroke(); } ctx.beginPath(); ctx.arc(0, 0, 0.22, 0, 7); ctx.fillStyle = a; ctx.fill(); ln([[0.05, -0.05], [0.95, -0.95]], a); ln([[0.95, -0.95], [0.95, -0.55]], a); ln([[0.95, -0.95], [0.55, -0.95]], a); }
+  else if (g === 'bulb') { ctx.beginPath(); ctx.arc(0, -0.2, 0.55, Math.PI * 0.8, Math.PI * 2.2); ctx.lineTo(0.28, 0.45); ctx.lineTo(-0.28, 0.45); ctx.closePath(); st(fl); ln([[-0.22, 0.65], [0.22, 0.65]]); ln([[-0.13, 0.84], [0.13, 0.84]]); const k = 1 + 0.18 * Math.sin(lt * 4); ctx.lineWidth = 0.09; for (const d of [200, 235, 270, 305, 340]) { const r = d * Math.PI / 180; ln([[Math.cos(r) * 0.8 * k, -0.2 + Math.sin(r) * 0.8 * k], [Math.cos(r) * 1.0 * k, -0.2 + Math.sin(r) * 1.0 * k]], a); } }
+  else if (g === 'plane') { poly([[-0.9, 0.05], [0.9, -0.65], [0.3, 0.8], [0, 0.15]], fl || '#1a0800'); ln([[0, 0.15], [0.9, -0.65]], a); }
+  else if (g === 'warn') { poly([[0, -0.85], [0.92, 0.72], [-0.92, 0.72]], fl); ln([[0, -0.2], [0, 0.2]], a); ctx.beginPath(); ctx.arc(0, 0.46, 0.07, 0, 7); ctx.fillStyle = a; ctx.fill(); }
+  else if (g === 'bolt') poly([[0.25, -0.95], [-0.55, 0.15], [-0.05, 0.15], [-0.25, 0.95], [0.55, -0.2], [0.05, -0.2]], fl);
+  else if (g === 'chart') { ln([[-0.85, 0.75], [0.85, 0.75]]); ctx.fillStyle = fl || a; for (const [x, y, h] of [[-0.65, 0.05, 0.6], [-0.15, -0.35, 1.0], [0.35, -0.75, 1.4]]) { rr(ctx, x, y, 0.3, h, 0.06); ctx.fill(); } }
+  else if (g === 'briefcase') { rr(ctx, -0.85, -0.4, 1.7, 1.1, 0.15); st(fl); ln([[-0.3, -0.4], [-0.3, -0.7], [0.3, -0.7], [0.3, -0.4]]); ln([[-0.85, 0.1], [0.85, 0.1]], a); }
+  else if (g === 'cap') { poly([[0, -0.6], [0.95, -0.15], [0, 0.3], [-0.95, -0.15]], fl); ctx.beginPath(); ctx.moveTo(-0.55, 0.02); ctx.lineTo(-0.55, 0.45); ctx.quadraticCurveTo(0, 0.85, 0.55, 0.45); ctx.lineTo(0.55, 0.02); ctx.stroke(); ln([[0.95, -0.15], [0.95, 0.4]], a); }
+  else if (g === 'check') { ctx.beginPath(); ctx.arc(0, 0, 0.85, 0, 7); st(fl); ln([[-0.4, 0.02], [-0.1, 0.32], [0.45, -0.28]], a); }
+  ctx.restore();
+}
 function drawFx(ctx, l, t, lt) {
   const f = l.fx, w = l.w, h = l.h, R = rng(l.id), D = Math.max(0.1, l.t1 - l.t0), spd = f.spd == null ? 1 : f.spd; ctx.save(); ctx.beginPath(); ctx.rect(-w / 2, -h / 2, w, h); ctx.clip();
   const cols = [f.c1, f.c2, f.c3].filter(Boolean);
@@ -254,6 +280,37 @@ function drawFx(ctx, l, t, lt) {
   else if (f.kind === 'particles') { for (let i = 0; i < (f.n || 40); i++) { const r0 = R(), r1 = R(), r2 = R(), r3 = R(), x = (r0 - 0.5) * w + Math.sin(lt * spd * 0.6 + i) * 18, y = (((r1 - lt * spd * (0.02 + r3 * 0.05)) % 1) + 1) % 1 * h - h / 2, s = 2 + r2 * 7, a = 0.25 + 0.55 * Math.abs(Math.sin(lt * spd * 1.2 + i)); ctx.globalAlpha = a; ctx.fillStyle = cols[i % cols.length]; ctx.beginPath(); ctx.arc(x, y, s, 0, Math.PI * 2); ctx.fill(); } }
   else if (f.kind === 'confetti') { for (let i = 0; i < (f.n || 60); i++) { const r0 = R(), r1 = R(), r2 = R(), r3 = R(), x = (r0 - 0.5) * w + Math.sin(lt * spd * 1.1 + i * 3) * 30, y = (((r1 + lt * spd * (0.1 + r3 * 0.18)) % 1) + 1) % 1 * h - h / 2; ctx.save(); ctx.translate(x, y); ctx.rotate(lt * spd * (1 + r2 * 4) + i); ctx.fillStyle = cols[i % cols.length]; ctx.fillRect(-7, -4, 14, 8); ctx.restore(); } }
   else if (f.kind === 'bar') { const u = clamp(lt / D, 0, 1); ctx.fillStyle = f.c2; rr(ctx, -w / 2, -h / 2, w, h, h / 2); ctx.fill(); ctx.fillStyle = f.c1; rr(ctx, -w / 2, -h / 2, Math.max(h, w * u), h, h / 2); ctx.fill(); }
+  else if (f.kind === 'rings') { const n = f.n || 3, per = 3.4 / spd, R0 = Math.min(w, h) / 2; for (let i = 0; i < n; i++) { const u = (((lt / per) + i / n) % 1 + 1) % 1; ctx.globalAlpha = (1 - u) * 0.6 * clamp(lt * 2, 0, 1); ctx.strokeStyle = cols[i % cols.length] || '#ffffff'; ctx.lineWidth = 2 + 7 * (1 - u); ctx.beginPath(); ctx.arc(0, 0, R0 * (0.3 + 0.7 * u), 0, Math.PI * 2); ctx.stroke(); } }
+  else if (f.kind === 'glyph') { // duża ikona z poświatą i przerywanym pierścieniem (opcjonalnie na gradientowym krążku, np. samolocik); f.from → f.to animuje parametr (poziom baterii); f.mini = sama mała ikona (np. w chipie)
+    const sz = Math.min(w, h) / 2, tt = l.t1 > 1e5 ? 99 : lt, c1 = f.c1 || '#FF5A00', c2 = f.c2 || '#8b6cff', c3 = f.c3 && f.c3.indexOf('rgba') !== 0 ? f.c3 : '#FFE600', p0 = f.from == null ? 1 : f.from, lv = f.to != null ? p0 + (f.to - p0) * EASE.outCubic(clamp((tt - (f.dl == null ? 0.5 : f.dl)) / (f.d || 1.6), 0, 1)) : (f.p == null ? 1 : f.p);
+    if (f.mini) drawGlyph(ctx, f.glyph, sz * 0.62, { c: 'rgba(255,255,255,0.9)', a: '#ffffff', fill: 'grad', g1: c1, g2: c3, p: lv, lt: tt });
+    else {
+      const hg = ctx.createRadialGradient(0, 0, 0, 0, 0, sz); hg.addColorStop(0, rgba(c2, 0.5)); hg.addColorStop(1, rgba(c2, 0)); ctx.fillStyle = hg; ctx.fillRect(-w / 2, -h / 2, w, h);
+      const pulse = 1 + 0.025 * Math.sin(tt * 2.2), rr0 = (f.disc ? 0.74 : 0.62) * sz * pulse;
+      ctx.save(); ctx.strokeStyle = rgba(c2, 0.55); ctx.lineWidth = Math.max(2, sz * 0.012); ctx.setLineDash([sz * 0.018, sz * 0.03]); ctx.lineDashOffset = -tt * sz * 0.04; ctx.beginPath(); ctx.arc(0, 0, rr0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); ctx.strokeStyle = rgba(c2, 0.22); ctx.lineWidth = Math.max(1.5, sz * 0.008); ctx.beginPath(); ctx.arc(0, 0, rr0 * 1.16, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      if (f.disc) { const dg = ctx.createLinearGradient(-sz, -sz, sz, sz); dg.addColorStop(0, c1); dg.addColorStop(1, c3); ctx.save(); ctx.shadowColor = rgba(c1, 0.6); ctx.shadowBlur = sz * 0.3; ctx.fillStyle = dg; ctx.beginPath(); ctx.arc(0, 0, sz * 0.54, 0, Math.PI * 2); ctx.fill(); ctx.restore(); ctx.save(); ctx.translate(-sz * 0.02, sz * 0.02); drawGlyph(ctx, f.glyph, sz * 0.31, { c: '#1a0800', a: c1, fill: '#1a0800', p: lv, lt: tt }); ctx.restore(); }
+      else { ctx.save(); ctx.shadowColor = rgba(c1, 0.5); ctx.shadowBlur = sz * 0.16; drawGlyph(ctx, f.glyph, sz * 0.46, { c: '#f1f4f8', a: c3, fill: f.glyph === 'battery' ? null : 'grad', g1: c1, g2: c3, p: lv, lt: tt }); ctx.restore(); } } }
+  else if (f.kind === 'ring') { // pierścień-wskaźnik (donut): wypełnia się do f.p procent, gradient po łuku, poświata pod spodem
+    const R = Math.min(w, h) / 2 * 0.88, th = R * 0.3, r = R - th / 2, tt = l.t1 > 1e5 ? 99 : lt, u = EASE.outCubic(clamp((tt - (f.dl == null ? 0.3 : f.dl)) / 1.5, 0, 1)), p = clamp((f.p || 0) / 100, 0, 1) * u, c1 = f.c1 || '#FF5A00', c2 = f.c2 || '#FFE600', hv = f.c3 || '#8b6cff';
+    const hg = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 1.25); hg.addColorStop(0, rgba(hv, 0.42)); hg.addColorStop(1, rgba(hv, 0)); ctx.fillStyle = hg; ctx.fillRect(-w / 2, -h / 2, w, h);
+    ctx.lineWidth = th; ctx.strokeStyle = 'rgba(255,255,255,0.09)'; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.save(); ctx.setLineDash([3, 10]); ctx.lineWidth = 2; ctx.strokeStyle = rgba(hv, 0.5); ctx.lineDashOffset = -tt * 8; ctx.beginPath(); ctx.arc(0, 0, r - th * 0.95, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    if (p > 0.0005) { let st = c1; if (ctx.createConicGradient) { st = ctx.createConicGradient(-Math.PI / 2, 0, 0); st.addColorStop(0, c1); st.addColorStop(Math.max(0.02, p), c2); st.addColorStop(1, c2); } ctx.save(); ctx.shadowColor = rgba(c1, 0.55); ctx.shadowBlur = th * 0.55; ctx.lineWidth = th; ctx.strokeStyle = st; ctx.beginPath(); ctx.arc(0, 0, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p); ctx.stroke(); ctx.restore(); } }
+  else if (f.kind === 'crowd') { // tłum: rzędy postaci w perspektywie (dalsze mniejsze i bledsze), fala podświetlenia przebiega przez tłum
+    const rows = f.rows || 4, tt = l.t1 > 1e5 ? 99 : lt, c1 = f.c1 || '#FF5A00', c2 = f.c2 || '#FFE600', hv = f.c3 || '#8b6cff', lit = f.lit || 0; let idx = 0;
+    const hg = ctx.createRadialGradient(0, 0, 0, 0, 0, Math.max(w, h) * 0.62); hg.addColorStop(0, rgba(hv, 0.35)); hg.addColorStop(1, rgba(hv, 0)); ctx.fillStyle = hg; ctx.fillRect(-w / 2, -h / 2, w, h);
+    for (let r = 0; r < rows; r++) { const n = (f.cols || 6) + r, k = rows > 1 ? r / (rows - 1) : 1, sc = 0.55 + 0.45 * k, y = -h / 2 + h * (0.14 + 0.72 * k), gap = (w * 0.92) / n, sz = Math.min(gap * 0.5, h / rows * 0.6) * (0.8 + 0.3 * k);
+      for (let i = 0; i < n; i++, idx++) { const u = EASE.outBack(clamp((tt - 0.2 - idx * 0.035) / 0.35, 0, 1)); if (u <= 0) continue; const wave = 0.5 + 0.5 * Math.sin(tt * 2.4 - idx * 0.55), on = idx < lit || wave > 0.96;
+        ctx.save(); ctx.translate(-w * 0.45 + gap * (i + 0.5), y); ctx.scale(u, u); ctx.globalAlpha = (0.72 + 0.28 * k) * (0.82 + 0.18 * wave); drawGlyph(ctx, 'person', sz, on ? { fill: 'grad', g1: c1, g2: c2, ns: true } : { c: rgba('#b9a6ff', 0.7 + 0.3 * wave), fill: rgba(hv, 0.22) }); ctx.restore(); } } }
+  else if (f.kind === 'dots') { // siatka kropek: wszystkie pojawiają się po kolei, pierwsze `lit` zapalają się gradientem (np. 17 ze 100)
+    const n = clamp(f.n || 100, 1, 400), cl = f.cols || Math.ceil(Math.sqrt(n * w / h)), rw = Math.ceil(n / cl), cell = Math.min(w / cl, h / rw), rad = cell * 0.36, ox = -cell * cl / 2 + cell / 2, oy = -cell * rw / 2 + cell / 2, lit = f.lit == null ? n : f.lit, k0 = f.dl == null ? 0.2 : f.dl, c1 = f.c1 || '#FF5A00', c2 = f.c2 || c1, dim = f.c3 || 'rgba(255,255,255,0.14)', tt = l.t1 > 1e5 ? 99 : lt;
+    for (let i = 0; i < n; i++) {
+      const u = EASE.outBack(clamp((tt - k0 - i * Math.min(0.02, 0.8 / n)) / 0.35, 0, 1)); if (u <= 0) continue; const isLit = i < lit, v = isLit ? clamp((tt - k0 - 0.9 - i * (1.1 / Math.max(1, lit))) / 0.3, 0, 1) : 0;
+      ctx.save(); ctx.translate(ox + (i % cl) * cell, oy + Math.floor(i / cl) * cell); ctx.scale(u, u);
+      if (f.glyph) { const gs = rad * 1.3; ctx.globalAlpha = 0.55 + 0.45 * v; drawGlyph(ctx, f.glyph, gs, v > 0.5 ? { fill: 'grad', g1: mix(c1, c2, lit > 1 ? i / (lit - 1) : 0), g2: mix(c1, c2, lit > 1 ? Math.min(1, i / (lit - 1) + 0.25) : 0), ns: true } : { c: 'rgba(139,108,255,0.6)', fill: '#161c23' }); ctx.restore(); continue; }
+      ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.fillStyle = dim; ctx.fill();
+      if (v > 0) { ctx.globalAlpha = v; ctx.shadowColor = c1; ctx.shadowBlur = rad * 1.4; ctx.fillStyle = mix(c1, c2, lit > 1 ? i / (lit - 1) : 0); ctx.beginPath(); ctx.arc(0, 0, rad * (1 + 0.12 * (1 - v)), 0, Math.PI * 2); ctx.fill(); } ctx.restore();
+    } }
   else if (f.kind === 'stripes') { ctx.rotate(-0.4); const sw = 90; for (let i = -30; i < 30; i++) { ctx.fillStyle = i % 2 ? f.c1 + '33' : f.c2 + '22'; ctx.fillRect(i * sw + ((lt * 30 * spd) % (sw * 2)), -h, sw, h * 2); } }
   ctx.restore();
 }

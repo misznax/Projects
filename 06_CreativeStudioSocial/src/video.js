@@ -9,7 +9,7 @@ const TRK_ICON = { bg: '🏞', video: '🎬', head: '🗣', image: '🖼', text:
 const TRK_NAME = Object.fromEntries(TRACKS);
 const trkAllow = (l) => (l.type === 'video' ? ['bg', 'video', 'head'] : l.type === 'image' ? ['bg', 'image', 'graphic'] : l.type === 'text' ? ['text'] : ['bg', 'graphic', 'anim']);
 const TRK_ADD = { bg: 'Scena z szablonu', video: 'Wideo', head: 'Gadająca głowa', image: 'Obraz', text: 'Tekst', graphic: 'Kształt', anim: 'Animowane tło / efekt', voice: 'Głos / lektor', music: 'Muzyka', sfx: 'Efekt dźwiękowy' };
-const FX_NAMES = { agrad: 'Tło: płynący gradient', orbs: 'Tło: rozmyte kule', stripes: 'Tło: pasy', particles: 'Cząsteczki', confetti: 'Konfetti', bar: 'Pasek postępu' };
+const FX_NAMES = { agrad: 'Tło: płynący gradient', orbs: 'Tło: rozmyte kule', stripes: 'Tło: pasy', particles: 'Cząsteczki', confetti: 'Konfetti', bar: 'Pasek postępu', rings: 'Pierścienie', dots: 'Kropki / ikony (liczba)', glyph: 'Ikona z poświatą', ring: 'Pierścień-wskaźnik (%)', crowd: 'Tłum postaci' };
 const newReel = (name) => { const F = FORMATS.story; return { id: uid('r'), name: name || 'Rolka', fmt: 'story', w: F.w, h: F.h, dur: 30, fps: 30, bg: { type: 'color', c1: '#000000' }, layers: [], audio: [], style: 'dynamic', meta: {}, zv: 3 }; };
 
 // ── Schematy gadającej głowy: miejsce, kształt i wygląd zapisane raz i stosowane do każdej nowej głowy (localStorage przeglądarki, wspólne dla wszystkich projektów) ──
@@ -431,7 +431,7 @@ const Video = {
   },
 
   // ── Oś czasu ──
-  fitBase() { const r = this.reel; if (!r) return; const w = this.scroll.clientWidth || 800; this.base = Math.max(8, (w - 60) / Math.max(1, r.dur)); },
+  fitBase() { const r = this.reel; if (!r) return; const w = (this.scroll && this.scroll.clientWidth) || 800; this.base = Math.max(8, (w - 60) / Math.max(1, r.dur)); },
   pps() { return (this.base || 20) * this.zoom; },
   setZoom(z) { this.zoom = clamp(z, 0.25, 12); this.tl(); },
   tl() {

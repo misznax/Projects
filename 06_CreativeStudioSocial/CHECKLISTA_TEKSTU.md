@@ -82,3 +82,16 @@ To jest kilka linijek, więc każde słowo ma pokrycie. Bez przejścia G tekst n
 ## Dziennik błędów v0.36 (2 grudnia, noc)
 15. „Ułóż karty z mówionego” robił karty po 7 słów i sam wywoływał ostrzeżenie „karty mają więcej niż 6 słów”; autor czytał to jako blokadę. Naprawa: karty ≤6 słów z liczbą, zatwierdzenie skraca dłuższe samo, ostrzeżenie niczego nie blokuje.
 16. Tekst główny R005 podawał procenty, ale nie mówił, co to za badanie (rodzaj, kto, ile osób, czy była grupa kontrolna). Naprawa: pole „Badanie w skrócie” (dla autora) i tekst alternatywny z opisem badania, do 60 s. Uczciwie: to metaanaliza ankiet, nie eksperyment, więc grupy kontrolnej nie ma; „wymagania bez strachu” to wynik rachunku statystycznego, nie osobna grupa ludzi.
+
+## Opis rolki (v0.38), zasady
+1. Opis NIE powtarza rolki: ani hooka, ani zdań lektora, ani kart. Widz właśnie to usłyszał i przeczytał.
+2. Linia 1 = zaczepka, która budzi ciekawość (pytanie, obietnica szczegółu), do 125 znaków (Instagram ucina po „… więcej”).
+3. Dalej „👇 Dla zainteresowanych (tego nie ma w rolce)”: 3 do 5 linii, każda z ikonką, każda to szczegół spoza wideo (kogo badano, jak mierzono, liczby spoza rolki, ograniczenia, nazwiska i rok).
+4. Linie z pola „Obowiązkowo w opisie” są zawsze w opisie, pierwsze, z ikonką.
+5. Jedno wezwanie (💬), innymi słowami niż puenta rolki.
+6. Linia „Źródła:” (min. 3), hashtagi 3. Opis do 2200 znaków. Każda liczba i twierdzenie z faktów lub „Badania w skrócie”, bez zakazanych słów i długich myślników.
+
+## Dziennik błędów v0.38 (2 grudnia, noc)
+17. Opis rolki powtarzał hook i zdania z lektora („Perfekcjonisto, 43 badania sprawdziły…” w opisie i w rolce). Naprawa: opis składany osobno (zaczepka + „Dla zainteresowanych”), `Writer.capIssues` ostrzega o powtórkach.
+18. Fakty, które autor chciał mieć w opisie (np. „mierzono FMPS i HMPS, MBI i ABQ”), nie miały gdzie trafić. Naprawa: pole „Obowiązkowo w opisie” z ikonkami.
+19. Sceny rolki były suchymi kartami tekstu. Naprawa: ilustracje wektorowe (pierścień, tłum, bateria, żarówka, samolot, siatka dokumentów) wzorowane na rolce „Efekt reflektora”. Wniosek na przyszłość: przed zmianą wyglądu rolki otwórz rolkę-wzorzec i porównaj klatki, nie opisuj z pamięci.

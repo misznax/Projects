@@ -1,4 +1,4 @@
-# Creative Studio Social · v0.37
+# Creative Studio Social · v0.38
 
 Studio treści na social media w przeglądarce: marka → grafiki (karuzele) → wideo (rolki 9:16) → audio → publikacja na Instagram, YouTube Shorts, TikTok i Facebook Reels.
 Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projects.michus.workers.dev/06/
@@ -44,6 +44,17 @@ Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projec
 
 1. Analiza w przeglądarce (canvas, bez kluczy): poświaty (kolor i pozycja), pasek postępu, stopka, bloki tekstu, zdjęcie, akcenty → „DNA” układu, które steruje wszystkimi szablonami.
 2. Wzorzec domyślny: karuzela „Po kontuzji” (v4). Własny materiał (obrazy lub wideo rolki) nadpisuje DNA w projekcie; rodzaje slajdów są rozpoznawane zgrubnie.
+
+## Zmiany v0.38 (ilustracje w rolce, opis rolki z polem „Obowiązkowo”)
+
+1. Sceny rolki to już nie karty tekstu, tylko ilustracje wektorowe rysowane w canvasie (wzór: rolka „Efekt reflektora”): pierścień-wskaźnik z licznikiem dla procentów (17%, 2%, 10%), tłum osób w perspektywie dla „9838 osób”, siatka ikon dokumentów dla „43 badania” (zapalają się po kolei), bateria, która się rozładowuje (wypalenie), żarówka (rada), gradientowy krążek z papierowym samolocikiem (wezwanie), chipy z małymi ikonami, licznik liczący od zera, cząsteczki w tle. Rysują je nowe efekty `glyph`, `ring`, `crowd`, `dots` (z ikonami) w `render.js` (12 ikon: osoba, dokument, bateria, tarcza, żarówka, samolot, ostrzeżenie, błyskawica, wykres, teczka, czapka, ptaszek).
+2. Dobór ilustracji z karty robi `Ideas.cardsToScenes` + `glyphFor` (po słowach: wypalenie → bateria, rada → żarówka, osób → tłum, badania → dokumenty, procent → pierścień); ostatnia karta = krążek z samolocikiem. Nowe rodzaje scen: `bignum` (liczba z ilustracją) i `word` (ilustracja + etykieta + hasło). W karuzeli i poście (tryb „w spoczynku”) te same ilustracje są nieruchome, w stanie końcowym.
+3. Opis rolki ma teraz układ: linia 1 = zaczepka (do 125 znaków, NIE powtarza hooka), „👇 Dla zainteresowanych (tego nie ma w rolce)” = szczegóły z ikonkami, wezwanie inne niż puenta, linia „Źródła:”. Nic z lektora i kart nie trafia do opisu.
+4. Nowe pole „Obowiązkowo w opisie” (jedna rzecz w linii: nazwiska, rok, narzędzia pomiaru, liczby). Ikonka dobiera się sama (`Writer.capIcon`) albo wpisujesz własną emoji na początku linii. Przycisk „↻ Złóż opis z pól” układa opis (`Writer.compose`): Twoja zaczepka zostaje, jeśli nie powtarza hooka; obowiązkowe linie idą pierwsze, potem szczegóły spoza rolki (`EVID.<temat>.cap`, albo fakty niewystępujące w wideo), wezwanie, źródła. Bez AI, nic nie kosztuje. Przy zapisie przez AI pole trafia do promptu jako wymóg.
+5. Kontrola opisu w `Writer.capIssues` (ostrzeżenia, nic nie blokuje; 2200 znaków blokuje): powtórka hooka w pierwszej linii, zdania opisu powtarzające lektora lub karty (`Writer.echo`), brak linii z pola „Obowiązkowo”, pierwsza linia dłuższa niż 125 znaków.
+6. R005: nowy opis główny i alternatywny (zaczepka „Perfekcjonizm ma dwie twarze…”), w polu „Obowiązkowo”: „Perfekcjonizm mierzono m.in. FMPS i HMPS, wypalenie MBI i ABQ.”. Wszystkie szczegóły z faktów i „Badania w skrócie” (Hill i Curran 2016, Madigan i in. 2015, Olsson i in. 2022).
+7. Poprawka: `Ideas.planReel` wywalał się dla pomysłów bez kart (teraz wraca do planu karuzeli).
+8. Nieprzetestowane na żywo: generowanie opisu przez Llamę z nowym układem (test z atrapą odpowiedzi nie obejmuje promptu). Eksport MP4 ilustracji nie sprawdzony w tej sesji (podgląd i klatki tak).
 
 ## Zmiany v0.37 (biblioteka marki w samej aplikacji)
 

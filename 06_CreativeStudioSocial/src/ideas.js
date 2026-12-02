@@ -37,22 +37,25 @@ const Ideas = {
     const hasCards = it.cards && it.cards.length; format = format || (hasCards ? 'rolka' : 'karuzela');
     return format === 'rolka' ? this.planReel(it) : this.planCarousel(it);
   },
-  caption(it) { const first = it.hook || it.title, body = it.summary || (it.spoken || []).slice(1, 3).join(' '); return [first, body, it.src ? 'Źródło: ' + it.src : ''].filter(Boolean).join('\n\n'); },
+  caption(it) { if (it.cards && it.cards.length && typeof Writer !== 'undefined' && Writer.compose) { try { return Writer.capFix(Writer.compose(it, { hook: it.hook || '', spoken: it.spoken || [], cards: it.cards, must: it.must || '' }, {}), it.src || ''); } catch (e) { console.warn(e); } } const first = it.hook || it.title, body = it.summary || (it.spoken || []).slice(1, 3).join(' '); return [first, body, it.src ? 'Źródło: ' + it.src : ''].filter(Boolean).join('\n\n'); },
   tag(it) { return it.tag || (SYNC.brand && SYNC.brand.tags && SYNC.brand.tags[0]) || null; },
   splitCard(txt) { const m = String(txt).match(/^([^:]{2,40}):\s*(.+)$/); return m ? [m[1].trim(), m[2].trim()] : [String(txt).trim(), '']; },
   pct(txt) { const m = String(txt).match(/(\d+[,.]?\d*(?:\s*-\s*\d+[,.]?\d*)?)\s*%/); return m ? { num: m[1].replace(/\s/g, '') + '%', rest: String(txt).replace(m[0], '').replace(/\s+(DO|OD)\s*$/i, '').replace(/\s{2,}/g, ' ').trim() } : null; },
-  cardsToScenes(it, total) { // karty tekstu na ekranie (z czasem) → sceny: pierwszy = cover, procenty = stat, ostatni = cta, reszta = point
+  gridFor(ln) { const nv = parseFloat(String(ln.num).replace(',', '.')), g = glyphFor(ln.unit, 'none'); return nv >= 2 && nv <= 60 && Number.isInteger(nv) ? { n: nv, lit: nv, glyph: g === 'none' ? null : g } : null; }, // siatka „N sztuk” (ikony dokumentów dla badań, osób itd.)
+  leadNum(lead) { const m = String(lead).match(/^(\d+(?:[.,]\d+)?)\s+(\D.*)$/); return m ? { num: m[1], unit: m[2].trim() } : null; }, // „43 BADANIA” → 43 + BADANIA
+  cardsToScenes(it, total) { // karty tekstu na ekranie (z czasem) → sceny: pierwsza = cover (z liczbą, gdy hook zaczyna się od liczby), % = bignum z kropkami „z 100”, liczba = bignum, ostatnia = cta, reszta = word (ikona + etykieta + hasło)
     const cards = it.cards, sp = it.spoken || [], T = total || it.dur || (cards[cards.length - 1].t + 4);
     return cards.map((c, i) => {
-      const next = cards[i + 1] ? cards[i + 1].t : T, dur = clamp(next - c.t, 2, 15), voice = sp.filter((_, k) => Math.min(cards.length - 1, Math.floor(k * cards.length / Math.max(1, sp.length))) === i).join(' '), pc = this.pct(c.text), [lead, rest] = this.splitCard(c.text);
-      if (i === 0) return { kind: 'cover', title: c.text, text: it.title, dur, voice, tag: this.tag(it) };
-      if (i === cards.length - 1) return { kind: 'cta', title: c.text, cta: 'Obserwuj po więcej', dur, voice };
-      if (pc) { const [l2] = this.splitCard(pc.rest || c.text); return { kind: 'stat', num: pc.num, title: this.splitCard(c.text)[0].replace(/%.*$/, '').trim() || l2, text: (rest || '').replace(pc.num.replace('%', ''), '').replace(/%/, '').replace(/\s+(DO|OD)\s*$/i, '').trim().toLowerCase(), dur, voice }; }
-      return { kind: 'point', title: lead, text: rest ? cap1(rest) : '', dur, voice };
+      const next = cards[i + 1] ? cards[i + 1].t : T, dur = clamp(next - c.t, 2, 15), voice = sp.filter((_, k) => Math.min(cards.length - 1, Math.floor(k * cards.length / Math.max(1, sp.length))) === i).join(' '), txt = String(c.text), pc = this.pct(txt), [lead, rest] = this.splitCard(txt), ln = this.leadNum(lead);
+      if (i === 0) return ln && rest ? { kind: 'cover', num: ln.num, unit: ln.unit, title: rest, text: it.title, dots: this.gridFor(ln), dur, voice, tag: this.tag(it) } : { kind: 'cover', title: txt, text: it.title, dur, voice, tag: this.tag(it) };
+      if (i === cards.length - 1) return { kind: 'cta', title: txt, cta: 'Obserwuj po więcej', dur, voice };
+      if (pc) { const [l2] = this.splitCard(pc.rest || txt), pv = parseFloat(pc.num.replace(',', '.')), plain = /^\d+(?:[.,]\d+)?%$/.test(pc.num) && pv > 0 && pv <= 100; return { kind: 'bignum', num: pc.num, title: this.splitCard(txt)[0].replace(/%.*$/, '').trim() || l2, text: (rest || '').replace(pc.num.replace('%', ''), '').replace(/%/, '').replace(/\s+(DO|OD)\s*$/i, '').trim().toLowerCase(), ring: plain ? Math.round(pv) : null, dur, voice }; }
+      if (ln) { const parts = rest.split(/\s*,\s*|\s+I\s+/).filter(Boolean), nv = parseFloat(ln.num.replace(',', '.')); return { kind: 'bignum', num: ln.num, title: ln.unit, chips: parts.length >= 2 ? parts : [], text: parts.length >= 2 ? '' : rest, crowd: glyphFor(ln.unit, 'none') === 'person' ? { lit: 0 } : null, dots: glyphFor(ln.unit, 'none') !== 'person' ? this.gridFor(ln) : null, dur, voice }; }
+      return lead.length > 32 || !rest ? { kind: 'word', title: txt, dur, voice } : { kind: 'word', title: lead, text: rest, dur, voice };
     });
   },
   planReel(it) {
-    const scenes = this.cardsToScenes(it), why = it.cards && it.cards.length ? 'Ma karty tekstu na ekranie z czasem i skrypt lektora: pasuje do rolki.' : 'Brak kart z czasem: sceny z punktów pomysłu.';
+    const scenes = it.cards && it.cards.length ? this.cardsToScenes(it) : [], why = it.cards && it.cards.length ? 'Ma karty tekstu na ekranie z czasem i skrypt lektora: pasuje do rolki.' : 'Brak kart z czasem: sceny z punktów pomysłu.';
     if (!(it.cards && it.cards.length)) { const c = this.planCarousel(it); return { format: 'rolka', why, scenes: c.slides.map((s) => Object.assign({ dur: 4 }, s)), hook: it.hook || it.title, caption: c.caption }; }
     return { format: 'rolka', why, scenes, hook: it.hook || scenes[0].title, concept: it.title, dur: it.dur, caption: this.caption(it) };
   },
