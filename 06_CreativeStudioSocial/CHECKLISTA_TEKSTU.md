@@ -78,3 +78,7 @@ To jest kilka linijek, więc każde słowo ma pokrycie. Bez przejścia G tekst n
 12. Cztery prawie identyczne ostrzeżenia („Zdanie bez pewnego dowodu…”) zamiast jednego z krokami. Naprawa: punkt 23.
 13. Linia „To pozwala uniknąć wypalenia i żyć pełniej” (skutek spoza źródeł) i linia z „perfekcjonizm to nie tylko wysokie wymagania” nie miały pokrycia w badaniach. Zasada: skutku i rady nie dopisujemy; rada autora badania jest oznaczona jako jego rada.
 14. W faktach tematu było „oceny innych”, czego nie potwierdził komunikat autorów („strach przed błędem i wątpliwości co do własnych wyników”). Zastąpione sformułowaniem ze sprawdzonego źródła.
+
+## Dziennik błędów v0.36 (2 grudnia, noc)
+15. „Ułóż karty z mówionego” robił karty po 7 słów i sam wywoływał ostrzeżenie „karty mają więcej niż 6 słów”; autor czytał to jako blokadę. Naprawa: karty ≤6 słów z liczbą, zatwierdzenie skraca dłuższe samo, ostrzeżenie niczego nie blokuje.
+16. Tekst główny R005 podawał procenty, ale nie mówił, co to za badanie (rodzaj, kto, ile osób, czy była grupa kontrolna). Naprawa: pole „Badanie w skrócie” (dla autora) i tekst alternatywny z opisem badania, do 60 s. Uczciwie: to metaanaliza ankiet, nie eksperyment, więc grupy kontrolnej nie ma; „wymagania bez strachu” to wynik rachunku statystycznego, nie osobna grupa ludzi.
