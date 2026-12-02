@@ -1,4 +1,4 @@
-# Creative Studio Social · v0.36
+# Creative Studio Social · v0.37
 
 Studio treści na social media w przeglądarce: marka → grafiki (karuzele) → wideo (rolki 9:16) → audio → publikacja na Instagram, YouTube Shorts, TikTok i Facebook Reels.
 Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projects.michus.workers.dev/06/
@@ -44,6 +44,14 @@ Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projec
 
 1. Analiza w przeglądarce (canvas, bez kluczy): poświaty (kolor i pozycja), pasek postępu, stopka, bloki tekstu, zdjęcie, akcenty → „DNA” układu, które steruje wszystkimi szablonami.
 2. Wzorzec domyślny: karuzela „Po kontuzji” (v4). Własny materiał (obrazy lub wideo rolki) nadpisuje DNA w projekcie; rodzaje slajdów są rozpoznawane zgrubnie.
+
+## Zmiany v0.37 (biblioteka marki w samej aplikacji)
+
+1. Zakończenia, podkłady i dzwonek leżą teraz w aplikacji (`public/marka-koniec-*.mp4`, `marka-podklad-*.mp3`, `marka-dzwonek-logo.mp3`, razem ok. 5,7 MB), obok `index.html`. „Złóż wg marki” pobiera je stąd (pole `local` w `marka-biblioteka.json`), bez Drive i bez Workera. Drive (pole `file`) zostaje kopią zapasową: gdy pliku w aplikacji brak albo serwer zwróci stronę błędu zamiast pliku (`BrandLib.here`), aplikacja bierze go z Drive.
+2. Nowy przycisk „⚡ Złóż domyślnie (jednym kliknięciem)” w panelu Wideo: zakończenie, podkład i dzwonek oznaczone ★, bez okna wyboru (`BrandLib.quick`).
+3. Terminal (Start) pokazuje skąd poszedł plik: „plik z aplikacji” albo „Drive przez Workera”.
+4. Test w Chrome headless (3 warianty: z aplikacji, 404 w aplikacji, HTML zamiast pliku): rolka 10 s treści + zakończenie 2,43 s = 13 s, 1 warstwa zakończenia, podkład i dzwonek na ścieżkach, poziomy wyrównane. Nieprzetestowane na żywo: strona wdrożona (z chmury nie mam do niej dostępu).
+5. Nowe zakończenie, podkład lub dzwonek: plik do `public/` (płaska nazwa, bez podfolderów), wpis w `marka-biblioteka.json` z polami `local` i `file`.
 
 ## Zmiany v0.36 (układ edytora tekstu, badanie w skrócie, karty)
 
