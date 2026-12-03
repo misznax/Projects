@@ -46,7 +46,7 @@ from PySide6.QtCore import QDate, QDateTime, QDir, QFile, QTime
 from PySide6.QtWidgets import QDateEdit, QTimeEdit, QToolTip
 
 APP_NAME = "Startup Board"
-APP_VERSION = "v1.45"  # zmieniać tylko na polecenie autora
+APP_VERSION = "v1.46"  # zmieniać tylko na polecenie autora
 APP_AUTHOR = "Michał Rzekiecki"
 APP_CONTACT = "kontakt@smialo.org"
 
@@ -2214,7 +2214,12 @@ class TextPane(QFrame):
         self.find_bar = QWidget()
         self.find_bar.setObjectName("fnd")
         self.find_bar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        fl = QHBoxLayout(self.find_bar)
+        fv = QVBoxLayout(self.find_bar)
+        fv.setContentsMargins(0, 0, 0, 0)
+        fv.setSpacing(0)
+        row1 = QWidget()
+        fv.addWidget(row1)
+        fl = QHBoxLayout(row1)
         fl.setContentsMargins(6, 2, 2, 2)
         fl.setSpacing(2)
         self.find_edit = QLineEdit()
@@ -2229,6 +2234,24 @@ class TextPane(QFrame):
         fl.addWidget(self.find_edit, 1)
         for w in (self.lbl_fcount, self.btn_fprev, self.btn_fnext, self.btn_fcase, self.btn_fclose):
             fl.addWidget(w)
+        self.rep_row = QWidget()  # Ctrl+H: wiersz „Zamień na”
+        fv.addWidget(self.rep_row)
+        rl = QHBoxLayout(self.rep_row)
+        rl.setContentsMargins(6, 0, 2, 2)
+        rl.setSpacing(2)
+        self.rep_edit = QLineEdit()
+        self.rep_edit.setPlaceholderText("Zamień na…")
+        self.rep_edit.setClearButtonEnabled(True)
+        self.rep_edit.installEventFilter(self)
+        self.btn_rep1 = QToolButton(text="Zamień", toolTip="Zamień bieżące i przejdź dalej (Enter)")
+        self.btn_repall = QToolButton(text="Wszystkie", toolTip="Zamień wszystkie (Ctrl+Enter)")
+        rl.addWidget(self.rep_edit, 1)
+        rl.addWidget(self.btn_rep1)
+        rl.addWidget(self.btn_repall)
+        self.rep_row.hide()
+        self.rep_edit.returnPressed.connect(self.replace_one)
+        self.btn_rep1.clicked.connect(self.replace_one)
+        self.btn_repall.clicked.connect(self.replace_all)
         self.find_bar.hide()
 
         lay = QVBoxLayout(self)
@@ -2510,6 +2533,13 @@ class TextPane(QFrame):
 
     # --- szukanie ---
     def eventFilter(self, obj, ev):
+        if obj is getattr(self, "rep_edit", None) and ev.type() == QEvent.Type.KeyPress:
+            if ev.key() == Qt.Key.Key_Escape:
+                self.hide_find()
+                return True
+            if ev.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and ev.modifiers() & Qt.KeyboardModifier.ControlModifier:
+                self.replace_all()
+                return True
         if obj is self.find_edit and ev.type() == QEvent.Type.KeyPress:
             if ev.key() == Qt.Key.Key_Escape:
                 self.hide_find()
@@ -2522,9 +2552,10 @@ class TextPane(QFrame):
     def can_find(self) -> bool:
         return self.kind == "text" and self.stack.currentIndex() == self.ED and self.demo is None
 
-    def show_find(self):
+    def show_find(self, replace: bool = False):
         if not self.can_find():
             return
+        self.rep_row.setVisible(replace)
         sel = self.editor.textCursor().selectedText()
         if sel and " " not in sel and len(sel) < 200:
             self.find_edit.setText(sel)
@@ -2558,6 +2589,133 @@ class TextPane(QFrame):
             return True
         ed.setTextCursor(keep)
         return False
+
+    def _find_flags(self):
+        return QTextDocument.FindFlag.FindCaseSensitively if self.btn_fcase.isChecked() else QTextDocument.FindFlag(0)
+
+    def replace_one(self):
+        """Zamienia bieżące trafienie (jeśli zaznaczenie = szukany tekst), potem przechodzi do następnego."""
+        q = self.find_edit.text()
+        if not q or not self.can_find():
+            return
+        cur = self.editor.textCursor()
+        sel = cur.selectedText()
+        same = sel == q if self.btn_fcase.isChecked() else sel.lower() == q.lower()
+        if same:
+            cur.insertText(self.rep_edit.text())
+            self.editor.setTextCursor(cur)
+        self.find_next()
+        self._find_count()
+
+    def replace_all(self):
+        q = self.find_edit.text()
+        if not q or not self.can_find():
+            return
+        doc, r = self.editor.document(), self.rep_edit.text()
+        cur = QTextCursor(doc)
+        cur.beginEditBlock()  # jedno Ctrl+Z cofa wszystko
+        n, pos = 0, 0
+        while True:
+            hit = doc.find(q, pos, self._find_flags())
+            if hit.isNull():
+                break
+            hit.insertText(r)
+            pos = hit.position()
+            n += 1
+        cur.endEditBlock()
+        self.lbl_fcount.setText(f"zamieniono {n}×" if n else "brak")
+
+    def goto_line(self):
+        if not self.can_find():
+            return
+        n = self.editor.document().blockCount()
+        cur = self.editor.textCursor().blockNumber() + 1
+        v, ok = QInputDialog.getInt(self, "Przejdź do linii", f"Numer linii (1–{n}):", cur, 1, n)
+        if ok:
+            c = QTextCursor(self.editor.document().findBlockByNumber(v - 1))
+            self.editor.setTextCursor(c)
+            self.editor.centerCursor()
+            self.editor.setFocus()
+
+    def line_op(self, op: str):
+        """dup/del/up/down: bieżące (lub zaznaczone) linie; upper/lower/sort/uniq/trim: zaznaczenie albo cały dokument."""
+        if not self.can_find() or self.editor.isReadOnly():
+            return
+        ed = self.editor
+        doc = ed.document()
+        c = ed.textCursor()
+        a, b = sorted((c.anchor(), c.position()))
+        b1 = doc.findBlock(a)
+        b2 = doc.findBlock(b - 1 if b > a and doc.findBlock(b).position() == b else b)
+        first, last = b1.blockNumber(), max(b1.blockNumber(), b2.blockNumber())
+        start = b1.position()
+        end_b = doc.findBlockByNumber(last)
+        end = end_b.position() + end_b.length() - 1  # bez końca ostatniej linii
+        rng = QTextCursor(doc)
+        rng.setPosition(start)
+        rng.setPosition(end, QTextCursor.MoveMode.KeepAnchor)
+        text = rng.selectedText().replace("\u2029", "\n")
+        c.beginEditBlock()
+        try:
+            if op == "dup":
+                rng.setPosition(end)
+                rng.insertText("\n" + text)
+            elif op == "del":
+                if last + 1 < doc.blockCount():
+                    rng.setPosition(start)
+                    rng.setPosition(end + 1, QTextCursor.MoveMode.KeepAnchor)
+                elif first > 0:
+                    rng.setPosition(start - 1)
+                    rng.setPosition(end, QTextCursor.MoveMode.KeepAnchor)
+                rng.removeSelectedText()
+            elif op in ("up", "down"):
+                if (op == "up" and first == 0) or (op == "down" and last + 1 >= doc.blockCount()):
+                    return
+                if op == "up":
+                    pb = doc.findBlockByNumber(first - 1)
+                    other = pb.text()
+                    rng.setPosition(pb.position())
+                    rng.setPosition(end, QTextCursor.MoveMode.KeepAnchor)
+                    rng.insertText(text + "\n" + other)
+                    nb = doc.findBlockByNumber(first - 1)
+                else:
+                    nxt = doc.findBlockByNumber(last + 1)
+                    other = nxt.text()
+                    stop = nxt.position() + nxt.length() - 1
+                    rng.setPosition(start)
+                    rng.setPosition(stop, QTextCursor.MoveMode.KeepAnchor)
+                    rng.insertText(other + "\n" + text)
+                    nb = doc.findBlockByNumber(first + 1)
+                eb = doc.findBlockByNumber(nb.blockNumber() + (last - first))
+                nc = QTextCursor(doc)
+                nc.setPosition(nb.position())
+                nc.setPosition(eb.position() + eb.length() - 1, QTextCursor.MoveMode.KeepAnchor)
+                ed.setTextCursor(nc)
+            else:  # operacje tekstowe
+                if c.hasSelection():
+                    rng = QTextCursor(c)
+                else:
+                    rng = QTextCursor(doc)
+                    rng.select(QTextCursor.SelectionType.Document)
+                t = rng.selectedText().replace("\u2029", "\n")
+                if op == "upper":
+                    t = t.upper()
+                elif op == "lower":
+                    t = t.lower()
+                elif op == "trim":
+                    t = "\n".join(x.rstrip() for x in t.split("\n"))
+                elif op == "sort":
+                    t = "\n".join(sorted(t.split("\n"), key=str.casefold))
+                elif op == "uniq":
+                    seen, out = set(), []
+                    for x in t.split("\n"):
+                        if x not in seen or not x.strip():
+                            seen.add(x)
+                            out.append(x)
+                    t = "\n".join(out)
+                rng.insertText(t)
+        finally:
+            c.endEditBlock()
 
     def _find_live(self, _t=None):
         q = self.find_edit.text()
@@ -4154,6 +4312,64 @@ class RemindBar(QFrame):
             f"#remmsg{{color:{u['mute']};}}")
 
 
+SYMBOLS = [
+    ("Kształty", "■□▪▫▲△▼▽◀▶◁▷●○◉◆◇◈★☆♥♦♣♠▬"),
+    ("Strzałki", "←↑→↓↔↕↖↗↘↙⇐⇑⇒⇓⇔↩↪➜➤"),
+    ("Znaczniki", "✓✔✗✘✚✖✱✳❖☑☐☒⚠⚑☀☁☂♪☎✉⌚"),
+    ("Matematyka", "±×÷≈≠≤≥∞√∑∏∂∆πΩµ°‰¼½¾²³"),
+    ("Tekst", "•·…—–„”«»‹›©®™€£¥§¶†‡№"),
+]
+
+
+class SymbolPopup(QFrame):
+    """Mała paleta znaków: klik kopiuje znak do schowka (okno zostaje otwarte – można kopiować kolejne)."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent, Qt.WindowType.Popup)
+        self.setObjectName("sympop")
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(8, 6, 8, 6)
+        lay.setSpacing(2)
+        self.info = QLabel("Klik = kopiuj do schowka")
+        self.info.setObjectName("syminfo")
+        lay.addWidget(self.info)
+        for title, chars in SYMBOLS:
+            row = QGridLayout()
+            row.setSpacing(1)
+            for i, ch in enumerate(chars):
+                b = QToolButton(text=ch)
+                b.setFixedSize(26, 26)
+                b.setCursor(Qt.CursorShape.PointingHandCursor)
+                b.setToolTip(f"{title}: {ch}  (U+{ord(ch):04X})")
+                b.clicked.connect(lambda _c=False, c=ch: self.copy(c))
+                row.addWidget(b, i // 10, i % 10)
+            lay.addLayout(row)
+        self.apply_colors()
+
+    def apply_colors(self):
+        u = UI
+        self.setStyleSheet(
+            f"#sympop{{background:{u['canvas2']};border:1px solid {u['border_a']};}}"
+            f"#syminfo{{color:{u['mute']};font-size:11px;}}"
+            f"QToolButton{{background:transparent;border:1px solid transparent;border-radius:4px;font-size:15px;color:{u['hdr_fg']};}}"
+            f"QToolButton:hover{{background:{u['sel']};border-color:{u['border_a']};}}")
+
+    def copy(self, ch: str):
+        QApplication.clipboard().setText(ch)
+        self.info.setText(f"Skopiowano:  {ch}")
+
+    def popup_at(self, gpos: QPoint):
+        self.apply_colors()
+        self.info.setText("Klik = kopiuj do schowka")
+        self.adjustSize()
+        scr = QApplication.screenAt(gpos) or QApplication.primaryScreen()
+        g = scr.availableGeometry()
+        x = min(max(g.left(), gpos.x() - self.width()), g.right() - self.width())
+        y = min(gpos.y(), g.bottom() - self.height())
+        self.move(x, y)
+        self.show()
+
+
 class ScreenBtn(QAbstractButton):
     """Szklany przycisk ekranu: gradient w kolorze ekranu + połysk u góry; aktywny jest nasycony z jasną ramką."""
     menuRequested = Signal(QPoint)
@@ -4228,6 +4444,7 @@ class ScreenBar(QFrame):
     addRequested = Signal()
     menuRequested = Signal(int, QPoint)
     renameRequested = Signal(int)
+    symbolsRequested = Signal(QPoint)
 
     def __init__(self):
         super().__init__()
@@ -4261,10 +4478,19 @@ class ScreenBar(QFrame):
             plus.setToolTip("Nowy ekran (maks. 10)")
             plus.clicked.connect(self.addRequested.emit)
             self.lay.addWidget(plus, 0)
+        sy = QToolButton(text="Ω")  # symbole: na końcu paska, bez zabierania miejsca
+        sy.setToolTip("Symbole i kształty – klik kopiuje do schowka")
+        sy.setCursor(Qt.CursorShape.PointingHandCursor)
+        sy.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        sy.setFixedSize(22, self.H - 6)
+        sy.clicked.connect(lambda: self.symbolsRequested.emit(sy.mapToGlobal(QPoint(sy.width(), sy.height()))))
+        self.lay.addWidget(sy, 0)
 
     def apply_colors(self):
         u = UI
-        self.setStyleSheet(f"#scrbar{{background:{grad(u['hdr_bg'], u['hdr_bg2'])};border-bottom:1px solid {u['border_a']};}}")
+        self.setStyleSheet(f"#scrbar{{background:{grad(u['hdr_bg'], u['hdr_bg2'])};border-bottom:1px solid {u['border_a']};}}"
+                           f"#scrbar QToolButton{{background:transparent;border:none;border-radius:4px;color:{u['mute']};font-size:14px;}}"
+                           f"#scrbar QToolButton:hover{{background:{u['sel']};color:{u['hdr_fg']};}}")
 
 
 def make_chime(path: Path) -> None:
@@ -4625,6 +4851,8 @@ class MainWindow(QMainWindow):
         self.screenbar.addRequested.connect(self.add_screen)
         self.screenbar.menuRequested.connect(self.screen_menu)
         self.screenbar.renameRequested.connect(self.rename_screen)
+        self.symbols = SymbolPopup(self)
+        self.screenbar.symbolsRequested.connect(self.symbols.popup_at)
         self.vbox.addWidget(self.screenbar)
         self.vbox.addWidget(self.canvas, 1)
         self.rembar = RemindBar()
@@ -4761,6 +4989,21 @@ class MainWindow(QMainWindow):
         ed.addAction(self.act_find)
         ed.addAction(self._act("Znajdź następny", lambda: self.find_again(False), "F3"))
         ed.addAction(self._act("Znajdź poprzedni", lambda: self.find_again(True), "Shift+F3"))
+        ed.addAction(self._act("Zamień…", lambda: self.current.show_find(True), "Ctrl+H"))
+        ed.addAction(self._act("Przejdź do linii…", lambda: self.current.goto_line(), "Ctrl+G"))
+        ed.addSeparator()
+        ed.addAction(self._act("Duplikuj linię", lambda: self.current.line_op("dup"), "Ctrl+D"))
+        ed.addAction(self._act("Usuń linię", lambda: self.current.line_op("del"), "Ctrl+Shift+K"))
+        ed.addAction(self._act("Przesuń linię w górę", lambda: self.current.line_op("up"), "Alt+Up"))
+        ed.addAction(self._act("Przesuń linię w dół", lambda: self.current.line_op("down"), "Alt+Down"))
+        tm = ed.addMenu("Zaznaczone / cały tekst")
+        tm.addAction(self._act("WIELKIE LITERY", lambda: self.current.line_op("upper")))
+        tm.addAction(self._act("małe litery", lambda: self.current.line_op("lower")))
+        tm.addAction(self._act("Sortuj linie A→Z", lambda: self.current.line_op("sort")))
+        tm.addAction(self._act("Usuń zduplikowane linie", lambda: self.current.line_op("uniq")))
+        tm.addAction(self._act("Usuń spacje na końcach linii", lambda: self.current.line_op("trim")))
+        ed.addSeparator()
+        ed.addAction(self._act("Symbole i kształty (kopiuj do schowka)…", lambda: self.symbols.popup_at(self.mapToGlobal(QPoint(self.width() - 20, 60)))))
 
         v = mb.addMenu("&Widok")
         v.addAction(self._act("Ustawienia…", self.show_settings, "Ctrl+,"))
