@@ -95,7 +95,19 @@ function kv(rows) {
   const r = rows.filter(([, v]) => v && (v.nodeType || String(v).trim()));
   return r.length ? h('dl', { class: 'kv' }, r.map(([k, v]) => [h('dt', { text: k }), h('dd', {}, v)])) : null;
 }
-const evList = (i) => (i.ev && i.ev.length ? h('ul', { class: 'ev' }, i.ev.map((e) => h('li', { text: e }))) : null);
+// Wyróżnia w tekście to, co ważne: negatywne ustalenia (czerwone), liczby „2 z 3”, kody HTTP i adresy stron. Budowane węzłami DOM – bez innerHTML.
+const RICH = /(https?:\/\/[^\s,;)]*[^\s,;).])|(Nie wykryto|Nie znaleziono|nie wykryto|nie znaleziono|Brak|brak|BEZ szyfrowania|nie działa|HTTP [45]\d\d|domyślnie zaznaczon\w+|bez klauzuli|bez linku)|(\b\d+ z \d+\b)/g;
+function rich(t) {
+  t = String(t == null ? '' : t); const out = []; let last = 0;
+  for (const m of t.matchAll(RICH)) {
+    if (m.index > last) out.push(t.slice(last, m.index));
+    out.push(m[1] ? h('a', { class: 'purl', href: m[1], text: m[1] }) : m[2] ? h('b', { class: 'neg', text: m[0] }) : h('b', { class: 'hl', text: m[0] }));
+    last = m.index + m[0].length;
+  }
+  if (last < t.length) out.push(t.slice(last));
+  return out;
+}
+const evList = (i) => (i.ev && i.ev.length ? h('ul', { class: 'ev' }, i.ev.map((e) => h('li', {}, rich(e)))) : null);
 const srcLinks = (i) => (i.src && i.src.length ? [' — ', i.src.map((u, k) => [k ? ', ' : '', h('a', { href: u }, 'źródło ' + (k + 1))])] : null);
 
 // ── warstwa wykonawcy (zwijana; w trybie klienta ukryta) ──
@@ -114,7 +126,7 @@ const itemHead = (i, n) => h('div', { class: 'head' }, h('span', { class: 'num',
 const sec = (n, title, ...kids) => h('section', { class: 'sec' }, h('h4', {}, h('span', { class: 'sn', text: n }), title), ...kids);
 const basisBlock = (i) => h('div', { class: 'sb' }, h('ul', { class: 'bl' }, i.basis.map((b) => h('li', { text: b }))),
   h('div', { class: 'small muted' }, VER[i.verify], i.verify !== 'verified' ? ' – sprawdź brzmienie w źródle' : '', srcLinks(i)));
-const detectBlock = (i) => h('div', { class: 'sb' }, evList(i), i.consequence && i.open ? h('div', { class: 'cons' }, h('b', { text: 'Skutek: ' }), i.consequence) : null);
+const detectBlock = (i) => h('div', { class: 'sb' }, evList(i), i.consequence && i.open ? h('div', { class: 'cons' }, h('b', { class: 'ck', text: 'Skutek' }), rich(i.consequence)) : null);
 const proofItem = (p) => h('div', { class: 'proof' }, p.where ? h('a', { class: 'purl', href: p.where, text: p.where }) : null, p.what ? h('div', { class: 'pwhat', text: p.what }) : null, p.code ? h('pre', { class: 'code', text: p.code }) : null);
 function proofBlock(i, max = 3) {
   const pr = i.proof || [];
@@ -172,10 +184,25 @@ function areaBar(main) {
   const mk = (k, label, n) => h('button', { class: 'pill' + (S.area === k ? ' on' : ''), onclick: () => { S.area = S.area === k ? '' : k; const y = scrollY; renderAudit(); scrollTo(0, y); } }, label + ' ', h('b', { text: n }));
   return h('div', { class: 'row noprint pills' }, h('span', { class: 'small muted', text: 'Obszar:' }), mk('', 'Wszystkie', main.length), Object.entries(by).sort((x, y) => y[1] - x[1]).map(([k, n]) => mk(k, AREA[k] || k, n)));
 }
-const confirmRow = (i, n) => h('div', { class: 'crow i-' + i.status }, h('span', { class: 'num', text: n }), h('div', {}, h('div', { class: 'ctitle' }, h('b', { text: i.title }), chip('c-' + i.status, ST[i.status], STLONG[i.status]), chip('c-sev s-' + i.sev, SEV[i.sev])), i.ask ? h('div', { class: 'cask' }, h('span', { class: 'k', text: 'Do ustalenia: ' }), i.ask) : null, i.ev[0] ? h('div', { class: 'small muted', text: i.ev[0] }) : null));
-const sideRow = (i, n) => h('div', { class: 'srow' }, h('span', { class: 'num', text: n }), h('div', {}, h('b', { text: i.title }), ' ', chip('c-sev s-' + i.sev, SEV[i.sev]), h('div', { class: 'small', text: i.fix }), i.ev[0] ? h('div', { class: 'small muted', text: cut(i.ev[0], 170) }) : null));
+const ICO = { gap: '✖', check: '?', unknown: '?', pending: '…' };
+const jumpTo = (id) => () => { const e = document.getElementById('f-' + id) || document.getElementById('r-' + id); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+const confirmRow = (i, n) => h('div', { class: 'crow i-' + i.status }, h('span', { class: 'num', text: n }), h('div', { class: 'cbody' },
+  h('div', { class: 'ctitle' }, h('b', { class: 'ct', text: i.title }), chip('c-' + i.status, ST[i.status], STLONG[i.status]), chip('c-sev s-' + i.sev, SEV[i.sev])),
+  i.ask ? h('div', { class: 'cask' }, h('span', { class: 'k', text: 'Do ustalenia' }), h('div', { class: 'qtxt' }, rich(i.ask))) : null,
+  i.ev[0] ? h('div', { class: 'small muted cev' }, rich(i.ev[0])) : null));
+const sideRow = (i, n) => h('div', { class: 'srow' }, h('span', { class: 'num', text: n }), h('div', { class: 'cbody' },
+  h('div', { class: 'ctitle' }, h('b', { class: 'ct', text: i.title }), chip('c-sev s-' + i.sev, SEV[i.sev])),
+  h('div', { class: 'sfix' }, h('span', { class: 'k', text: 'Co zrobić' }), h('b', { text: i.fix })),
+  i.ev[0] ? h('div', { class: 'small muted cev' }, rich(cut(i.ev[0], 170))) : null));
+const sevName = (n) => (n >= 3 ? 'wysoki' : n === 2 ? 'sredni' : 'niski');
 function deliverCards(open, pre) {
-  return S.rep.deliverables.map((d, k) => h('div', { class: 'client-box' }, h('span', { class: 'tag', text: 'DLA KLIENTA' }), h('h3', { text: pre + (k + 1) + ' ' + d.title }), h('p', { class: 'q', text: d.ask }), h('div', { class: 'small' }, h('b', { text: 'Forma: ' }), d.format), h('div', { class: 'small' }, h('b', { text: 'Potrzebne do: ' }), d.rules.map((r, j) => [j ? '; ' : '', r.title])), builderBox(d.builder, null, open)));
+  return S.rep.deliverables.map((d, k) => h('div', { class: 'client-box' },
+    h('div', { class: 'cb-head' }, h('span', { class: 'tag', text: 'DLA KLIENTA' }), h('span', { class: 'cb-n', text: pre + (k + 1) }), h('div', { class: 'cb-chips' }, chip('c-sev s-' + sevName(d.sev), SEV[sevName(d.sev)]), chip('c-v', d.rules.length + ' ' + (d.rules.length === 1 ? 'punkt' : d.rules.length < 5 ? 'punkty' : 'punktów')))),
+    h('h3', { class: 'cb-title', text: d.title }),
+    h('div', { class: 'cb-ask' }, h('span', { class: 'k', text: 'Do dostarczenia' }), h('div', { class: 'qtxt', text: d.ask })),
+    h('div', { class: 'cb-row' }, h('span', { class: 'k', text: 'Forma' }), h('span', { class: 'fmt', text: d.format })),
+    h('div', { class: 'cb-row' }, h('span', { class: 'k', text: 'Potrzebne do' }), h('div', { class: 'rchips' }, d.rules.map((r) => h('button', { class: 'rchip r-' + r.status, title: 'Pokaż punkt: ' + r.title + ' (' + ST[r.status] + ')', onclick: jumpTo(r.id) }, h('span', { class: 'ri', text: ICO[r.status] || '•' }), r.title)))),
+    builderBox(d.builder, null, open)));
 }
 function summaryBlocks(o = {}) {
   const { rep } = S, sp = split(rep), out = [], rp = !!o.report;
@@ -190,7 +217,7 @@ function summaryBlocks(o = {}) {
   if (rep.deliverables.length) {
     out.push(sec('Co klient musi dostarczyć', rep.deliverables.length, 'sec-deliver'));
     if (rp) out.push(...deliverCards(true, sn + '.'));
-    else out.push(h('table', { class: 'dtab' }, h('tr', {}, ['Nr', 'Co dostarcza klient', 'Forma', 'Punktów'].map((t) => h('th', { text: t }))), rep.deliverables.map((d, k) => h('tr', {}, h('td', { text: sn + '.' + (k + 1) }), h('td', {}, h('b', { text: d.title }), h('div', { class: 'small muted', text: d.ask })), h('td', { class: 'small', text: d.format }), h('td', { text: String(d.rules.length) })))), h('p', { class: 'noprint small' }, h('a', { href: '#/a/' + S.id + '/braki' }, 'Instrukcje dla wykonawcy (gdzie, jak, linki) → zakładka Braki')));
+    else out.push(h('table', { class: 'dtab' }, h('tr', {}, ['Nr', 'Co dostarcza klient', 'Forma', 'Priorytet', 'Punktów'].map((t) => h('th', { text: t }))), rep.deliverables.map((d, k) => h('tr', {}, h('td', { text: sn + '.' + (k + 1) }), h('td', {}, h('b', { class: 'dt', text: d.title }), h('div', { class: 'dask', text: d.ask })), h('td', {}, h('span', { class: 'fmt', text: d.format })), h('td', {}, chip('c-sev s-' + sevName(d.sev), SEV[sevName(d.sev)])), h('td', {}, h('span', { class: 'cnt', text: String(d.rules.length) }))))), h('p', { class: 'noprint small' }, h('a', { href: '#/a/' + S.id + '/braki' }, 'Instrukcje dla wykonawcy (gdzie, jak, linki) → zakładka Braki')));
   }
   if (sp.side.length) { out.push(sec('Rekomendacje dodatkowe (poboczne)', sp.side.length, 'sec-side'), h('p', { class: 'muted small', text: 'Dobre praktyki i rekomendacje techniczne o niższym priorytecie – warto wdrożyć przy okazji.' })); const sd = sn; sp.side.forEach((i, k) => out.push(sideRow(i, sd + '.' + (k + 1)))); }
   if (sp.ok.length) out.push(sec('Co jest w porządku', sp.ok.length), h('details', { class: 'more', open: rp }, h('summary', { text: 'Pokaż listę' }), h('ul', { class: 'ev' }, sp.ok.map((i) => h('li', {}, h('b', { text: i.title }), ' – ' + ST[i.status].toLowerCase() + ' · ' + (AREA[i.group] || ''))))), h('p', { class: 'small muted', text: '„Wykryte” oznacza, że element jest na stronie; jego treść i kompletność wymagają weryfikacji merytorycznej.' }));
