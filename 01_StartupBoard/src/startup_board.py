@@ -46,7 +46,7 @@ from PySide6.QtCore import QDate, QDateTime, QDir, QFile, QTime
 from PySide6.QtWidgets import QDateEdit, QTimeEdit, QToolTip
 
 APP_NAME = "Startup Board"
-APP_VERSION = "v1.46"  # zmieniać tylko na polecenie autora
+APP_VERSION = "v1.47"  # zmieniać tylko na polecenie autora
 APP_AUTHOR = "Michał Rzekiecki"
 APP_CONTACT = "kontakt@smialo.org"
 
@@ -4312,7 +4312,13 @@ class RemindBar(QFrame):
             f"#remmsg{{color:{u['mute']};}}")
 
 
-SYMBOLS = [
+SYMBOLS = [  # wiersze ze spacjami = znaki wieloczęściowe (kolorowe emoji); bez spacji = pojedyncze znaki
+    ("Kolorowe kółka", "🔴 🟠 🟡 🟢 🔵 🟣 🟤 ⚫ ⚪ 🔘"),
+    ("Kolorowe kwadraty", "🟥 🟧 🟨 🟩 🟦 🟪 🟫 ⬛ ⬜ 🔲"),
+    ("Serca i gwiazdy", "❤️ 🧡 💛 💚 💙 💜 🤎 🖤 🤍 ⭐"),
+    ("Kolorowe znaczniki", "✅ ❌ ⚠️ ❗ ❓ 🔥 💡 📌 🎯 🚩"),
+    ("Kolorowe kształty", "🔶 🔷 🔸 🔹 🔺 🔻 💠 🔼 🔽 ▶️"),
+    ("Kolorowe strzałki", "➡️ ⬅️ ⬆️ ⬇️ ↗️ ↘️ 🔄 ⏩ ⏪ 🔁"),
     ("Kształty", "■□▪▫▲△▼▽◀▶◁▷●○◉◆◇◈★☆♥♦♣♠▬"),
     ("Strzałki", "←↑→↓↔↕↖↗↘↙⇐⇑⇒⇓⇔↩↪➜➤"),
     ("Znaczniki", "✓✔✗✘✚✖✱✳❖☑☐☒⚠⚑☀☁☂♪☎✉⌚"),
@@ -4336,11 +4342,11 @@ class SymbolPopup(QFrame):
         for title, chars in SYMBOLS:
             row = QGridLayout()
             row.setSpacing(1)
-            for i, ch in enumerate(chars):
+            for i, ch in enumerate(chars.split() if " " in chars else list(chars)):
                 b = QToolButton(text=ch)
-                b.setFixedSize(26, 26)
+                b.setFixedSize(28, 28)
                 b.setCursor(Qt.CursorShape.PointingHandCursor)
-                b.setToolTip(f"{title}: {ch}  (U+{ord(ch):04X})")
+                b.setToolTip(f"{title}: {ch}  (U+{ord(ch[0]):04X})")
                 b.clicked.connect(lambda _c=False, c=ch: self.copy(c))
                 row.addWidget(b, i // 10, i % 10)
             lay.addLayout(row)
