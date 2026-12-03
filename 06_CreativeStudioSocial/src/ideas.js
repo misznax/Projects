@@ -115,7 +115,7 @@ const Ideas = {
     L.append(h('div', { class: 'ph' }, 'Pomysły (' + list.length + ')'));
     const box = h('div', { class: 'ideas' }); for (const it of list) {
       const ck = this.checks(it), has = it.cards && it.cards.length, lv = it.level ? h('span', { class: 'lv fix lv' + it.level, title: ((SYNC.ideas && SYNC.ideas.levels) || {})[it.level] || '' }, it.level) : null;
-      box.append(h('div', { class: 'idea' + (it.id === this.selId ? ' on' : ''), onclick: () => { this.selId = it.id; this.render(); } }, h('div', { style: { display: 'flex', gap: '6px', alignItems: 'flex-start' } }, h('div', { style: { flex: 1, fontWeight: 600 } }, (it.num ? it.num + ' · ' : '') + it.title), lv),
+      box.append(h('div', { class: 'idea' + (it.id === this.selId ? ' on' : ''), onclick: () => { this.selId = it.id; this.render(); Flow.bar(); } }, h('div', { style: { display: 'flex', gap: '6px', alignItems: 'flex-start' } }, h('div', { style: { flex: 1, fontWeight: 600 } }, (it.num ? it.num + ' · ' : '') + it.title), lv),
         h('div', { class: 'fine' }, [has ? 'tekst gotowy' : it.local ? 'własny' : 'bez tekstu', it.fmt === 'karuzela' ? 'karuzela' : 'rolka', it.held ? 'wstrzymane' : (it.status && !/^pomys[łl]$/i.test(it.status) ? it.status : ''), ck.length ? '⚠ ' + ck.length : ''].filter(Boolean).join(' · '))));
     } L.append(box);
     L.append(h('div', { class: 'ph', style: { marginTop: '14px' } }, 'Materiał instruktażowy (karuzela / rolka)'), this.learnBox());
@@ -144,6 +144,7 @@ const Ideas = {
   renderMain() {
     const M = this.main; M.innerHTML = ''; const it = this.cur;
     if (!it) { M.append(h('h3', { style: { marginTop: 0 } }, 'Pomysły'), h('div', { class: 'hint', html: rich('Wybierz pomysł z listy. Aplikacja zaproponuje format (rolka albo karuzela), ułoży slajdy w stylu marki i ostrzeże, gdy temat powtarza się z tym, co już wyszło.') }), h('div', { class: 'hint' }, this.syncLine())); return; }
+    if (Flow.rev !== it.id && it.fmt !== 'karuzela' && this.classic !== it.id) { Flow.rev = it.id; Flow.draft(it); } // v0.41: ręczne wejście w Pomysły pokazuje od razu nową weryfikację tekstu (dawny podgląd tylko dla karuzel i po „Zamiast rolki: karuzela”)
     if (Flow.rev === it.id) { Flow.reviewView(M, it); return; }
     const lvT = ((SYNC.ideas && SYNC.ideas.levels) || {})[it.level], ck = this.checks(it);
     M.append(h('h3', { style: { marginTop: 0 } }, (it.num ? it.num + ' · ' : '') + it.title), h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } }, it.status ? h('span', { class: 'tag off' }, it.status) : null, it.level ? h('span', { class: 'tag ' + ({ M: 'ok', U: 'warn', O: 'bad', H: 'bad' }[it.level] || 'off') }, 'dowody: ' + (lvT || it.level)) : null, it.doc ? h('a', { class: 'fine', target: '_blank', rel: 'noopener', href: 'https://docs.google.com/document/d/' + it.doc + '/edit' }, 'otwórz w Drive') : null));

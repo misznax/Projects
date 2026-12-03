@@ -1,4 +1,4 @@
-# Creative Studio Social · v0.40
+# Creative Studio Social · v0.41
 
 Studio treści na social media w przeglądarce: marka → grafiki (karuzele) → wideo (rolki 9:16) → audio → publikacja na Instagram, YouTube Shorts, TikTok i Facebook Reels.
 Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projects.michus.workers.dev/06/
@@ -44,6 +44,11 @@ Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projec
 
 1. Analiza w przeglądarce (canvas, bez kluczy): poświaty (kolor i pozycja), pasek postępu, stopka, bloki tekstu, zdjęcie, akcenty → „DNA” układu, które steruje wszystkimi szablonami.
 2. Wzorzec domyślny: karuzela „Po kontuzji” (v4). Własny materiał (obrazy lub wideo rolki) nadpisuje DNA w projekcie; rodzaje slajdów są rozpoznawane zgrubnie.
+
+## Zmiany v0.41 (Pomysły zawsze z nową weryfikacją tekstu, alternatywa 60 s: problem + dwa badania)
+
+1. Ręczne wejście w „Pomysły” i kliknięcie pomysłu na rolkę otwiera od razu nowy widok „2 z 4 · Weryfikacja tekstu” (dwie kolumny: główny i alternatywa), tak samo jak ścieżka ze Startu. Dawny podgląd pomysłu zostaje tylko dla karuzel i po kliknięciu „🖼 Zamiast rolki: karuzela”. „← Lista pomysłów” czyści wybór, „Zrób rolkę” ze Startu zaczyna od pustej listy.
+2. Tekst alternatywny (prawa kolumna) pisze się teraz na 60 s (ok. 150 słów, 9 do 11 zdań) w układzie: hook, jeden problem, badanie 1, badanie 2 (inne niż pierwsze) z jednym zdaniem o ograniczeniu, co z tego dla sportu i dla życia (po jednym kroku, oznaczone jako własna rada), puenta z pętlą. Liczby i nazwy tylko z danych; przy jednym badaniu w danych model ma nie dopisywać drugiego. Zmiana dotyczy podpowiedzi dla modelu (`Flow.ALT_HINT`): nie sprawdzona na prawdziwej odpowiedzi modelu, tylko struktura strony w Chrome headless.
 
 ## Zmiany v0.40 (edycja tekstu z zakładki Generowanie)
 
