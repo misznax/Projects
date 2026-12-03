@@ -133,3 +133,11 @@ a.purl{font-family:ui-monospace,Consolas,monospace;font-size:.84em;font-weight:6
 table.dtab .dt{font-size:1rem}.dask{margin-top:3px;font-weight:600;font-size:.9rem}.cnt{display:inline-block;min-width:24px;text-align:center;background:var(--navy);color:#fff;border-radius:999px;padding:1px 8px;font-size:.8rem;font-weight:700}
 @media (max-width:640px){.cb-row{flex-direction:column;gap:4px}.cb-row>.k{width:auto;padding-top:0}.cb-chips{margin-left:0}}
 @media print{.rchip{border:1px solid #999;background:#fff!important;color:#000!important}.rchip .ri{border:1px solid #999}.cb-ask,.cons,.cask,.sfix{background:#fff!important;border:1px solid #999}}
+
+/* ── warstwa wykonawcy: najpierw linki, potem instrukcja ── */
+.bsec{margin:10px 0 0}.bk{display:block;font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;font-weight:800;color:var(--navy);margin-bottom:3px}
+.blinks{display:flex;flex-wrap:wrap;gap:8px}
+a.lnk{display:inline-flex;align-items:center;background:#fff;border:2px solid var(--blu);color:var(--blu);border-radius:8px;padding:5px 12px;font-weight:700;font-size:.9rem;text-decoration:none}
+a.lnk:hover{background:var(--blu);color:#fff}a.lnk .ext{margin-left:5px}
+.bw{font-weight:600}
+@media print{a.lnk{border:1px solid #999;color:#000}}

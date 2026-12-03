@@ -113,11 +113,12 @@ const srcLinks = (i) => (i.src && i.src.length ? [' — ', i.src.map((u, k) => [
 // ── warstwa wykonawcy (zwijana; w trybie klienta ukryta) ──
 function builderBox(b, label, open) {
   if (!b) return null;
-  return h('details', { class: 'builder', open: !!open }, h('summary', {}, h('span', { class: 'tag', text: 'DLA WYKONAWCY' }), ' ' + (label || 'jak to zapewnić – gdzie, kroki, linki')),
-    b.where ? h('div', {}, h('b', { text: 'Gdzie: ' }), b.where) : null,
-    b.steps && b.steps.length ? h('ol', { class: 'st' }, b.steps.map((s) => h('li', { text: s }))) : null,
-    b.verify ? h('div', {}, h('b', { text: 'Jak sprawdzić: ' }), b.verify) : null,
-    b.links && b.links.length ? h('div', { class: 'small' }, h('b', { text: 'Linki: ' }), b.links.map((l, i) => [i ? ' · ' : '', h('a', { href: l.u }, l.t)])) : null);
+  // Kolejność: 1. LINKI (gdzie kliknąć) → 2. gdzie w systemie → 3. kroki → 4. jak sprawdzić
+  return h('details', { class: 'builder', open: !!open }, h('summary', {}, h('span', { class: 'tag', text: 'DLA WYKONAWCY' }), ' ' + (label || 'jak to zapewnić – linki, gdzie, kroki')),
+    b.links && b.links.length ? h('div', { class: 'bsec' }, h('span', { class: 'bk', text: 'Linki – otwórz najpierw' }), h('div', { class: 'blinks' }, b.links.map((l) => h('a', { class: 'lnk', href: l.u }, l.t, h('span', { class: 'ext', text: ' ↗' }))))) : null,
+    b.where ? h('div', { class: 'bsec' }, h('span', { class: 'bk', text: 'Gdzie' }), h('div', { class: 'bw', text: b.where })) : null,
+    b.steps && b.steps.length ? h('div', { class: 'bsec' }, h('span', { class: 'bk', text: 'Kroki' }), h('ol', { class: 'st' }, b.steps.map((s) => h('li', { text: s })))) : null,
+    b.verify ? h('div', { class: 'bsec' }, h('span', { class: 'bk', text: 'Jak sprawdzić' }), h('div', { text: b.verify })) : null);
 }
 const itemHead = (i, n) => h('div', { class: 'head' }, h('span', { class: 'num', text: n }), h('div', { class: 'ttl' }, h('h3', { text: i.title }),
   h('div', { class: 'chips' }, chip('c-' + i.status, ST[i.status], STLONG[i.status]), i.status !== 'na' ? chip('c-sev s-' + i.sev, SEV[i.sev]) : null, chip('c-v', AREA[i.group] || i.groupLabel), chip('c-v', i.kindLabel))));

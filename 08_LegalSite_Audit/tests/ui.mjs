@@ -42,6 +42,9 @@ try {
   await pg.click('nav.tabs >> text=Braki'); await pg.waitForSelector('text=Co klient musi dostarczyć');
   const nBuilder = await pg.locator('.builder').count(); assert.ok(nBuilder > 5, 'warstwa wykonawcy widoczna: ' + nBuilder);
   assert.ok(await pg.locator('.client-box').count() > 3);
+  const order = await pg.evaluate(() => [...document.querySelectorAll('.builder')].filter((b) => b.querySelector('.blinks')).map((b) => [...b.querySelectorAll('.bk')].map((x) => x.textContent)));
+  assert.ok(order.length >= 3, 'są instrukcje z linkami: ' + order.length);
+  assert.ok(order.every((o) => /^Linki/.test(o[0])), 'najpierw linki, potem instrukcja: ' + JSON.stringify(order[0]));
   await shot('4-braki');
   await pg.click('input[type=checkbox] >> nth=0'); // tryb klienta (pierwszy checkbox na stronie to przełącznik)
   const hidden = await pg.locator('.builder').first().evaluate((e) => getComputedStyle(e).display); assert.equal(hidden, 'none', 'tryb klienta ukrywa warstwę wykonawcy');

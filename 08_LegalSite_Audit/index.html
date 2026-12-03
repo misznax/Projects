@@ -141,6 +141,14 @@ a.purl{font-family:ui-monospace,Consolas,monospace;font-size:.84em;font-weight:6
 table.dtab .dt{font-size:1rem}.dask{margin-top:3px;font-weight:600;font-size:.9rem}.cnt{display:inline-block;min-width:24px;text-align:center;background:var(--navy);color:#fff;border-radius:999px;padding:1px 8px;font-size:.8rem;font-weight:700}
 @media (max-width:640px){.cb-row{flex-direction:column;gap:4px}.cb-row>.k{width:auto;padding-top:0}.cb-chips{margin-left:0}}
 @media print{.rchip{border:1px solid #999;background:#fff!important;color:#000!important}.rchip .ri{border:1px solid #999}.cb-ask,.cons,.cask,.sfix{background:#fff!important;border:1px solid #999}}
+
+/* ── warstwa wykonawcy: najpierw linki, potem instrukcja ── */
+.bsec{margin:10px 0 0}.bk{display:block;font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;font-weight:800;color:var(--navy);margin-bottom:3px}
+.blinks{display:flex;flex-wrap:wrap;gap:8px}
+a.lnk{display:inline-flex;align-items:center;background:#fff;border:2px solid var(--blu);color:var(--blu);border-radius:8px;padding:5px 12px;font-weight:700;font-size:.9rem;text-decoration:none}
+a.lnk:hover{background:var(--blu);color:#fff}a.lnk .ext{margin-left:5px}
+.bw{font-weight:600}
+@media print{a.lnk{border:1px solid #999;color:#000}}
 </style>
 </head>
 <body>
@@ -262,11 +270,12 @@ const srcLinks = (i) => (i.src && i.src.length ? [' — ', i.src.map((u, k) => [
 // ── warstwa wykonawcy (zwijana; w trybie klienta ukryta) ──
 function builderBox(b, label, open) {
   if (!b) return null;
-  return h('details', { class: 'builder', open: !!open }, h('summary', {}, h('span', { class: 'tag', text: 'DLA WYKONAWCY' }), ' ' + (label || 'jak to zapewnić – gdzie, kroki, linki')),
-    b.where ? h('div', {}, h('b', { text: 'Gdzie: ' }), b.where) : null,
-    b.steps && b.steps.length ? h('ol', { class: 'st' }, b.steps.map((s) => h('li', { text: s }))) : null,
-    b.verify ? h('div', {}, h('b', { text: 'Jak sprawdzić: ' }), b.verify) : null,
-    b.links && b.links.length ? h('div', { class: 'small' }, h('b', { text: 'Linki: ' }), b.links.map((l, i) => [i ? ' · ' : '', h('a', { href: l.u }, l.t)])) : null);
+  // Kolejność: 1. LINKI (gdzie kliknąć) → 2. gdzie w systemie → 3. kroki → 4. jak sprawdzić
+  return h('details', { class: 'builder', open: !!open }, h('summary', {}, h('span', { class: 'tag', text: 'DLA WYKONAWCY' }), ' ' + (label || 'jak to zapewnić – linki, gdzie, kroki')),
+    b.links && b.links.length ? h('div', { class: 'bsec' }, h('span', { class: 'bk', text: 'Linki – otwórz najpierw' }), h('div', { class: 'blinks' }, b.links.map((l) => h('a', { class: 'lnk', href: l.u }, l.t, h('span', { class: 'ext', text: ' ↗' }))))) : null,
+    b.where ? h('div', { class: 'bsec' }, h('span', { class: 'bk', text: 'Gdzie' }), h('div', { class: 'bw', text: b.where })) : null,
+    b.steps && b.steps.length ? h('div', { class: 'bsec' }, h('span', { class: 'bk', text: 'Kroki' }), h('ol', { class: 'st' }, b.steps.map((s) => h('li', { text: s })))) : null,
+    b.verify ? h('div', { class: 'bsec' }, h('span', { class: 'bk', text: 'Jak sprawdzić' }), h('div', { text: b.verify })) : null);
 }
 const itemHead = (i, n) => h('div', { class: 'head' }, h('span', { class: 'num', text: n }), h('div', { class: 'ttl' }, h('h3', { text: i.title }),
   h('div', { class: 'chips' }, chip('c-' + i.status, ST[i.status], STLONG[i.status]), i.status !== 'na' ? chip('c-sev s-' + i.sev, SEV[i.sev]) : null, chip('c-v', AREA[i.group] || i.groupLabel), chip('c-v', i.kindLabel))));
