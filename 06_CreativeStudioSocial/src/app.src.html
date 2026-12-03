@@ -83,6 +83,9 @@ h3{margin:14px 0 6px;font-size:15px}.fine{font-size:12px;color:var(--mut)}
 .lv{display:inline-block;min-width:20px;text-align:center;padding:0 6px;border-radius:99px;font-size:11px;font-weight:800;color:#1a0800}.lvM{background:#58d68d}.lvU{background:#ffc24a}.lvO{background:#ff8a5e}.lvH{background:#ff6b5e}
 .tag.off{background:var(--p3);color:var(--mut)}
 .warnrow{margin:8px 0;padding:7px 10px;border-radius:9px;font-size:13px;border:1px solid #6b5a22;background:#2a2410}.warnrow.bad{border-color:#7a3a2c;background:#2e1712}.warnrow a{color:var(--acc2)}
+.altbox{margin:12px 0;padding:10px 12px;border:1px solid var(--acc2);border-radius:var(--r);background:var(--p2)}.altbox h4{margin:0 0 6px;font-size:14px}.althook{font-weight:700;font-size:15px;margin:4px 0}.altbox ol{margin:6px 0;padding-left:20px;line-height:1.55;font-size:13.5px}.altcards{font-size:12px;color:var(--mut);line-height:1.6;margin:6px 0}.sc{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:700;border:1px solid var(--bd);margin-left:8px}.sc.ok{color:var(--ok);border-color:#22492f}.sc.warn{color:var(--warn);border-color:#6b5a22}
+.resbox{margin:8px 0;padding:8px 10px;border:1px solid var(--bd);border-radius:var(--r);background:var(--p2)}.resitem{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--bd);cursor:pointer}.resitem input{width:auto;margin-top:3px;flex:none}.resitem .ttl{font-size:13px;line-height:1.4}.resitem a{color:var(--acc2)}
+.proofs{margin:8px 0;padding:6px 10px;border:1px solid var(--bd);border-radius:var(--r);background:var(--p2);font-size:13px}.proofs summary{cursor:pointer;font-weight:600}.proof{padding:5px 0;border-top:1px solid var(--bd)}.proof.ok b{color:#5fd38d}.proof.weak b{color:#e8c04a}.proof.no b{color:#ef7a68}
 .strip{display:flex;gap:10px;overflow-x:auto;padding:6px 2px 10px}.strip .card.sm{flex:none;padding:6px}.strip canvas{width:auto;height:auto;max-width:none}
 .thumbs.wide .th{width:54px;height:68px}
 table.qc td{vertical-align:top}
@@ -176,6 +179,14 @@ table.qc td{vertical-align:top}
 .gwiz .gstat2{margin:8px 0}.gwiz .gadopt{border-color:#6aa9ff}.gwiz .gadopt summary{color:#8fb7ff}
 .gwiz .mrow{position:sticky;bottom:-18px;background:var(--p1);padding:10px 0 4px;margin-top:10px;border-top:1px solid var(--bd);z-index:2}
 @media(max-width:700px){.gwiz .gfr{grid-template-columns:1fr}}
+/* v0.36: dwie kolumny tekstu (główny + alternatywny), badanie w skrócie, zwinięty opis, wyróżniony przycisk kart, zwinięta diagnostyka */
+.edgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start;margin-top:6px}.edcol{min-width:0}.edcol h4{margin:6px 0 8px;font-size:14px}.edcol textarea{min-height:0}
+.edgrid .altbox{margin:0}
+.studybox{margin:12px 0;padding:10px 12px;border:1px solid var(--bd);border-left:3px solid var(--acc2);border-radius:var(--r);background:var(--p2)}.studybox h4{margin:0;font-size:14px}.strow{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px;padding:5px 0;border-top:1px solid var(--bd);font-size:13px;line-height:1.5}.strow b{color:var(--acc2)}
+.capd{margin:10px 0;border:1px solid var(--bd);border-radius:var(--r);background:var(--p2)}.capd>summary{cursor:pointer;padding:8px 12px;font-size:13px;font-weight:600;color:var(--mut)}.capd[open]>summary{border-bottom:1px solid var(--bd)}.capd>.row{padding:8px 12px}.capd textarea{font-size:12.5px}
+.cardsbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0;padding:10px 12px;border:2px solid var(--acc);border-radius:var(--r);background:rgba(255,122,26,.1)}.btn.big{padding:12px 20px;font-size:15px;font-weight:800;box-shadow:0 0 0 3px rgba(255,122,26,.28)}
+.diag{margin-top:12px;border:1px solid var(--bd);border-radius:var(--r);background:var(--p2)}.diag>summary{cursor:pointer;padding:8px 12px;font-size:12.5px;color:var(--mut)}.diag[open]>summary{border-bottom:1px solid var(--bd)}.diag>.tgrid{padding:10px}
+@media(max-width:1000px){.edgrid{grid-template-columns:1fr}}
 @media(max-width:1100px){.tgrid{grid-template-columns:1fr}}
 @media(max-width:1000px){.stwrap{grid-template-columns:1fr}.stgrid{grid-template-columns:1fr}}
 </style>

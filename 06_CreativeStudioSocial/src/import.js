@@ -26,14 +26,14 @@ const Importer = {
     return new File(parts, nm || 'plik', { type: ty });
   },
   // pobiera plik z adresu Workera, sprawdza typ i zapisuje jako zasób projektu → rekord zasobu (lub null)
-  async fetchAsset(url, name, cls, extra) {
+  async fetchAsset(url, name, cls, extra, quiet) {
     const pr = progressModal('Pobieranie: ' + (name || 'plik'));
     try {
       const file = await this.download(url, name, pr);
       if (!this.fits(cls, file.name, file.type)) throw new Error('„' + file.name + '” nie wygląda na ' + this.LBL[cls] + ' (typ: ' + (file.type || 'nieznany') + ').');
       pr.set(0.97, 'zapis'); const id = await Assets.add(file, cls === 'audio' ? 'audio' : cls, extra); pr.close();
       return await Assets.rec(id);
-    } catch (e) { pr.close(); toast('Import: ' + errText(e), 'bad', 9000); return null; }
+    } catch (e) { pr.close(); if (!quiet) toast('Import: ' + errText(e), 'bad', 9000); return null; }
   },
   // Okno wyboru. Zwraca rekord zasobu (jak dawny assetPicker) albo null.
   pick(kinds, title) {

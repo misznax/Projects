@@ -327,6 +327,14 @@ async function linkGet(raw) {
   let r; try { r = await fetch(target, { headers: { 'user-agent': DRV_UA } }); } catch (e) { return J({ code: 'net', msg: String(e.message || e).slice(0, 160) }, 502); }
   return passFile(r);
 }
+// Wyszukiwanie badań (06 Creative Studio Social v0.33): Europe PMC, tylko ten host i ta ścieżka (awaryjnie, gdy przeglądarka nie może wołać bazy bezpośrednio). Brak otwartego proxy.
+async function epmcSearch(url) {
+  const q = (url.searchParams.get('query') || '').slice(0, 600); if (!q.trim()) return J({ code: 'bad' }, 400);
+  const ps = Math.min(25, Math.max(1, parseInt(url.searchParams.get('pageSize') || '10', 10) || 10));
+  let r; try { r = await fetch('https://www.ebi.ac.uk/europepmc/webservices/rest/search?' + new URLSearchParams({ query: q, format: 'json', resultType: 'core', pageSize: String(ps) }), { headers: { accept: 'application/json', 'user-agent': DRV_UA } }); } catch (e) { return J({ code: 'net', msg: String(e.message || e).slice(0, 160) }, 502); }
+  if (!r.ok) return J({ code: 'epmc', msg: 'HTTP ' + r.status }, 502);
+  return new Response(await r.text(), { status: 200, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+}
 async function docText(id) { // Dokument Google udostępniony linkiem → zwykły tekst (do importu rolki z projektu Agent John)
   let r; try { r = await fetch('https://docs.google.com/document/d/' + id + '/export?format=txt', { headers: { 'user-agent': DRV_UA } }); } catch (e) { return J({ code: 'net', msg: String(e.message || e).slice(0, 160) }, 502); }
   if (/accounts\.google\.com|ServiceLogin/.test(r.url) || r.status === 401 || r.status === 403) return J({ code: 'private' }, 403);
@@ -397,6 +405,10 @@ export default {
         if (!/^[\w-]{10,100}$/.test(id)) return J({ code: 'bad' }, 400);
         if (!(await rl(request, env, 'drive', 300))) return J({ code: 'rate' }, 429);
         return docText(id);
+      }
+      if (url.pathname === '/api/s/epmc') {
+        if (!(await rl(request, env, 'epmc', 300))) return J({ code: 'rate' }, 429);
+        return epmcSearch(url);
       }
       if (url.pathname === '/api/s/link') {
         if (!(await rl(request, env, 'drive', 300))) return J({ code: 'rate' }, 429);

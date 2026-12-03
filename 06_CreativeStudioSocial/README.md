@@ -1,4 +1,4 @@
-# Creative Studio Social · v0.31
+# Creative Studio Social · v0.41
 
 Studio treści na social media w przeglądarce: marka → grafiki (karuzele) → wideo (rolki 9:16) → audio → publikacja na Instagram, YouTube Shorts, TikTok i Facebook Reels.
 Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projects.michus.workers.dev/06/
@@ -44,6 +44,85 @@ Autor: Michał Rzekiecki · kontakt: kontakt@smialo.org · adres: https://projec
 
 1. Analiza w przeglądarce (canvas, bez kluczy): poświaty (kolor i pozycja), pasek postępu, stopka, bloki tekstu, zdjęcie, akcenty → „DNA” układu, które steruje wszystkimi szablonami.
 2. Wzorzec domyślny: karuzela „Po kontuzji” (v4). Własny materiał (obrazy lub wideo rolki) nadpisuje DNA w projekcie; rodzaje slajdów są rozpoznawane zgrubnie.
+
+## Zmiany v0.41 (Pomysły zawsze z nową weryfikacją tekstu, alternatywa 60 s: problem + dwa badania)
+
+1. Ręczne wejście w „Pomysły” i kliknięcie pomysłu na rolkę otwiera od razu nowy widok „2 z 4 · Weryfikacja tekstu” (dwie kolumny: główny i alternatywa), tak samo jak ścieżka ze Startu. Dawny podgląd pomysłu zostaje tylko dla karuzel i po kliknięciu „🖼 Zamiast rolki: karuzela”. „← Lista pomysłów” czyści wybór, „Zrób rolkę” ze Startu zaczyna od pustej listy.
+2. Tekst alternatywny (prawa kolumna) pisze się teraz na 60 s (ok. 150 słów, 9 do 11 zdań) w układzie: hook, jeden problem, badanie 1, badanie 2 (inne niż pierwsze) z jednym zdaniem o ograniczeniu, co z tego dla sportu i dla życia (po jednym kroku, oznaczone jako własna rada), puenta z pętlą. Liczby i nazwy tylko z danych; przy jednym badaniu w danych model ma nie dopisywać drugiego. Zmiana dotyczy podpowiedzi dla modelu (`Flow.ALT_HINT`): nie sprawdzona na prawdziwej odpowiedzi modelu, tylko struktura strony w Chrome headless.
+
+## Zmiany v0.40 (edycja tekstu z zakładki Generowanie)
+
+1. W „Generowaniu” są przyciski „✎ Edytuj tekst lub wygeneruj alternatywę” (pod „Generuj rolkę”) i „✎ Zmień tekst” (przy podglądzie). Otwierają Pomysły, krok 2 (`Flow.open`): pola tekstu, „Generuj tekst alternatywny”, „Generuj w inny sposób”, „Przepisz do głównego”, „Obowiązkowo w opisie”. Po zmianach wracasz do „Generowania” i klikasz „↻ Generuj ponownie”.
+
+## Zmiany v0.39 (zakładka „Generowanie”: po akceptacji tekstu jedno kliknięcie → rolka do obejrzenia i zatwierdzenia)
+
+1. Nowa zakładka „Generowanie” (`src/gen.js`) między „Pomysły” a „Grafiki”: wybierasz pomysł z zatwierdzonym tekstem (hook, karty z czasami), klikasz „🎬 Generuj rolkę”, oglądasz podgląd w odtwarzaczu (suwak, start/pauza) i zatwierdzasz („✔ Zatwierdź i przejdź do Publikacji”) albo „✎ Dopracuj w Wideo”.
+2. Zakładka nie ma własnego silnika scen: używa tej samej ścieżki co „Zrób rolkę” (`Flow.approve` → `Ideas.cardsToScenes` → `Video.fromPlan`), czyli ilustracji z v0.38 (pierścień z licznikiem, tłum, siatka ikon, bateria, żarówka, samolocik). Zastępuje poprzednią rolkę z tego pomysłu (z pytaniem), więc „Generuj ponownie” po poprawce tekstu działa tak samo.
+3. Poprawka błędu z v0.38: okładka rolki bez liczby w pierwszej karcie dostawała numer sceny jako „wielką liczbę” (na ekranie pojawiało się wymyślone „0” nad hasłem). `Video.fromPlan` przekazuje teraz `num` okładce tylko wtedy, gdy karta naprawdę zaczyna się od liczby.
+4. Test w Chrome headless na R007 (28 s, 6 scen) i R005 (44 s, 8 scen): rolka buduje się bez otwierania zakładki Wideo, liczby na scenach zgodne z kartami (1-2%, 7,5%, 30), eksport MP4 540×960 28 s bez błędów. Podgląd w „Generowaniu” jest bez dźwięku: głos nagrywasz w Audio, zakończenie i podkład dokłada „⚡ Złóż domyślnie” w Wideo.
+5. Nieprzetestowane na żywo: strona wdrożona i przeglądarka użytkownika (test w Chrome headless na lokalnym serwerze).
+
+## Zmiany v0.38 (ilustracje w rolce, opis rolki z polem „Obowiązkowo”)
+
+1. Sceny rolki to już nie karty tekstu, tylko ilustracje wektorowe rysowane w canvasie (wzór: rolka „Efekt reflektora”): pierścień-wskaźnik z licznikiem dla procentów (17%, 2%, 10%), tłum osób w perspektywie dla „9838 osób”, siatka ikon dokumentów dla „43 badania” (zapalają się po kolei), bateria, która się rozładowuje (wypalenie), żarówka (rada), gradientowy krążek z papierowym samolocikiem (wezwanie), chipy z małymi ikonami, licznik liczący od zera, cząsteczki w tle. Rysują je nowe efekty `glyph`, `ring`, `crowd`, `dots` (z ikonami) w `render.js` (12 ikon: osoba, dokument, bateria, tarcza, żarówka, samolot, ostrzeżenie, błyskawica, wykres, teczka, czapka, ptaszek).
+2. Dobór ilustracji z karty robi `Ideas.cardsToScenes` + `glyphFor` (po słowach: wypalenie → bateria, rada → żarówka, osób → tłum, badania → dokumenty, procent → pierścień); ostatnia karta = krążek z samolocikiem. Nowe rodzaje scen: `bignum` (liczba z ilustracją) i `word` (ilustracja + etykieta + hasło). W karuzeli i poście (tryb „w spoczynku”) te same ilustracje są nieruchome, w stanie końcowym.
+3. Opis rolki ma teraz układ: linia 1 = zaczepka (do 125 znaków, NIE powtarza hooka), „👇 Dla zainteresowanych (tego nie ma w rolce)” = szczegóły z ikonkami, wezwanie inne niż puenta, linia „Źródła:”. Nic z lektora i kart nie trafia do opisu.
+4. Nowe pole „Obowiązkowo w opisie” (jedna rzecz w linii: nazwiska, rok, narzędzia pomiaru, liczby). Ikonka dobiera się sama (`Writer.capIcon`) albo wpisujesz własną emoji na początku linii. Przycisk „↻ Złóż opis z pól” układa opis (`Writer.compose`): Twoja zaczepka zostaje, jeśli nie powtarza hooka; obowiązkowe linie idą pierwsze, potem szczegóły spoza rolki (`EVID.<temat>.cap`, albo fakty niewystępujące w wideo), wezwanie, źródła. Bez AI, nic nie kosztuje. Przy zapisie przez AI pole trafia do promptu jako wymóg.
+5. Kontrola opisu w `Writer.capIssues` (ostrzeżenia, nic nie blokuje; 2200 znaków blokuje): powtórka hooka w pierwszej linii, zdania opisu powtarzające lektora lub karty (`Writer.echo`), brak linii z pola „Obowiązkowo”, pierwsza linia dłuższa niż 125 znaków.
+6. R005: nowy opis główny i alternatywny (zaczepka „Perfekcjonizm ma dwie twarze…”), w polu „Obowiązkowo”: „Perfekcjonizm mierzono m.in. FMPS i HMPS, wypalenie MBI i ABQ.”. Wszystkie szczegóły z faktów i „Badania w skrócie” (Hill i Curran 2016, Madigan i in. 2015, Olsson i in. 2022).
+7. Poprawka: `Ideas.planReel` wywalał się dla pomysłów bez kart (teraz wraca do planu karuzeli).
+8. Nieprzetestowane na żywo: generowanie opisu przez Llamę z nowym układem (test z atrapą odpowiedzi nie obejmuje promptu). Eksport MP4 ilustracji nie sprawdzony w tej sesji (podgląd i klatki tak).
+
+## Zmiany v0.37 (biblioteka marki w samej aplikacji)
+
+1. Zakończenia, podkłady i dzwonek leżą teraz w aplikacji (`public/marka-koniec-*.mp4`, `marka-podklad-*.mp3`, `marka-dzwonek-logo.mp3`, razem ok. 5,7 MB), obok `index.html`. „Złóż wg marki” pobiera je stąd (pole `local` w `marka-biblioteka.json`), bez Drive i bez Workera. Drive (pole `file`) zostaje kopią zapasową: gdy pliku w aplikacji brak albo serwer zwróci stronę błędu zamiast pliku (`BrandLib.here`), aplikacja bierze go z Drive.
+2. Nowy przycisk „⚡ Złóż domyślnie (jednym kliknięciem)” w panelu Wideo: zakończenie, podkład i dzwonek oznaczone ★, bez okna wyboru (`BrandLib.quick`).
+3. Terminal (Start) pokazuje skąd poszedł plik: „plik z aplikacji” albo „Drive przez Workera”.
+4. Test w Chrome headless (3 warianty: z aplikacji, 404 w aplikacji, HTML zamiast pliku): rolka 10 s treści + zakończenie 2,43 s = 13 s, 1 warstwa zakończenia, podkład i dzwonek na ścieżkach, poziomy wyrównane. Nieprzetestowane na żywo: strona wdrożona (z chmury nie mam do niej dostępu).
+5. Nowe zakończenie, podkład lub dzwonek: plik do `public/` (płaska nazwa, bez podfolderów), wpis w `marka-biblioteka.json` z polami `local` i `file`.
+
+## Zmiany v0.36 (układ edytora tekstu, badanie w skrócie, karty)
+
+1. Edytor rolki: tekst główny i tekst alternatywny leżą obok siebie (dwie kolumny, pola o połowę mniejsze). Alternatywa jest luźniejsza, merytoryczna, z liczbami i opisem badania, do 60 s (58 s). Dla R005 gotowa wersja jest od razu w polu (`Writer.EVID.T07.alt`); „Przepisz do głównego pola” i „Generuj w inny sposób” działają jak wcześniej.
+2. Nowe pole „🔬 Badanie w skrócie”: co badano, kto był w grupach (także: czy była grupa kontrolna), jakie liczby, jakie wyniki, czy mają sens, jakie wnioski. Dla R005 wypełnione ręcznie z zapisem źródła liczb; dla innych tematów przycisk „✨ Opisz badanie (AI)” (`Writer.study`: tylko z DANE, czego brak pisze „brak w abstrakcie”, liczby spoza danych są oznaczane).
+3. Opis posta, źródła, hashtagi i zastrzeżenie są w zwijanym menu (domyślnie zwinięte, jeden pasek z liczbą źródeł; minimum 3).
+4. „🎞 Ułóż karty z mówionego”: duży wyróżniony przycisk pod polem kart. Karty są ≤6 słów, WIELKIMI LITERAMI, z liczbą, czasy z miejsca linii w lektorze (`Flow.autoCards`, `Writer.cardCut`). Ostrzeżenie „karty mają więcej niż 6 słów” niczego nie blokuje: zatwierdzenie samo skraca zbyt długie karty (`Flow.shortCards`), jest też przycisk „✂ Skróć”.
+5. Strona startowa: diagnostyka (terminal i Usługi) jest zwinięta i buduje się dopiero po otwarciu; nic nie sprawdza się samo. Licznik AI odświeża się co 10 min, sprawdzenie nowej wersji co 15 min i tylko gdy karta jest widoczna.
+6. R005: tekst główny (43 badania, 17%, 2%, 10%) i alternatywa sprawdzone na liczbach z DANE. Liczby z tabel pochodzą z zaakceptowanego rękopisu pracy czytanego przez narzędzie do stron (nie z PDF); przed publikacją porównaj z wersją z czasopisma (PSPR, DOI 10.1177/1088868315596286). Brak w tekście eksperymentu i grupy kontrolnej: to metaanaliza badań ankietowych.
+7. Nieprzetestowane na żywo: generowanie alternatywy i opisu badania przez Llamę na Workerze (test z atrapą odpowiedzi przeszedł).
+
+## Zmiany v0.35 (porządek po v0.34)
+
+1. Powtórki: gdy druga linia lektora mówiła to samo co hook (np. „43 badania sprawdziły, co cię wypala” i „43 badania sprawdziły, co powoduje wypalenie u 9838 osób”), zostaje pierwsza (`Writer.dupOf`, ten sam rdzeń słów ≥75%, min. 3 wspólne). Zapis w „Poprawione automatycznie”.
+2. Karty-etykiety do 3 słów („WYPALA 43”) nie są oceniane przez recenzenta AI jak zdania: kod sprawdza tylko liczby. Wcześniej recenzent (Llama) oznaczał je jako „bez dowodu”.
+3. Jedno ostrzeżenie zamiast czterech: gdy recenzent nie potwierdził większości zdań, aplikacja nie wypisuje każdego z osobna, tylko pokazuje JEDEN komunikat z krokami (szukaj badań, zaznacz prace, „✓ Sprawdź zdania”, oceń sam w panelu „Dowody”). To samo po kliknięciu „✓ Sprawdź zdania w badaniach”. Zdania z liczbą spoza danych nadal są usuwane zawsze (kod, nie AI).
+4. Dane tematu R005 (`EVID.T07`) i tekst w `public/ideas.json` sprawdzone ponownie 2026-12-02 w abstrakcie (PubMed 26231736), komunikacie prasowym SPSP (EurekAlert 877990) i abstraktach dwóch prac o sportowcach (Madigan i in. 2015, Olsson i in. 2022). Z faktów usunięto sformułowanie „oceny innych”, którego nie potwierdziły te źródła („strach przed błędem i wątpliwości co do własnych wyników”). Opis ma 4 źródła skrótem po przecinku. Status R005: „tekst do akceptacji”.
+5. Nieprzetestowane na żywo (Llama jako recenzent nadal bywa zbyt surowa albo zbyt łagodna); tekst gotowy z agenta jest pewniejszy niż „✨ Przepisz tekst z AI”.
+
+## Zmiany v0.34 (dowód każdego zdania)
+
+1. Przyczyna „kosztuje cię 10 lat życia”: zdanie wymyślił model, a kod je przepuścił (kontrola liczb pomijała „lat” i liczby <10, „10” brało się z numeru DOI, ocena hooka premiowała cyfry i stawkę). Naprawione w kodzie, wpis w `CHECKLISTA_TEKSTU.md` (punkty 19-23, dziennik błędów).
+2. Dowód zdanie po zdaniu: AI wskazuje numery fragmentów (fakty, punkty, abstrakty), kod podstawia dosłowny tekst, a drugie, niezależne wywołanie ocenia, czy zdanie z nich wynika. Zdanie bez dowodu jest przepisywane z faktów, a gdy się nie da, usuwane. Błąd liczby usuwany zawsze, także gdy AI nie działa (wtedy tekst jest oznaczony „niesprawdzony”). Zabezpieczenie: gdy bez dowodu jest ponad 40% zdań, nic nie jest usuwane, tylko ostrzeżenia.
+3. Hook: wybierany dopiero po dowodzie. Język statystyki w hooku daje 0, a tryb dowodowy generuje 6 kandydatów wyłącznie z faktów.
+4. Ostrzeżenia po ludzku: zdanie, co z nim zrobić i przycisk. Surowe uwagi modelu zniknęły; pomysły na ujęcia są osobną listą „Do nagrania”. Nowe przyciski: „✓ Sprawdź zdania w badaniach” (tylko sprawdza) i „🛠 Popraw zdania bez dowodu”. Panel „Dowody” pokazuje fragment przy każdej linii.
+5. Źródła w opisie: co najmniej 3 prace skrótem po przecinku („Autor Rok (DOI/PMID)”), tylko zaznaczone w ramce „Badania do tekstu”; odznaczenie pracy usuwa ją z opisu. Ostrzeżenie, gdy w tekście są liczby, a źródeł mniej niż 3. Źródła dopisuje kod, nie model.
+6. Tekst alternatywny dopracowuje wersję główną (dostaje ją jako „WERSJA GŁÓWNA AUTORA”), przechodzi te same bramki co główny i ma własne „Dowody”. „↶ Cofnij przepisanie” nazywa się teraz „↶ Przywróć poprzednią wersję”.
+7. Koszt: ok. 9-12 zapytań AI i 1500-2500 neuronów na tekst (15-25% dziennego limitu 10 000 w planie Free). Nieprzetestowane na żywo: Europe PMC i Worker w prawdziwej przeglądarce; zgłoś log z terminala, gdy ramka badań pokaże „niedostępna”.
+
+## Zmiany v0.33
+
+1. Prawdziwe szukanie badań: ramka „Badania do tekstu” w kroku 2 szuka w Europe PMC (PubMed, recenzowane; najpierw metaanalizy i przeglądy systematyczne, bez wycofanych). Zapytanie po angielsku buduje AI z tematu (do poprawienia ręcznie), prace zaznaczasz na liście, a ich abstrakty trafiają do AI jako DANE. Zdanie „AI nie szuka źródeł” usunięte.
+2. Źródło i poziom dowodów liczy kod z metadanych pracy (autorzy, rok, czasopismo, DOI/PMID; M tylko dla metaanalizy ≥10 randomizowanych prac bez języka korelacji, inaczej U, przegląd O). Liczby w tekście, których nie ma w danych ani w abstraktach, trafiają na listę „AI prosi o sprawdzenie” (tolerancja 6%).
+3. Przeglądarka woła Europe PMC bezpośrednio, a gdy to się nie uda, przez Workera (`/api/s/epmc`: tylko ten host, tylko wyszukiwanie, limit 300/h). Gdy baza nie odpowiada albo nic nie zwróciła, jest to napisane w ramce i w „do sprawdzenia”, a tekst powstaje z samych faktów pomysłu.
+4. Tekst alternatywny (pod polami tekstu): „✨ Generuj tekst alternatywny”, „↧ Przepisz do głównego pola” (poprzednia wersja do „↶ Cofnij przepisanie”), „↻ Generuj w inny sposób” (kolejny z 6 kątów, bez powtórek hooków i kątów; badania z pamięci, bez nowych zapytań).
+5. Hook 100/100: sześć kandydatów z różnych formuł, ocena w 5 testach robiona kodem (rozbicie widać pod polem hooka), do 2 rund poprawek AI z informacją, czego brakuje, oraz naprawa bez AI („co wypala” → „co cię wypala”). Wybrany hook jest pierwszym zdaniem i (gdy ma tekst na ekran do 6 słów) pierwszą kartą. 100/100 to wynik testów skilla ig-reel, nie gwarancja zasięgu; decydują skip rate i retencja w Insights.
+
+## Zmiany v0.32
+
+1. Checklista tekstu rolki: `CHECKLISTA_TEKSTU.md` (23 punkty: zrozumiałość, wyjaśnione badanie, prawda ze źródła, zaciekawienie, wykonalna prośba, test końcowy, dowód zdanie po zdaniu) plus dziennik błędów R005.
+2. Pisarz AI (`src/writer.js`): nowe reguły 9-12 w `SYS` (wyjaśnij badanie dla laika, wynik słowami „częściej / tak samo / rzadziej”, wykonalna prośba, nic spoza danych); fakty R005 (`EVID.T07`) przepisane po ludzku, rada autora osobno.
+3. `Writer.check()` ostrzega o języku statystyki („związek słaby”, „korelacja”, „metaanaliza”), kalce „przestanie dbania” i prośbie „sprawdź, która…”.
+4. Tekst R005 w `public/ideas.json` napisany od nowa według checklisty (hook 100/100, 8 linii, ok. 36 s, 8 kart, źródła: Hill i Curran 2016 oraz komunikat prasowy SPSP 2015).
 
 ## Zmiany v0.31
 

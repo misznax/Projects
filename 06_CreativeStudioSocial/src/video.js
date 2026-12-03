@@ -9,7 +9,7 @@ const TRK_ICON = { bg: '🏞', video: '🎬', head: '🗣', image: '🖼', text:
 const TRK_NAME = Object.fromEntries(TRACKS);
 const trkAllow = (l) => (l.type === 'video' ? ['bg', 'video', 'head'] : l.type === 'image' ? ['bg', 'image', 'graphic'] : l.type === 'text' ? ['text'] : ['bg', 'graphic', 'anim']);
 const TRK_ADD = { bg: 'Scena z szablonu', video: 'Wideo', head: 'Gadająca głowa', image: 'Obraz', text: 'Tekst', graphic: 'Kształt', anim: 'Animowane tło / efekt', voice: 'Głos / lektor', music: 'Muzyka', sfx: 'Efekt dźwiękowy' };
-const FX_NAMES = { agrad: 'Tło: płynący gradient', orbs: 'Tło: rozmyte kule', stripes: 'Tło: pasy', particles: 'Cząsteczki', confetti: 'Konfetti', bar: 'Pasek postępu' };
+const FX_NAMES = { agrad: 'Tło: płynący gradient', orbs: 'Tło: rozmyte kule', stripes: 'Tło: pasy', particles: 'Cząsteczki', confetti: 'Konfetti', bar: 'Pasek postępu', rings: 'Pierścienie', dots: 'Kropki / ikony (liczba)', glyph: 'Ikona z poświatą', ring: 'Pierścień-wskaźnik (%)', crowd: 'Tłum postaci' };
 const newReel = (name) => { const F = FORMATS.story; return { id: uid('r'), name: name || 'Rolka', fmt: 'story', w: F.w, h: F.h, dur: 30, fps: 30, bg: { type: 'color', c1: '#000000' }, layers: [], audio: [], style: 'dynamic', meta: {}, zv: 3 }; };
 
 // ── Schematy gadającej głowy: miejsce, kształt i wygląd zapisane raz i stosowane do każdej nowej głowy (localStorage przeglądarki, wspólne dla wszystkich projektów) ──
@@ -193,7 +193,8 @@ const Video = {
       h('div', { class: 'hint', style: { marginTop: '6px' }, html: rich('Napisy rozpoznają mowę z klipów na ścieżce „Głos” i układają ją w bezpiecznej strefie (wymaga działania Workera AI). Nagrywanie i usuwanie szumu: zakładka (Audio).') })));
     L.append(h('div', { class: 'ph' }, 'Złóż rolkę'), h('div', { class: 'sec' },
       h('button', { class: 'btn', style: { width: '100%' }, title: P.cur.flow ? 'Wraca do kroku 2: poprawiasz tekst i budujesz rolkę od nowa (zastępuje obecną)' : 'Ta rolka nie powstała z pomysłu. Wybierz pomysł, sprawdź tekst, a rolka zbuduje się sama', onclick: () => Flow.openText() }, P.cur.flow ? '✎ Tekst rolki (krok 2)' : '💡 Wybierz pomysł (krok 1)'),
-      h('button', { class: 'btn pri', style: { width: '100%', marginTop: '6px' }, title: 'Dokłada zakończenie, podkład (ok. 15% głosu) i dzwonek z biblioteki marki na Drive, wyrównuje poziomy. Głos zostaje nienaruszony', onclick: () => BrandLib.dialog() }, '🏷 Złóż wg marki (zakończenie, podkład, dzwonek)')));
+      h('button', { class: 'btn pri', style: { width: '100%', marginTop: '6px' }, title: 'Dokłada zakończenie, podkład (ok. 15% głosu) i dzwonek z biblioteki marki, wyrównuje poziomy. Głos zostaje nienaruszony', onclick: () => BrandLib.dialog() }, '🏷 Złóż wg marki (zakończenie, podkład, dzwonek)'),
+      h('button', { class: 'btn', style: { width: '100%', marginTop: '6px' }, title: 'To samo bez okna wyboru: bierze elementy oznaczone ★ (zakończenie, podkład, dzwonek). Pliki są w samej aplikacji, nie trzeba Drive', onclick: () => BrandLib.quick() }, '⚡ Złóż domyślnie (jednym kliknięciem)')));
     this.lyEl = h('div', {}); L.append(h('div', { class: 'ph' }, 'Warstwy (od góry)'), h('div', { class: 'sec' }, this.lyEl)); this.layersList();
     const m = r.meta || {}; if (m.concept || m.hook) L.append(h('div', { class: 'ph' }, m.source || 'Z asystenta'), h('div', { class: 'sec hint', html: rich((m.hook ? '„' + m.hook + '” ' : '') + (m.concept ? m.concept : '')) + (m.music ? '<br>' + rich('Muzyka: ' + m.music) : '') + (m.shots ? '<br>' + rich('Ujęcia: ' + m.shots) : '') + (m.how ? '<br>' + rich('Jak mówić: ' + m.how) : '') + (m.caution ? '<br>' + rich('Zastrzeżenia: ' + m.caution) : '') }));
     L.scrollTop = keepTop;
@@ -376,7 +377,8 @@ const Video = {
   async fromPlan(plan, opts) { // plan z asystenta → rolka
     const r = newReel((plan.concept || 'Rolka').slice(0, 30)); r.style = opts.style || 'dynamic'; r.meta = { concept: plan.concept, hook: plan.hook, music: plan.music, cta: plan.cta, caption: plan.caption, hashtags: plan.hashtags };
     P.cur.reels.push(r); P.cur.curReel = r.id; let t = 0; const script = [];
-    for (const [i, s] of (plan.scenes || []).entries()) { const d = clamp(+s.dur || 4, 2, 15), kind = TPL_KINDS.some((k) => k[0] === s.kind) ? s.kind : (i === 0 ? 'cover' : 'point'); this.addScene(kind, Object.assign({}, s, { __t0: t, idx: i, total: plan.scenes.length, num: s.num != null ? s.num : i }), d, true); if (s.voice) script.push(s.voice); t += d; }
+    // v0.39: okładka bez liczby w karcie nie dostaje numeru sceny jako „wielkiej liczby” (wcześniej pokazywała wymyślone 0)
+    for (const [i, s] of (plan.scenes || []).entries()) { const d = clamp(+s.dur || 4, 2, 15), kind = TPL_KINDS.some((k) => k[0] === s.kind) ? s.kind : (i === 0 ? 'cover' : 'point'); this.addScene(kind, Object.assign({}, s, { __t0: t, idx: i, total: plan.scenes.length, num: s.num != null ? s.num : kind === 'cover' ? null : i }), d, true); if (s.voice) script.push(s.voice); t += d; }
     r.dur = Math.ceil(t) || 30; P.cur.audio.script = script.join('\n\n'); if (plan.caption) P.cur.publish.caption = plan.caption; if (plan.hashtags) P.cur.publish.hashtags = [].concat(plan.hashtags).map((x) => '#' + String(x).replace(/^#/, '')).join(' ');
     touch(); return r;
   },
@@ -430,7 +432,7 @@ const Video = {
   },
 
   // ── Oś czasu ──
-  fitBase() { const r = this.reel; if (!r) return; const w = this.scroll.clientWidth || 800; this.base = Math.max(8, (w - 60) / Math.max(1, r.dur)); },
+  fitBase() { const r = this.reel; if (!r) return; const w = (this.scroll && this.scroll.clientWidth) || 800; this.base = Math.max(8, (w - 60) / Math.max(1, r.dur)); },
   pps() { return (this.base || 20) * this.zoom; },
   setZoom(z) { this.zoom = clamp(z, 0.25, 12); this.tl(); },
   tl() {
