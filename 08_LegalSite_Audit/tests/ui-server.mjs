@@ -7,9 +7,9 @@ import { makeD1 } from './d1shim.mjs';
 import { startFixture } from './fixture-server.mjs';
 import { lsaHandle } from '../api/index.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export async function startUi(port = 0) {
+export async function startUi(port = 0, routes) {
   const env = { DB: makeD1(), LSA_ALLOW_PRIVATE: '1' };
-  const fx = await startFixture();
+  const fx = await startFixture(routes);
   const srv = http.createServer(async (req, res) => {
     const u = new URL(req.url, 'http://localhost');
     if (u.pathname === '/08/' || u.pathname === '/08/index.html') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(fs.readFileSync(path.join(root, 'index.html'))); }

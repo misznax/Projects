@@ -141,3 +141,16 @@ a.lnk{display:inline-flex;align-items:center;background:#fff;border:2px solid va
 a.lnk:hover{background:var(--blu);color:#fff}a.lnk .ext{margin-left:5px}
 .bw{font-weight:600}
 @media print{a.lnk{border:1px solid #999;color:#000}}
+
+/* ── karta: wiersze Co jest źle / Wymaganie prawne / Źródło / Opis / Dowód ── */
+.rows{margin-top:10px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.rw{display:grid;grid-template-columns:150px 1fr;gap:12px;padding:10px 14px;border-top:1px solid var(--line)}.rw:first-child{border-top:0}
+.rl{font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--navy);padding-top:3px}
+.rw.bad{background:#fdecea}.rw.bad .rl{color:var(--red)}.rw.bad .pl{font-size:1.02rem;font-weight:700}
+ul.pl{margin:0 0 0 1.1rem;padding:0}ul.pl li{margin:2px 0}
+.rw.law{background:#f1f4fb}.rw.law ul.bl li{font-weight:700}
+.rw.src .blinks{margin:0}.rw.prf{background:#fafafa}.fnd{margin-top:6px}
+.rw .cons{background:none;border:0;padding:0;margin-top:6px}.rw .cons .ck{display:inline;margin:0 6px 0 0;font-size:.74rem}
+details.scope>summary{cursor:pointer}details.scope ul{margin:4px 0 4px 1.1rem;padding:0}
+@media (max-width:640px){.rw{grid-template-columns:1fr;gap:3px}}
+@media print{.rw{break-inside:avoid}.rw.bad,.rw.law,.rw.prf{background:#fff!important}}

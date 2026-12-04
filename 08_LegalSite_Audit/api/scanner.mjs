@@ -8,11 +8,13 @@ import { jparse, uid } from './db.mjs';
 export const MAX_PAGES = 12;
 export const STEP_URLS = 2;
 const PRIO = [
-  [/polityk\w*[-_ ]*prywat|privacy|rodo|klauzul/i, 100], [/cookie|ciasteczk/i, 95], [/regulamin|terms|warunki/i, 90],
-  [/odst[aą]pi|zwrot|return|withdraw/i, 85], [/reklamac|complaint|r[eę]kojmi/i, 80], [/kontakt|contact|impressum/i, 75],
+  [/polityk\w*[-_ ]*prywat|\bprivacy|(^|[^a-ząćęłńóśźż])rodo([^a-ząćęłńóśźż]|$)|klauzul/i, 100], [/cookie|ciasteczk/i, 95], [/regulamin|terms|warunki/i, 90],
+  [/odst[aą]pi|\bzwrot|\breturns?\b(?![\s_-]+to\b)|withdraw/i, 85], [/reklamac|complaint|r[eę]kojmi/i, 80], [/kontakt|contact|impressum/i, 75],
   [/dost[eę]pno[śs]|accessib/i, 60], [/dostaw|wysy[łl]k|p[łl]atno|shipping|payment/i, 70],
   [/sklep|shop|oferta|cennik|price|produkt|kurs|trening|us[łl]ug|zapis|rezerwac|booking/i, 50], [/o-nas|o-mnie|about/i, 40], [/blog|aktualno/i, 20],
 ];
+// Linki, które wykonują akcję (dodanie do koszyka, wylogowanie, usunięcie…) – skaner nigdy ich nie otwiera
+const SKIP_ACTION = /[?&](add-to-cart|add_to_cart|remove_item|removed_item|undo_item|action=|logout|wc-ajax|download_file|replytocom|add_to_wishlist|wishlist|empty-cart|apply_coupon)/i;
 const SKIP_EXT = /\.(jpe?g|png|gif|webp|svg|ico|css|js|mjs|map|woff2?|ttf|eot|mp4|webm|mp3|zip|rar|xml|json|txt|docx?|xlsx?|pptx?)(\?|$)/i;
 
 export function normUrl(u) {
@@ -88,12 +90,14 @@ export async function stepScan(env, scanId, deps = {}) {
       const ck = parseSetCookies(res.cookies || []); st.cookies.push(...ck.map((c) => ({ ...c, nonEssential: COOKIE_NONESSENTIAL.test(c.name) })));
       await savePage(env, scanId, { url: res.url, status: res.status, ctype: res.ctype, title: sig.title, sig });
       // nowe linki (ta sama domena, wg priorytetu); linki do dokumentów z docLinks mają pierwszeństwo
-      const cands = new Map();
-      for (const l of sig.links) { const n = normUrl(l.href); if (!n || SKIP_EXT.test(new URL(n).pathname)) continue; if (bareHost(new URL(n).hostname) !== st.rootHost) continue; cands.set(n, Math.max(cands.get(n) || 0, scoreLink(n, l.text))); }
+      const cands = new Map(), keepSlash = new Map();
+      for (const l of sig.links) { const n = normUrl(l.href); if (!n || SKIP_EXT.test(new URL(n).pathname) || SKIP_ACTION.test(new URL(n).search)) continue; if (bareHost(new URL(n).hostname) !== st.rootHost) continue; cands.set(n, Math.max(cands.get(n) || 0, scoreLink(n, l.text))); try { const o = new URL(l.href, res.url); if (o.pathname.length > 1 && o.pathname.endsWith('/') && !keepSlash.has(n)) keepSlash.set(n, true); } catch { /* pomijamy */ } }
       for (const [n, s] of [...cands.entries()].sort((a, b) => b[1] - a[1])) {
         if (st.seen.includes(n) || st.seen.length >= 60) continue;
         if (s < 40 && st.queue.length >= 8) continue;
-        st.seen.push(n); st.queue.push(n);
+        // pobieramy adres dokładnie tak, jak jest linkowany (WordPress zwykle wymaga końcowego „/”)
+        let q = n; if (keepSlash.get(n)) { const u = new URL(n); if (!u.pathname.endsWith('/')) { u.pathname += '/'; q = u.href; } }
+        st.seen.push(n); st.queue.push(q);
       }
       st.queue.sort((a, b) => scoreLink(b, '') - scoreLink(a, ''));
     }
@@ -159,7 +163,7 @@ export function aggregatePages(pages, st = {}) {
   S.forms = ok.flatMap((p) => (p.sig.forms || []).map((f) => ({ ...f, page: p.url })));
   S.formsPersonal = S.forms.filter((f) => f.personal);
   S.ident = { nip: [], regon: [], krs: [], email: [], phone: [], postal: false, street: false };
-  for (const p of ok) { const i = p.sig.ident || {}; for (const k of ['nip', 'regon', 'krs', 'email', 'phone']) for (const x of i[k] || []) if (!S.ident[k].some((y) => JSON.stringify(y) === JSON.stringify(x))) S.ident[k].push(x); S.ident.postal = S.ident.postal || !!i.postal; S.ident.street = S.ident.street || !!i.street; }
+  for (const p of ok) { const i = p.sig.ident || {}; for (const k of ['nip', 'regon', 'krs', 'email', 'phone']) for (const x of i[k] || []) if (!S.ident[k].some((y) => JSON.stringify(y) === JSON.stringify(x))) S.ident[k].push(x); S.ident.postal = S.ident.postal || !!i.postal; S.ident.street = S.ident.street || !!i.street; S.ident.at = S.ident.at || {}; for (const k of ['email', 'phone', 'nip', 'regon', 'krs']) if ((i[k] || []).length && !S.ident.at[k]) S.ident.at[k] = p.url; if (i.addr && (!S.ident.addr || (i.street && i.postal && !S.ident.addrFull))) { S.ident.addr = i.addr; S.ident.addrPage = p.url; S.ident.addrFull = !!(i.street && i.postal); } }
   const W = (k) => ok.some((p) => p.sig.words && p.sig.words[k]);
   S.words = { cart: W('cart'), price: W('price'), orderBtn: W('orderBtn'), promo: W('promo'), lowest30: W('lowest30'), aiChat: W('aiChat'), minors: W('minors'), withdrawalBtn: W('withdrawalBtn'), health: W('health'), accessStmt: W('accessStmt'), skip: W('skip'), cookieMention: W('cookieMention'), bannerAccept: ok.some((p) => p.sig.words.banner.accept), bannerReject: ok.some((p) => p.sig.words.banner.reject) };
   S.odrLink = ok.some((p) => p.sig.odrLink);

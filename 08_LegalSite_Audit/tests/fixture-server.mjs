@@ -40,6 +40,15 @@ export const THIN_POLICY = {
   ...BROKEN_POLICY,
   '/polityka-prywatnosci': () => page('Polityka prywatności', `${CNAV}<h1>Polityka prywatności</h1><p>Wkrótce.</p>`),
 };
+// Odwzorowanie pizzaplaneta.pl (WordPress/WooCommerce): dane firmy w stopce w OSOBNYCH elementach, „Ul.” wielką literą, brak polityki/regulaminu/formularza.
+const PNAV = '<header><nav><a href="/">Strona główna</a> <a href="/kategoria-produktu/menu/pizza/">Menu</a> <a href="/promocje/">Promocje</a> <a href="/catering/">OBIADY DOMOWE</a> <a href="/aktualnosci/">Aktualności</a> <a href="/kontakt/">Kontakt</a> <a href="/koszyk/">Zamów online</a></nav></header>';
+const PFOOT = '<footer><h3>Menu</h3><ul><li><a href="/">Strona główna</a></li><li><a href="/kontakt/">Kontakt</a></li><li><a href="/koszyk/">Zamów online</a></li></ul><h3>Kontakt</h3><p>Pizza Planeta</p><p>Ul. Godebskiego 9</p><p>62-800 Kalisz</p><p>788 305 970</p><p>62-767-47-77</p><p><a href="mailto:pizza-planeta-bis.kalisz@wp.pl">pizza-planeta-bis.kalisz@wp.pl</a></p></footer>';
+export const PIZZA = {
+  '/': () => page('Pizza Planeta – pizzeria Kalisz', `${PNAV}<h1>Pizza Planeta</h1><p>Zamów pizzę z dostawą.</p><ul class="products"><li>Margherita 29 zł <a class="button add_to_cart_button" href="/?add-to-cart=12">Dodaj do koszyka</a></li></ul>${PFOOT}`, '<meta name="viewport" content="width=device-width"><link rel="preconnect" href="https://fonts.gstatic.com">'),
+  '/kontakt/': () => page('Kontakt', `${PNAV}<h1>Kontakt</h1>${PFOOT}`),
+  '/koszyk/': () => page('Koszyk', `${PNAV}<h1>Koszyk</h1><p>Your cart is currently empty.</p><a href="/">Return to shop</a>${PFOOT}`),
+  '/promocje/': () => page('Promocje', `${PNAV}<h1>Promocje</h1><p>Aktualne promocje.</p>${PFOOT}`),
+};
 export function startFixture(set = ROUTES) {
   const hits = [];
   const srv = http.createServer((req, res) => {

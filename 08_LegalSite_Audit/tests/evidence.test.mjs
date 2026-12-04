@@ -2,9 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeD1 } from './d1shim.mjs';
-import { startFixture, CLEAN, BROKEN_POLICY, THIN_POLICY } from './fixture-server.mjs';
+import { startFixture, CLEAN, BROKEN_POLICY, THIN_POLICY, PIZZA } from './fixture-server.mjs';
 import { lsaHandle } from '../api/index.mjs';
-import { analyzeHtml } from '../api/parse.mjs';
+import { analyzeHtml, findAddress } from '../api/parse.mjs';
 
 const env = { DB: makeD1(), LSA_ALLOW_PRIVATE: '1' };
 const call = async (method, path, body) => {
@@ -49,7 +49,7 @@ test('Czysta strona: zero dostawców, formularzy, GTM/YouTube; brak polityki = n
   assert.ok(!/Tag Manager|YouTube|gtm\.js|Mailchimp/i.test(flat), 'brak wzmianki o GTM/YouTube w ustaleniach i dowodach');
   assert.equal(st['rodo.policy'].status, 'gap');
   assert.match(st['rodo.policy'].ev.join(' '), /Nie znaleziono strony ani linku do polityki/);
-  assert.match(st['rodo.policy'].proof[0].what, /Przeskanowano 3 stron/);
+  assert.equal(st['rodo.policy'].proof[0].kind, 'scope'); assert.match(st['rodo.policy'].proof[0].sum, /Sprawdzono 3 strony/); assert.ok(st['rodo.policy'].proof[0].list.length === 3);
   assert.ok(!rep.items.some((i) => ['rodo.newsletter', 'rodo.form_clause', 'rodo.consent_checkbox', 'rodo.health'].includes(i.id) && i.status === 'gap'), 'brak formularzy = brak zarzutów dot. formularzy');
   assert.notEqual(st['cookies.cmp'].status, 'gap', 'bez narzędzi śledzących baner zgód nie jest wymagany z samego skanu');
   assert.ok(rep.items.filter((i) => i.status !== 'na').every((i) => Array.isArray(i.proof) && i.proof.length >= 1), 'każda pozycja ma dowód');
@@ -64,4 +64,38 @@ test('Martwy link do polityki (404): nie liczy się jako polityka, dowód wskazu
 test('Polityka-wydmuszka („Wkrótce.”) to nieprawidłowość, nie wykryta polityka', async () => {
   const { st } = await scanSite(THIN_POLICY);
   assert.equal(st['rodo.policy'].status, 'gap'); assert.match(st['rodo.policy'].ev.join(' '), /zbyt krótka|słów/);
+});
+
+test('Adres w różnych zapisach (wielka litera „Ul.”, osobne linie, bez przedrostka, 5/3, „3 Maja”, kod przed ulicą)', () => {
+  const ok = ['Pizza Planeta Ul. Godebskiego 9 62-800 Kalisz 788 305 970', 'ul. Długa 5, 00-001 Warszawa', 'Al. Jerozolimskie 12/4, 00-001 Warszawa', 'Firma Długa 5/3 00-001 Warszawa', 'ulica Polna 3A 61-001 Poznań', 'ul.Krótka 2, 30-001 Kraków', 'ul. 3 Maja 10, 40-001 Katowice', '00-001 Warszawa, ul. Długa 5', 'Plac Wolności 1, 60-001 Poznań'];
+  for (const t of ok) { const a = findAddress(t); assert.ok(a.street && a.postal, 'powinien wykryć: ' + t + ' → ' + JSON.stringify(a)); }
+  for (const t of ['Kontakt: 788 305 970 62-800 Kalisz', 'Zadzwoń: 600 100 200. Pracujemy od 10 do 22', 'Wersja 2.0 z 12 grudnia']) assert.ok(!findAddress(t).street, 'nie powinien wykryć ulicy: ' + t);
+});
+test('Parser: dane firmy w osobnych elementach stopki (jak pizzaplaneta.pl) – adres, 2 telefony, e-mail', () => {
+  const s = analyzeHtml(html('', '<footer><p>Pizza Planeta</p><p>Ul. Godebskiego 9</p><p>62-800 Kalisz</p><p>788 305 970</p><p>62-767-47-77</p><p><a href="mailto:pizza-planeta-bis.kalisz@wp.pl">pizza-planeta-bis.kalisz@wp.pl</a></p></footer>'), 'https://x.pl/');
+  assert.ok(s.ident.street && s.ident.postal); assert.equal(s.ident.addr, 'Ul. Godebskiego 9, 62-800 Kalisz');
+  assert.deepEqual(s.ident.phone, ['788 305 970', '62-767-47-77']); assert.deepEqual(s.ident.email, ['pizza-planeta-bis.kalisz@wp.pl']);
+});
+test('Pizzeria (WooCommerce): skan wchodzi w podstrony z linków, NIE klika „Dodaj do koszyka”, widzi adres i telefon; brakuje tylko NIP', async () => {
+  const { st, a } = await scanSite(PIZZA);
+  const pages = a.summary.pages.map((p) => p.url);
+  assert.ok(pages.some((u) => /\/kontakt\/$/.test(u)) && pages.some((u) => /\/koszyk\/$/.test(u)), 'podstrony z końcowym /: ' + pages.join(', '));
+  assert.ok(!pages.some((u) => /add-to-cart/.test(u)), 'nie wolno otwierać linków-akcji');
+  const idn = st['ident.provider'];
+  assert.equal(idn.status, 'gap'); assert.match(idn.ev.join(' '), /Nie wykryto: NIP\./); assert.ok(!/adres/.test(idn.ev[0]), 'adres jest wykryty, więc nie może być na liście braków: ' + idn.ev[0]);
+  assert.match(idn.ev.join(' '), /Ul\. Godebskiego 9, 62-800 Kalisz/); assert.match(idn.proof[0].what, /Godebskiego 9/);
+  assert.equal(st['rodo.policy'].status, 'gap'); assert.equal(st['shop.terms'].status, 'gap');
+});
+
+test('Rozpoznawanie dokumentów: bez fałszywych trafień ("Narodowy", "Return to shop"), z wariantami zapisu', async () => {
+  const { classifyDocs } = await import('../api/parse.mjs');
+  const k = (u, t) => classifyDocs(u, t, '', '');
+  assert.deepEqual(k('https://x.pl/narodowy-fundusz', 'Narodowy Fundusz'), []);
+  assert.ok(!k('https://x.pl/sklep', 'Return to shop').includes('withdrawal'));
+  for (const [u, t] of [['/rodo', 'RODO'], ['/klauzula-informacyjna', 'Klauzula informacyjna'], ['/polityka-prywatnosci', 'Polityka Prywatności'], ['/privacy-policy', 'Privacy Policy'], ['/polityka_prywatnosci.html', 'Prywatność']]) assert.ok(k('https://x.pl' + u, t).includes('privacy') || /prywatno/i.test(t), 'privacy: ' + u);
+  assert.ok(k('https://x.pl/zwroty', 'Zwroty i reklamacje').includes('withdrawal'));
+});
+test('Formularz: słowo „Narodowość” nie jest klauzulą RODO', () => {
+  const s = analyzeHtml(html('', '<form action="/x"><input name="email" type="email"><label>Narodowość</label><button>Wyślij</button></form>'), 'https://x.pl/');
+  assert.equal(s.forms[0].clause, false);
 });

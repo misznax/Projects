@@ -149,6 +149,19 @@ a.lnk{display:inline-flex;align-items:center;background:#fff;border:2px solid va
 a.lnk:hover{background:var(--blu);color:#fff}a.lnk .ext{margin-left:5px}
 .bw{font-weight:600}
 @media print{a.lnk{border:1px solid #999;color:#000}}
+
+/* ── karta: wiersze Co jest źle / Wymaganie prawne / Źródło / Opis / Dowód ── */
+.rows{margin-top:10px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.rw{display:grid;grid-template-columns:150px 1fr;gap:12px;padding:10px 14px;border-top:1px solid var(--line)}.rw:first-child{border-top:0}
+.rl{font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--navy);padding-top:3px}
+.rw.bad{background:#fdecea}.rw.bad .rl{color:var(--red)}.rw.bad .pl{font-size:1.02rem;font-weight:700}
+ul.pl{margin:0 0 0 1.1rem;padding:0}ul.pl li{margin:2px 0}
+.rw.law{background:#f1f4fb}.rw.law ul.bl li{font-weight:700}
+.rw.src .blinks{margin:0}.rw.prf{background:#fafafa}.fnd{margin-top:6px}
+.rw .cons{background:none;border:0;padding:0;margin-top:6px}.rw .cons .ck{display:inline;margin:0 6px 0 0;font-size:.74rem}
+details.scope>summary{cursor:pointer}details.scope ul{margin:4px 0 4px 1.1rem;padding:0}
+@media (max-width:640px){.rw{grid-template-columns:1fr;gap:3px}}
+@media print{.rw{break-inside:avoid}.rw.bad,.rw.law,.rw.prf{background:#fff!important}}
 </style>
 </head>
 <body>
@@ -278,33 +291,46 @@ function builderBox(b, label, open) {
     b.verify ? h('div', { class: 'bsec' }, h('span', { class: 'bk', text: 'Jak sprawdzić' }), h('div', { text: b.verify })) : null);
 }
 const itemHead = (i, n) => h('div', { class: 'head' }, h('span', { class: 'num', text: n }), h('div', { class: 'ttl' }, h('h3', { text: i.title }),
-  h('div', { class: 'chips' }, chip('c-' + i.status, ST[i.status], STLONG[i.status]), i.status !== 'na' ? chip('c-sev s-' + i.sev, SEV[i.sev]) : null, chip('c-v', AREA[i.group] || i.groupLabel), chip('c-v', i.kindLabel))));
+  h('div', { class: 'chips' }, chip('c-' + i.status, i.status === 'gap' ? gapKind(i) : ST[i.status], STLONG[i.status]), i.status !== 'na' ? chip('c-sev s-' + i.sev, SEV[i.sev]) : null, chip('c-v', AREA[i.group] || i.groupLabel), chip('c-v', i.kindLabel))));
 
-// ── Struktura każdej nieprawidłowości: 1. PODSTAWA PRAWNA → 2. WYKRYCIE I SKUTEK → 3. DOWÓD (gdzie to jest) → CO ZROBIĆ ──
-const sec = (n, title, ...kids) => h('section', { class: 'sec' }, h('h4', {}, h('span', { class: 'sn', text: n }), title), ...kids);
-const basisBlock = (i) => h('div', { class: 'sb' }, h('ul', { class: 'bl' }, i.basis.map((b) => h('li', { text: b }))),
-  h('div', { class: 'small muted' }, VER[i.verify], i.verify !== 'verified' ? ' – sprawdź brzmienie w źródle' : '', srcLinks(i)));
-const detectBlock = (i) => h('div', { class: 'sb' }, evList(i), i.consequence && i.open ? h('div', { class: 'cons' }, h('b', { class: 'ck', text: 'Skutek' }), rich(i.consequence)) : null);
-const proofItem = (p) => h('div', { class: 'proof' }, p.where ? h('a', { class: 'purl', href: p.where, text: p.where }) : null, p.what ? h('div', { class: 'pwhat', text: p.what }) : null, p.code ? h('pre', { class: 'code', text: p.code }) : null);
-function proofBlock(i, max = 3) {
+// ── Karta nieprawidłowości – prosto i po kolei: CO JEST ŹLE → WYMAGANIE PRAWNE → ŹRÓDŁO → OPIS → DOWÓD → CO ZROBIĆ ──
+const SRC_LABELS = [[/isap\.sejm|dziennikustaw|prawo\.sejm/, 'Tekst ustawy (ISAP)'], [/eur-lex/, 'Tekst aktu UE (EUR-Lex)'], [/bip\.uodo|uodo\.gov/, 'UODO'], [/uokik/, 'UOKiK'], [/edpb/, 'EDPB'], [/gov\.pl/, 'gov.pl']];
+const srcLabel = (u, k) => { for (const [re, t] of SRC_LABELS) if (re.test(u)) return t; try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return 'Źródło ' + (k + 1); } };
+const shortBasis = (t) => String(t).replace(/\s*\(.*$/, '').trim();
+const srcBtns = (i) => (i.src && i.src.length ? h('div', { class: 'blinks' }, i.src.map((u, k) => { const same = i.basis.length === i.src.length; const t = same ? shortBasis(i.basis[k]) : shortBasis(i.basis[0]) + ' – ' + srcLabel(u, k); return h('a', { class: 'lnk', href: u, title: srcLabel(u, k) }, t, h('span', { class: 'ext', text: ' ↗' })); })) : h('span', { class: 'small muted', text: 'Brak linku do źródła – sprawdź brzmienie przepisu ręcznie.' }));
+const rw = (label, cls, ...kids) => h('div', { class: 'rw ' + cls }, h('div', { class: 'rl', text: label }), h('div', { class: 'rv' }, ...kids));
+const NEG = /(nie wykryto|nie znaleziono|\bbrak|błęd|bez klauzuli|nie działa|HTTP [45]\d\d|zbyt krótk|niezgodn|sprzeczn)/i;
+const isNeg = (t) => NEG.test(t) && !/^znaleziono na stronie/i.test(t);
+const gapKind = (i) => (i.ev.some((e) => /nie wykryto|nie znaleziono|\bbrak/i.test(e)) ? 'BRAK' : 'BŁĄD');
+function problemRow(i) {
+  const neg = i.ev.filter(isNeg), pos = i.ev.filter((e) => !isNeg(e));
+  const main = neg.length ? neg : (i.ev.length ? i.ev : [i.reason || '']).filter(Boolean);
+  const label = i.status === 'gap' ? 'Co jest źle' : i.status === 'na' ? 'Dlaczego nie dotyczy' : ['check', 'unknown', 'pending'].includes(i.status) ? 'Do sprawdzenia' : 'Wynik skanu';
+  return rw(label, i.status === 'gap' ? 'bad' : 'neu', h('ul', { class: 'pl' }, main.map((e) => h('li', {}, rich(e)))), neg.length && pos.length ? h('div', { class: 'small muted fnd' }, pos.map((e) => h('div', {}, rich(e)))) : null);
+}
+const lawRow = (i) => rw('Wymaganie prawne', 'law', h('ul', { class: 'bl' }, i.basis.map((b) => h('li', { text: b }))), i.verify !== 'verified' ? h('div', { class: 'small muted', text: VER[i.verify] + ' – sprawdź brzmienie w źródle.' }) : null);
+const srcRow = (i) => rw('Źródło', 'src', srcBtns(i));
+const descRow = (i) => rw('Opis', 'desc', h('div', { text: i.why }), i.consequence && i.open ? h('div', { class: 'cons' }, h('b', { class: 'ck', text: 'Skutek' }), rich(i.consequence)) : null);
+const proofItem = (p) => (p.kind === 'scope'
+  ? h('details', { class: 'scope' }, h('summary', {}, h('b', { text: p.sum }), ' – kliknij, aby zobaczyć które'), p.what ? h('div', { class: 'small', text: p.what }) : null, h('ul', { class: 'small' }, (p.list || []).map((u) => h('li', {}, h('a', { class: 'purl', href: u, text: u })))), p.skipped && p.skipped.length ? h('div', { class: 'small muted', text: 'Pominięto (brak poprawnej odpowiedzi): ' + p.skipped.join(', ') }) : null)
+  : h('div', { class: 'proof' }, p.where ? h('a', { class: 'purl', href: p.where, text: p.where }) : null, p.what ? h('div', { class: 'pwhat', text: p.what }) : null, p.code ? h('pre', { class: 'code', text: p.code }) : null));
+function proofRow(i, max = 3) {
   const pr = i.proof || [];
-  if (!pr.length) return h('div', { class: 'small muted', text: 'Ten skan nie zapisał dowodu dla tej pozycji – uruchom skan ponownie.' });
-  return h('div', { class: 'proofs' }, pr.slice(0, max).map(proofItem), pr.length > max ? h('details', { class: 'morep' }, h('summary', { text: '+ ' + (pr.length - max) + ' więcej' }), pr.slice(max).map(proofItem)) : null);
+  return rw('Dowód', 'prf', pr.length ? h('div', { class: 'proofs' }, pr.slice(0, max).map(proofItem), pr.length > max ? h('details', { class: 'morep' }, h('summary', { text: '+ ' + (pr.length - max) + ' więcej' }), pr.slice(max).map(proofItem)) : null) : h('div', { class: 'small muted', text: 'Ten skan nie zapisał dowodu dla tej pozycji – uruchom skan ponownie.' }));
 }
 const actionBlock = (i, dl) => h('div', { class: 'act' }, h('div', {}, h('span', { class: 'k', text: 'Co zrobić: ' }), h('b', { class: 'fix', text: i.fix })), dl && dl.length ? h('div', { class: 'small' }, h('span', { class: 'k', text: 'Klient dostarcza: ' }), dl.join('; ')) : null);
+const coreRows = (i) => h('div', { class: 'rows' }, problemRow(i), lawRow(i), srcRow(i), descRow(i), proofRow(i));
 
 // ── karta skrócona (dla klienta) ──
 function findingCard(i, n) {
-  return h('div', { class: 'card item f-card i-' + i.status, id: 'f-' + i.id }, itemHead(i, n),
-    sec(1, 'Podstawa prawna', basisBlock(i)), sec(2, 'Wykrycie i skutek', detectBlock(i)), sec(3, 'Dowód – gdzie to jest', proofBlock(i)), actionBlock(i, delivTitles(i)));
+  return h('div', { class: 'card item f-card i-' + i.status, id: 'f-' + i.id }, itemHead(i, n), coreRows(i), actionBlock(i, delivTitles(i)));
 }
 // ── karta pełna (dla wykonawcy): + uzasadnienie, jak zapewnić, odpowiedzi ──
 function itemCard(i, n, o = {}) {
   if (i.status === 'na') return h('div', { class: 'card item i-na', id: 'r-' + i.id }, itemHead(i, n), h('div', { class: 'muted small', text: i.reason }));
-  const more = h('details', { class: 'more', open: !!o.open }, h('summary', { text: 'Uzasadnienie i pewność ustaleń' }),
-    kv([['Dlaczego', i.why], ['Weryfikacja podstawy', VER[i.verify] + ' (' + i.verifiedOn + ')'], ['Pewność ustaleń', i.conf || '']]));
-  return h('div', { class: 'card item i-' + i.status, id: 'r-' + i.id }, itemHead(i, n),
-    sec(1, 'Podstawa prawna', basisBlock(i)), sec(2, 'Wykrycie i skutek', detectBlock(i)), sec(3, 'Dowód – gdzie to jest', proofBlock(i)),
+  const more = h('details', { class: 'more', open: !!o.open }, h('summary', { text: 'Pewność ustaleń i data weryfikacji podstawy' }),
+    kv([['Weryfikacja podstawy', VER[i.verify] + ' (' + i.verifiedOn + ')'], ['Pewność ustaleń', i.conf || '']]));
+  return h('div', { class: 'card item i-' + i.status, id: 'r-' + i.id }, itemHead(i, n), coreRows(i),
     i.open ? actionBlock(i, o.deliver ? delivTitles(i) : null) : null,
     i.conflict ? h('div', { class: 'warn', text: 'Uwaga: potwierdzenie użytkownika jest sprzeczne z wynikiem skanu – zachowaj dowód (dokument/zrzut).' }) : null,
     more,

@@ -75,8 +75,9 @@ export const RULES = [
       if (!i.email.length) miss.push('adres e-mail');
       if (!(i.street && i.postal)) miss.push('adres (ulica i kod pocztowy)');
       if (!i.nip.length) miss.push('NIP'); else if (i.nip.some((n) => !n.valid)) miss.push('poprawny NIP (suma kontrolna nie zgadza się)');
-      const ev = [`Wykryto: e-mail ${i.email.length ? fmtList(i.email, 2) : '—'}; NIP ${i.nip.map((n) => n.nip + (n.valid ? '' : ' (błędny)')).join(', ') || '—'}; REGON ${i.regon.join(', ') || '—'}; KRS ${i.krs.join(', ') || '—'}; adres ${i.street && i.postal ? 'tak' : 'nie'}`];
-      return miss.length ? R('gap', 'wykryte (skan statyczny)', ...ev, 'Nie wykryto: ' + miss.join(', ') + '. Dane w obrazkach lub generowane skryptem nie są widoczne dla skanu.') : R('ok', 'wykryte (skan statyczny)', ...ev);
+      const have = [i.email.length ? 'e-mail ' + fmtList(i.email, 2) : '', i.phone.length ? 'telefon ' + fmtList(i.phone, 2) : '', i.street && i.postal ? 'adres ' + (i.addr || '') : i.postal ? 'kod pocztowy ' + (i.addr || '') + ' (bez ulicy)' : '', i.nip.length ? 'NIP ' + i.nip.map((n) => n.nip + (n.valid ? '' : ' (błędny)')).join(', ') : '', i.regon.length ? 'REGON ' + i.regon.join(', ') : '', i.krs.length ? 'KRS ' + i.krs.join(', ') : ''].filter(Boolean);
+      const ev = have.length ? ['Znaleziono na stronie: ' + have.join('; ') + '.'] : [];
+      return miss.length ? R('gap', 'wykryte (skan statyczny)', 'Nie wykryto: ' + miss.join(', ') + '.', ...ev) : R('ok', 'wykryte (skan statyczny)', ...ev);
     },
     consequence: 'Brak podstawowych danych utrudnia kontakt i może stanowić naruszenie obowiązków informacyjnych (ryzyko postępowania UOKiK/UODO).',
     fix: 'Uzupełnij stopkę i podstronę Kontakt o pełne dane firmy jako zwykły tekst.', ask: 'Czy pełne dane firmy (nazwa, adres, NIP, e-mail) są widoczne na stronie?', deliver: ['firma'],
@@ -413,7 +414,7 @@ export const RULES = [
     id: 'shop.odr', group: 'shop', title: 'Przestarzały link do platformy ODR', kind: 'techniczna', sev: 'niski',
     basis: ['Rozporządzenie (UE) 2024/3228 – likwidacja platformy ODR (od 20.07.2025)'], verify: 'verified', src: ['https://eur-lex.europa.eu/eli/reg/2024/3228/oj'],
     why: 'Europejska platforma ODR została zlikwidowana; link do niej w regulaminie lub stopce jest nieaktualny i wprowadza w błąd.',
-    applies: (f) => f.sells || (f.s ? f.s.odrLink : false) || 'Brak sprzedaży i brak linku.', check: (f) => (!f.s ? NOSCAN : f.s.odrLink ? R('gap', 'wykryte (skan statyczny)', 'Wykryto link do platformy ODR (ec.europa.eu/consumers/odr).') : R('ok', 'wykryte (skan statyczny)', 'Nie wykryto linku do platformy ODR.')),
+    applies: (f) => f.sells || (f.s ? f.s.odrLink : false) || 'Brak sprzedaży i brak linku.', check: (f) => (!f.s ? NOSCAN : f.s.odrLink ? R('gap', 'wykryte (skan statyczny)', 'Wykryto link do platformy ODR (ec.europa.eu/consumers/odr).') : R('ok', 'wykryte (skan statyczny)', 'Nie wykryto przestarzałego linku do platformy ODR.')),
     consequence: 'Nieaktualna informacja dla konsumenta.', fix: 'Usuń link i opis platformy ODR z regulaminu/stopki.', ask: 'Czy usunięto odniesienia do platformy ODR?', deliver: [],
     builder: { where: 'Regulamin, stopka.', steps: ['Wyszukaj „odr” w treści i usuń akapit.'], verify: 'Skan ponowny.' },
   },
@@ -498,11 +499,12 @@ const SEARCHED = {
   'ident.provider': 'adresu e-mail, ulicy i kodu pocztowego, NIP/REGON/KRS w widocznym tekście stron',
   'cookies.cmp': 'sygnatur banerów zgód (Cookiebot, CookieYes, Complianz, OneTrust, Usercentrics i in.) w kodzie stron',
 };
-const scopeP = (f, key) => P('', `Przeskanowano ${f.s.okN} stron (odpowiedź HTTP 2xx): ${fmtList(okPagesOf(f).map((p) => p.url), 6)}.${SEARCHED[key] ? ' Szukano: ' + SEARCHED[key] + '.' : ''}${f.s.badPages && f.s.badPages.length ? ' Pominięto strony bez poprawnej odpowiedzi: ' + fmtList(f.s.badPages.map((b) => `${b.url} [${b.status || 'błąd'}]`), 3) + '.' : ''}`);
+const scopeP = (f, key) => ({ kind: 'scope', where: '', what: SEARCHED[key] ? 'Szukano: ' + SEARCHED[key] + '.' : '', sum: `Sprawdzono ${f.s.okN} ${f.s.okN === 1 ? 'stronę' : f.s.okN < 5 ? 'strony' : 'stron'}`, list: okPagesOf(f).map((p) => p.url).slice(0, 14), skipped: (f.s.badPages || []).slice(0, 6).map((b) => `${b.url} [${b.status || 'błąd'}]`), code: '' });
 const vP = (v) => (v.ev && v.ev.length ? v.ev.map((e) => P(e.page || (v.pages || [])[0] || '', `${v.name}: ${e.gated ? 'oznaczony jako blokowany do czasu zgody' : ({ form: 'formularz wysyła dane do tego dostawcy', inline: 'kod uruchamiany bezpośrednio w stronie', noscript: 'piksel w <noscript>' }[e.via] || 'ładowany bezpośrednio, bez blokady do czasu zgody')}`, e.snip)) : [P((v.pages || [])[0] || '', `${v.name} wykryty w kodzie strony`)]);
 const formP = (x, what) => P(x.page, what, [x.open, '… pola: ' + (x.fields || []).map((c) => c.name || c.type).join(', ')].filter(Boolean).join('\n'));
 const hdrList = (h) => Object.entries(h || {}).map(([k, v]) => `${k}: ${v}`).join('\n');
 const PROOFS = {
+  'ident.provider': (f) => { const i = f.s.ident, at = i.at || {}, out = []; if (i.addr) out.push(P(i.addrPage || f.s.rootUrl, `Adres znaleziony w tekście strony: „${i.addr}”${i.street && i.postal ? '' : ' – brak pełnego adresu (ulica + kod pocztowy)'}`)); if (i.email.length) out.push(P(at.email || f.s.rootUrl, `E-mail widoczny w tekście: ${i.email[0]}`)); if (i.phone.length) out.push(P(at.phone || f.s.rootUrl, `Telefon widoczny w tekście: ${i.phone[0]}`)); if (!i.nip.length || i.nip.some((n) => !n.valid)) out.push(scopeP(f, 'ident.provider')); return out; },
   'rodo.policy': (f) => {
     const pv = f.s.privacy || {};
     if (pv.verdict === 'ok' || pv.verdict === 'thin') return [P(pv.url, `Strona pobrana (HTTP ${pv.status}), tytuł „${pv.title || '—'}”, ${pv.words} słów. Wykryte frazy: ${fmtList(pv.found, 8) || '—'}. Nie wykryto: ${fmtList(pv.missing, 8) || '—'}.`, pv.snippet ? '„' + pv.snippet.slice(0, 200) + '…”' : ''), ...(pv.links || []).slice(0, 2).map((l) => P(l.from[0], `Link w nawigacji/stopce: „${l.text}” → ${l.href}`))];
@@ -534,7 +536,7 @@ function proofFor(id, f, base) {
   let out = [];
   try { out = (PROOFS[id] ? PROOFS[id](f, base) : []).filter(Boolean); } catch { out = []; }
   if (!out.length) out = [scopeP(f, id)];
-  return out.slice(0, 6).map((x) => ({ where: String(x.where || ''), what: String(x.what || '').slice(0, 420), code: String(x.code || '').slice(0, 520) }));
+  return out.slice(0, 6).map((x) => ({ kind: x.kind || 'found', where: String(x.where || ''), what: String(x.what || '').slice(0, 420), code: String(x.code || '').slice(0, 520), ...(x.kind === 'scope' ? { sum: x.sum, list: x.list, skipped: x.skipped } : {}) }));
 }
 
 // ── Ocena ────────────────────────────────────────────────────────────────────

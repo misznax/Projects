@@ -18,6 +18,31 @@ export function attrs(s) {
 export const stripTags = (h) => decodeEnt(h.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
 const abs = (href, base) => { try { return new URL(href, base).href; } catch { return ''; } };
 
+// Adres w widocznym tekście: kod pocztowy (NN-NNN Miasto) + ulica z numerem tuż obok. Obsługuje „Ul.”/„ul.”/„ulica”, formy bez przedrostka
+// („Godebskiego 9 62-800 Kalisz”), numery „5/3”, „12A”, ulice z cyfrą („3 Maja 10”) oraz kolejność „62-800 Kalisz, ul. Długa 5”.
+const UP = 'A-ZŁŚŻŹĆĄĘÓŃ', LO = 'a-ząćęłńóśźż';
+const PL_POSTAL = new RegExp(`\\b(\\d{2}-\\d{3})\\s+([${UP}][${LO}${UP}.-]+(?:\\s[${UP}][${LO}.-]+)?)`, 'g');
+const PL_PFX = '(?:(?:ul|al|pl|os)\\.?\\s*|ulica\\s+|aleja\\s+|aleje\\s+|plac\\s+|osiedle\\s+|rynek\\s+)';
+const PL_NUM = '\\d+[A-Za-z]?(?:\\s?\\/\\s?\\d+[A-Za-z]?)?';
+const PL_NAME = `(?:\\d{1,2}\\s+)?[${UP}${LO}.]{2,}(?:\\s+[${UP}${LO}.]{2,}){0,3}`;
+const PL_BEFORE = new RegExp(`(${PL_PFX}?${PL_NAME}\\s*${PL_NUM})\\s*[,;|–-]*\\s*$`, 'i');
+const PL_AFTER = new RegExp(`^\\s*[,;|–-]?\\s*(${PL_PFX}${PL_NAME}\\s*${PL_NUM})`, 'i');
+export function findAddress(text) {
+  let best = { street: false, postal: false, text: '' };
+  for (const m of String(text).matchAll(PL_POSTAL)) {
+    const before = text.slice(Math.max(0, m.index - 80), m.index), after = text.slice(m.index + m[0].length, m.index + m[0].length + 70);
+    const b = PL_BEFORE.exec(before), a = b ? null : PL_AFTER.exec(after);
+    let street = b ? b[1] : a ? a[1] : '';
+    { const k = street.search(/(?:^|\s)(?:ul|al|pl|os)\.|(?:^|\s)(?:ulica|aleja|aleje|plac|osiedle)\s/i); if (k > 0) street = street.slice(k).trim(); }
+    const cand = { street: !!street, postal: true, text: (b ? street.trim() + ', ' + m[0] : a ? m[0] + ', ' + street.trim() : m[0]).replace(/\s+/g, ' ') };
+    if (cand.street) return cand;
+    if (!best.postal) best = cand;
+  }
+  // ulica z numerem bez kodu pocztowego w pobliżu (np. kod w osobnym bloku dalej) – tylko z wyraźnym przedrostkiem
+  if (!best.street) { const m = new RegExp(`\\b${PL_PFX}${PL_NAME}\\s*${PL_NUM}`, 'i').exec(text); if (m && /^(ul|al|pl|os|ulica|aleja|aleje|plac|osiedle)/i.test(m[0])) best = { ...best, street: true, text: best.text || m[0].replace(/\s+/g, ' ') }; }
+  return best;
+}
+
 export function nipValid(nip) {
   const d = String(nip).replace(/\D/g, '');
   if (d.length !== 10) return false;
@@ -26,12 +51,12 @@ export function nipValid(nip) {
   return s !== 10 && s === +d[9];
 }
 
-const CLAUSE_RE = /(polityk\w*\s+prywatno|administrator\w*\s+(danych|jest)|przetwarzamy|klauzul|rodo|informacj\w+\s+o\s+przetwarzaniu)/i;
+const CLAUSE_RE = /(polityk\w*\s+prywatno|administrator\w*\s+(danych|jest)|przetwarzamy|klauzul|\brodo\b|informacj\w+\s+o\s+przetwarzaniu)/i;
 const DOC_PATTERNS = {
-  privacy: /polityk\w*[\s-]*prywat|privacy|rodo|klauzul\w*[\s-]*informac|ochron\w*[\s-]*dan/i,
+  privacy: /polityk\w*[\s-]*prywat|\bprivacy|(^|[^a-ząćęłńóśźż])rodo([^a-ząćęłńóśźż]|$)|klauzul\w*[\s-]*informac|ochron\w*[\s-]*dan/i,
   cookies: /cookie|ciasteczk/i,
-  terms: /regulamin|terms|warunki[\s-]*(korzystania|sprzeda|us[łl]ug)/i,
-  withdrawal: /odst[aą]pi|zwrot|return|withdraw/i,
+  terms: /regulamin|\bterms\b|warunki[\s-]*(korzystania|sprzeda|us[łl]ug)/i,
+  withdrawal: /odst[aą]pi|\bzwrot|\breturns?\b(?![\s_-]+to\b)|withdraw/i,
   complaints: /reklamac|complaint|r[eę]kojmi/i,
   shipping: /dostaw|wysy[łl]k|p[łl]atno[śs]|shipping|delivery|payment/i,
   contact: /kontakt|contact|impressum/i,
@@ -171,9 +196,8 @@ export function analyzeHtml(htmlIn, pageUrl, hdrs = {}) {
     regon: [...new Set([...text.matchAll(/REGON\s*[:.]?\s*(\d{9}(?:\d{5})?)/gi)].map((m) => m[1]))].slice(0, 2),
     krs: [...new Set([...text.matchAll(/KRS\s*[:.]?\s*(\d{10})/gi)].map((m) => m[1]))].slice(0, 2),
     email: [...new Set([...text.matchAll(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi)].map((m) => m[0].toLowerCase()).filter((e) => !/\.(png|jpe?g|gif|svg|webp)$/.test(e)))].slice(0, 6),
-    phone: [...new Set([...text.matchAll(/(?:\+48[\s-]?)?(?:\d{3}[\s-]\d{3}[\s-]\d{3}|\d{9})\b/g)].map((m) => m[0].replace(/\s+/g, ' ').trim()))].slice(0, 4),
-    postal: /\b\d{2}-\d{3}\s+[A-ZŁŚŻŹĆĄĘÓŃ][\wąćęłńóśźż.-]+/.test(text),
-    street: /\b(ul\.|ulica|al\.|aleja|pl\.|plac|os\.)\s*[A-ZŁŚŻŹĆĄĘÓŃ0-9]/.test(text),
+    phone: [...new Set([...text.matchAll(/(?:\+48[\s-]?)?(?:\d{3}[\s-]\d{3}[\s-]\d{3}|\(?\d{2}\)?[\s-]\d{3}[\s-]\d{2}[\s-]\d{2}|\d{9})\b/g)].map((m) => m[0].replace(/\s+/g, ' ').trim()))].slice(0, 4),
+    ...(() => { const a = findAddress(text); return { postal: a.postal, street: a.street, addr: a.text }; })(),
   };
   sig.ident.email = [...new Set([...sig.ident.email, ...sig.mailto])].slice(0, 6);
 

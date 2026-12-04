@@ -25,9 +25,10 @@ try {
   assert.ok(await pg.locator('.kp.k-gap:has-text("Baner zgód")').count() === 1, 'brak banera zgód widoczny w przeglądzie');
   assert.ok(await pg.locator('.f-card .fix').count() >= 8, 'każda nieprawidłowość ma „Co zrobić”');
   const nCards = await pg.locator('.f-card').count();
-  assert.equal(await pg.locator('.f-card .sec').count(), nCards * 3, 'każda karta: 1. podstawa prawna, 2. wykrycie i skutek, 3. dowód');
-  const heads = await pg.locator('.f-card').first().locator('.sec h4').allTextContents();
-  assert.ok(/Podstawa prawna/.test(heads[0]) && /Wykrycie i skutek/.test(heads[1]) && /Dowód/.test(heads[2]), 'kolejność sekcji: ' + heads.join(' | '));
+  const labels = await pg.locator('.f-card').first().locator('.rl').allTextContents();
+  assert.deepEqual(labels.map((x) => x.toLowerCase()), ['co jest źle', 'wymaganie prawne', 'źródło', 'opis', 'dowód'], 'kolejność: ' + labels.join(' | '));
+  assert.equal(await pg.locator('.f-card .rw').count(), nCards * 5, 'każda karta ma 5 wierszy');
+  assert.ok(await pg.locator('.f-card .rw.src a.lnk').count() >= nCards, 'każda karta ma link do źródła');
   assert.ok(await pg.locator('.f-card .proof .purl').count() >= 8, 'dowody wskazują adres strony');
   assert.ok(await pg.locator('.f-card pre.code').count() >= 5, 'dowody zawierają fragment kodu');
   assert.ok(!/Tag Manager|gtm\.js/.test((await pg.locator('.f-card .sec').allTextContents()).join(' ')), 'fixture używa gtag.js – ustalenia i dowody nie mogą wskazywać GTM');
